@@ -1,4 +1,5 @@
--- LKZ Painel PC - interface local e controles sem biblioteca remota.
+-- LKZ Painel PC V3 - ESP modular e persistencia automatica.
+-- Use somente em experiencias em que esses recursos sao autorizados.
 local OrionLib = {}
 local controlDescriptions = {
     ["Team check"] = "Universal: exclui aliados da selecao de mira quando o jogo usa Teams do Roblox. Jogadores neutros continuam elegiveis. Nao reconhece times personalizados.",
@@ -11,6 +12,14 @@ local controlDescriptions = {
     ["Duracao do clique direito"] = "Ataque TP: tempo entre pressionar e soltar. Retorna imediatamente apos soltar. 0 ms envia ambos na mesma atualizacao; valores positivos dependem da taxa de quadros.",
     ["Intervalo entre tentativas"] = "Ataque TP: pausa minima entre ciclos. A duracao do clique tambem limita a frequencia.",
     ["Ativar ESP RGB"] = "Universal: destaca outros personagens com cores RGB, inclusive atraves de paredes. Depende de personagens compativeis com Highlight.",
+    ["ESP Skeleton"] = "Mostra as articulacoes e membros de rigs R6/R15.",
+    ["ESP Line"] = "Linha da base da tela ate o personagem visivel na tela.",
+    ["ESP Name"] = "Mostra o nome acima do personagem.",
+    ["ESP Vida"] = "Barra de vida e valor atual/maximo.",
+    ["ESP Distancia"] = "Mostra a distancia em studs sem impor limite.",
+    ["Ignorar aliados no ESP"] = "Oculta aliados quando a experiencia usa Teams do Roblox.",
+    ["RGB nos elementos ESP"] = "Aplica a animacao RGB ao esqueleto, linhas e texto.",
+    ["Espessura das linhas ESP"] = "Ajusta a espessura do esqueleto e do tracer.",
     ["Velocidade RGB"] = "Universal: controla a velocidade da troca de cores do ESP.",
     ["Transparencia do preenchimento"] = "Universal: 0% deixa o preenchimento solido; 100% deixa apenas o contorno.",
     ["Ativar Aimbot"] = "Universal: segure a tecla de mira configurada para orientar a camera para a cabeca do jogador fisicamente mais proximo dentro do FOV. Nao altera projeteis ou dano.",
@@ -25,31 +34,157 @@ local controlDescriptions = {
     ["Encerrar painel"] = "Painel: remove a interface, os destaques e as conexoes ativas."
 }
 local HttpService = game:GetService("HttpService")
-local configPath = "LKZ_PC_Config_v1.json"
-local preferences, saveGeneration = {}, 0
+local env = type(getgenv) == "function" and getgenv() or _G
+
+-- Encerra a instancia anterior antes de carregar os dados.
+local previous = env.OrionPCController
+if previous and type(previous.Destroy) == "function" then
+    local ok, err = pcall(previous.Destroy)
+    if not ok then warn("[LKZ Config] Instancia anterior: " .. tostring(err)) end
+end
+
+local configPath = "LKZ_PC_Config_v2.json"
+local backupPath = "LKZ_PC_Config_v2.backup.json"
+local legacyPath = "LKZ_PC_Config_v1.json"
+local cacheKey = "LKZ_PC_Preferences_v2"
 local fileSupport = type(readfile) == "function" and type(writefile) == "function"
-if fileSupport then
-    local ok, decoded = pcall(function()
-        return HttpService:JSONDecode(readfile(configPath))
-    end)
-    if ok and type(decoded) == "table" then preferences = decoded end
+local preferences, revision = {}, 0
+local ready, dirty, closed, scheduled = false, false, false, false
+local lastWarning = -math.huge
+
+local function validValues(values)
+    if type(values) ~= "table" then return false end
+    for key, value in pairs(values) do
+        if type(key) ~= "string" then return false end
+        local kind = type(value)
+        if kind ~= "boolean" and kind ~= "string" and kind ~= "number" then return false end
+        if kind == "number" and (value ~= value or math.abs(value) == math.huge) then return false end
+    end
+    return true
 end
-local function saveNow()
-    if type(writefile) ~= "function" then return false end
-    local ok = pcall(function()
-        writefile(configPath, HttpService:JSONEncode(preferences))
-    end)
-    return ok
+
+local function validRecord(record)
+    return type(record) == "table" and record.schema == 2
+        and type(record.revision) == "number" and record.revision >= 0
+        and record.revision < 1e12 and record.revision % 1 == 0
+        and validValues(record.values)
 end
-local function remember(key, value)
-    if preferences[key] == value then return end
+
+local function readJSON(path)
+    if type(readfile) ~= "function" then return nil end
+    local ok, result = pcall(function()
+        return HttpService:JSONDecode(readfile(path))
+    end)
+    if ok then return result end
+    return nil
+end
+
+local main, backup = readJSON(configPath), readJSON(backupPath)
+local mainOK, backupOK = validRecord(main), validRecord(backup)
+local selected
+if mainOK then selected = main end
+if backupOK and (not selected or backup.revision > selected.revision) then selected = backup end
+if selected then
+    preferences = table.clone(selected.values)
+    revision = selected.revision
+    -- Repara a outra copia caso esteja ausente ou desatualizada.
+    dirty = not (mainOK and backupOK and main.revision == backup.revision)
+else
+    local legacy = readJSON(legacyPath)
+    if validValues(legacy) then preferences = table.clone(legacy) end
+    dirty = true
+end
+
+-- Mantem os dados em RAM ao reexecutar no mesmo ambiente, inclusive se a gravacao falhar.
+local cached = env[cacheKey]
+if validRecord(cached) and (cached.revision > revision
+        or (cached.revision == revision and cached.dirty == true)) then
+    preferences = table.clone(cached.values)
+    revision = cached.revision
+    dirty = true
+end
+
+local function updateCache()
+    env[cacheKey] = {
+        schema = 2, revision = revision, values = table.clone(preferences), dirty = dirty
+    }
+end
+
+local function warnSave(message)
+    if os.clock() - lastWarning >= 10 then
+        lastWarning = os.clock()
+        warn("[LKZ Config] " .. message)
+    end
+end
+
+local function writeVerified(path, payload, expectedRevision)
+    local ok, result = pcall(function()
+        writefile(path, payload)
+        -- Confere os bytes apos gravar, inclusive quando writefile nao acusa erro.
+        local content = readfile(path)
+        if content ~= payload then return false end
+        local record = HttpService:JSONDecode(content)
+        return validRecord(record) and record.revision == expectedRevision
+    end)
+    return ok and result == true
+end
+
+local function saveNow(force)
+    if not fileSupport then
+        updateCache()
+        return false
+    end
+    if not dirty and not force then return true end
+    local nextRevision = revision + 1
+    local ok, payload = pcall(function()
+        return HttpService:JSONEncode({
+            schema = 2, revision = nextRevision, values = preferences
+        })
+    end)
+    if not ok then
+        warnSave("Falha ao codificar configuracoes.")
+        updateCache()
+        return false
+    end
+
+    -- Grava e verifica a copia antes da principal. Se a copia falhar,
+    -- a principal ainda pode salvar os dados; a leitura escolhe a revisao mais nova.
+    local backupSaved = writeVerified(backupPath, payload, nextRevision)
+    local mainSaved = writeVerified(configPath, payload, nextRevision)
+    if mainSaved or backupSaved then revision = nextRevision end
+    dirty = not (mainSaved and backupSaved)
+    updateCache()
+    if dirty then
+        warnSave((mainSaved or backupSaved)
+            and "Uma copia foi salva; a segunda sera tentada novamente."
+            or "Falha ao gravar. Configuracoes mantidas em RAM.")
+    end
+    return mainSaved or backupSaved
+end
+
+local function remember(key, value, deferWrite)
+    if closed or preferences[key] == value then return end
     preferences[key] = value
-    saveGeneration = saveGeneration + 1
-    local generation = saveGeneration
-    task.delay(0.4, function()
-        if generation == saveGeneration then saveNow() end
-    end)
+    dirty = true
+    updateCache()
+    if not ready then return end
+    if not deferWrite then
+        saveNow()
+    elseif not scheduled then
+        scheduled = true
+        task.delay(0.25, function()
+            scheduled = false
+            if not closed then saveNow() end
+        end)
+    end
 end
+
+local function finishConfig()
+    if closed then return end
+    if ready then saveNow() end
+    closed = true
+end
+
 do
     local Players = game:GetService("Players")
     local UIS = game:GetService("UserInputService")
@@ -347,6 +482,7 @@ do
                     if matches(input) and s.Callback then invoke(s.Callback) end
                 end)
                 display()
+                remember(key,value)
                 return {Set = function(_,v) set(v) end, IsDown = function()
                     if bindingCapture or UIS:GetFocusedTextBox() or value == "None" then return false end
                     if validMouse[value] then return UIS:IsMouseButtonPressed(Enum.UserInputType[value]) end
@@ -367,7 +503,7 @@ do
                 local key = settings.Name .. ":" .. s.Name
                 local saved = preferences[key]
                 if s.Persist == false then saved = nil end
-                local value = type(saved) == "boolean" and saved or s.Default == true
+                local value = s.Default == true
                 if type(saved) == "boolean" then value = saved end
                 local function set(v)
                     value = v == true
@@ -391,14 +527,14 @@ do
                 round(fill)
                 local key = settings.Name .. ":" .. s.Name
                 local saved = preferences[key]
-                local value, sliding = type(saved) == "number" and saved == saved and saved or s.Default, false
+                local value, sliding = type(saved) == "number" and saved == saved and math.abs(saved) < math.huge and saved or s.Default, false
                 local function set(v)
                     local step = s.Increment or 1
                     value = math.clamp(s.Min + math.floor((v-s.Min)/step+0.5)*step,s.Min,s.Max)
                     fill.Size = UDim2.fromScale((value-s.Min)/(s.Max-s.Min),1)
                     label.Text = s.Name .. ": " .. tostring(value) .. " " .. (s.ValueName or "")
                     invoke(s.Callback,value)
-                    remember(key,value)
+                    remember(key,value,sliding)
                 end
                 local function move()
                     local inset = game:GetService("GuiService"):GetGuiInset()
@@ -412,7 +548,10 @@ do
                     if sliding and input.UserInputType == Enum.UserInputType.MouseMovement then move() end
                 end)
                 on(UIS.InputEnded,function(input)
-                    if input.UserInputType == Enum.UserInputType.MouseButton1 then sliding = false end
+                    if sliding and input.UserInputType == Enum.UserInputType.MouseButton1 then
+                        sliding = false
+                        if ready and not closed then saveNow() end
+                    end
                 end)
                 set(value)
                 return {Set = function(_,v) set(v) end}
@@ -425,6 +564,12 @@ do
             end
             return tab
         end
+        on(UIS.WindowFocusReleased, function()
+            if ready and not closed then saveNow() end
+        end)
+        on(player.OnTeleport, function()
+            if ready and not closed then saveNow() end
+        end)
         self._initVisual = function()
             local visual = api:MakeTab({Name = "Aparencia"})
             visual:AddSection({Name = "PERSONALIZAR PAINEL"})
@@ -446,9 +591,9 @@ do
                 window.Position = UDim2.fromScale(0.5,0.5)
             end})
             visual:AddButton({Name = "Salvar configuracoes agora", Callback = function()
-                self:MakeNotification({Content = saveNow() and "Configuracoes salvas." or "Nao foi possivel salvar. Verifique o suporte a arquivos do executor.", Time = 5})
+                self:MakeNotification({Content = saveNow(true) and "Configuracoes salvas e verificadas." or "Nao foi possivel salvar em disco. Dados mantidos em RAM.", Time = 5})
             end})
-            visual:AddParagraph("Configuracoes", fileSupport and "Suas ultimas opcoes sao restauradas ao executar, incluindo os controles de ESP e Aimbot." or "Sem leitura/escrita de arquivos neste ambiente. As opcoes ficam somente nesta sessao.")
+            visual:AddParagraph("Configuracoes", fileSupport and "Salvamento automatico com copia de seguranca. O estado ativo do Ataque TP continua desligado ao iniciar." or "Sem leitura/escrita de arquivos neste ambiente. Os dados podem sobreviver a reexecucao nesta sessao, mas nao ao fechar o Roblox.")
         end
         return api
     end
@@ -464,13 +609,12 @@ local UIS = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local Workspace = game:GetService("Workspace")
 local me = Players.LocalPlayer
-local env = getgenv and getgenv() or _G
-local previous = env.OrionPCController
-if previous and previous.Destroy then previous.Destroy() end
 
 local state = {
     esp = false, aim = false, showFOV = true,
-    radius = 150, smooth = 0.35, speed = 0.2, transparency = 0.45, teamCheck = false, maxDistance = 0
+    radius = 150, smooth = 0.35, speed = 0.2, transparency = 0.45, teamCheck = false, maxDistance = 0,
+    skeleton = false, tracer = false, names = false, health = false, distance = false,
+    espTeam = false, espRGB = true, lineThickness = 2
 }
 local connections, tracked, highlights = {}, {}, {}
 local circle, destroyed = nil, false
@@ -481,13 +625,70 @@ local function connect(signal, callback)
     table.insert(connections, connection)
     return connection
 end
+-- ESP modular. Nenhum filtro de distancia: somente personagens replicados.
+-- Camada nativa de interface, independente da API Drawing.
+local espGui
+local visuals = {}
+local baseColor = Color3.fromRGB(255, 65, 90)
+local white = Color3.fromRGB(255, 255, 255)
+local function anyOverlay()
+    return state.skeleton or state.tracer or state.names or state.health or state.distance
+end
+local function anyESP()
+    return not destroyed and (state.esp or anyOverlay())
+end
+local function allowed(player)
+    return player ~= me and not (state.espTeam and not me.Neutral and not player.Neutral
+        and me.Team ~= nil and player.Team == me.Team)
+end
+local function ui(class, properties, parent)
+    local obj = Instance.new(class)
+    for k, v in pairs(properties) do obj[k] = v end
+    obj.Parent = parent
+    return obj
+end
+local function getESPGui()
+    if not espGui then
+        espGui = ui("ScreenGui", {Name = "LKZ_ESP_Overlay", ResetOnSpawn = false,
+            IgnoreGuiInset = true, DisplayOrder = 99, ZIndexBehavior = Enum.ZIndexBehavior.Sibling},
+            me:WaitForChild("PlayerGui"))
+    end
+    return espGui
+end
+local function newLine(parent)
+    return ui("Frame", {BackgroundColor3 = baseColor, BorderSizePixel = 0,
+        AnchorPoint = Vector2.new(0.5,0.5), Visible = false, Active = false}, parent)
+end
+local function newText(parent, width, height)
+    return ui("TextLabel", {Size = UDim2.fromOffset(width,height), AnchorPoint = Vector2.new(0.5,0.5),
+        BackgroundTransparency = 1, TextColor3 = white, TextStrokeTransparency = 0.15,
+        Font = Enum.Font.GothamBold, TextSize = 12, Visible = false, Active = false}, parent)
+end
+local function newVisual(player, character)
+    local root = ui("Frame", {Name = "Player_" .. player.UserId, Size = UDim2.fromScale(1,1),
+        BackgroundTransparency = 1, Visible = false, Active = false}, getESPGui())
+    local v = {character = character, root = root, lines = {}, tracer = newLine(root)}
+    v.name = newText(root, 220, 16)
+    v.distance = newText(root, 150, 15)
+    v.hp = newText(root, 120, 15)
+    v.bar = ui("Frame", {Size = UDim2.fromOffset(64,5), AnchorPoint = Vector2.new(0.5,0.5),
+        BackgroundColor3 = Color3.fromRGB(24,24,28), BorderSizePixel = 0, Visible = false},root)
+    v.fill = ui("Frame", {Size = UDim2.fromScale(1,1), BackgroundColor3 = Color3.fromRGB(50,230,90),
+        BorderSizePixel = 0},v.bar)
+    visuals[player] = v
+    return v
+end
+local function removeVisual(player)
+    local v = visuals[player]
+    if v then v.root:Destroy() visuals[player] = nil end
+end
 local function removeHighlight(player)
     if highlights[player] then highlights[player]:Destroy() end
     highlights[player] = nil
 end
 local function applyHighlight(player, character)
     removeHighlight(player)
-    if not state.esp or destroyed or player == me then return end
+    if not state.esp or destroyed or player == me or not character then return end
     local h = Instance.new("Highlight")
     h.Name = "OrionPC_RGB"
     h.Adornee = character
@@ -496,8 +697,13 @@ local function applyHighlight(player, character)
     h.OutlineTransparency = 0
     h.FillColor = Color3.fromHSV((os.clock() * state.speed) % 1, 1, 1)
     h.OutlineColor = h.FillColor
+    h.Enabled = allowed(player)
     h.Parent = character
     highlights[player] = h
+end
+local function attach(player, character)
+    removeVisual(player)
+    applyHighlight(player, character)
 end
 local function untrack(player)
     if tracked[player] then
@@ -505,25 +711,167 @@ local function untrack(player)
     end
     tracked[player] = nil
     removeHighlight(player)
+    removeVisual(player)
 end
 local function track(player)
-    if player == me or tracked[player] or not state.esp then return end
+    if player == me or tracked[player] or not anyESP() then return end
     tracked[player] = {
-        player.CharacterAdded:Connect(function(character)
-            applyHighlight(player, character)
-        end),
-        player.CharacterRemoving:Connect(function() removeHighlight(player) end)
+        player.CharacterAdded:Connect(function(character) attach(player, character) end),
+        player.CharacterRemoving:Connect(function(character)
+            local v = visuals[player]
+            if v and v.character == character then removeVisual(player) end
+            local h = highlights[player]
+            if h and h.Adornee == character then removeHighlight(player) end
+        end)
     }
-    if player.Character then applyHighlight(player, player.Character) end
+    if player.Character then attach(player, player.Character) end
 end
-local function setESP(value)
-    state.esp = value and not destroyed
-    if state.esp then
-        for _, player in ipairs(Players:GetPlayers()) do track(player) end
+local function refreshESP()
+    if anyESP() then
+        for _, player in ipairs(Players:GetPlayers()) do
+            track(player)
+            local character = player.Character
+            if state.esp and player ~= me and character and not highlights[player] then
+                applyHighlight(player, character)
+            elseif not state.esp then removeHighlight(player) end
+            if not anyOverlay() then removeVisual(player) end
+        end
     else
         local list = {}
         for player in pairs(tracked) do table.insert(list, player) end
         for _, player in ipairs(list) do untrack(player) end
+    end
+    if (destroyed or not anyOverlay()) and espGui then espGui:Destroy() espGui = nil end
+end
+local function setESP(value)
+    state.esp = value and not destroyed
+    refreshESP()
+end
+local function setESPOption(key, value)
+    state[key] = value and not destroyed
+    refreshESP()
+end
+local function part(character, name)
+    local obj = character:FindFirstChild(name)
+    return obj and obj:IsA("BasePart") and obj or nil
+end
+local function project(camera, point)
+    if not point then return nil end
+    local p, visible = camera:WorldToViewportPoint(point)
+    if p.Z <= 0 or not visible then return nil end
+    return Vector2.new(p.X,p.Y)
+end
+local function drawLine(obj, a, b, color)
+    if not a or not b then obj.Visible = false return end
+    local delta = b-a
+    local length = delta.Magnitude
+    if length < 0.5 then obj.Visible = false return end
+    local center = (a+b)*0.5
+    obj.Position = UDim2.fromOffset(center.X,center.Y)
+    obj.Size = UDim2.fromOffset(length,state.lineThickness)
+    obj.Rotation = math.deg(math.atan2(delta.Y,delta.X))
+    obj.BackgroundColor3 = color
+    obj.Visible = true
+end
+local r15Links = {
+    {"Head","UpperTorso"}, {"UpperTorso","LowerTorso"},
+    {"UpperTorso","LeftUpperArm"}, {"LeftUpperArm","LeftLowerArm"}, {"LeftLowerArm","LeftHand"},
+    {"UpperTorso","RightUpperArm"}, {"RightUpperArm","RightLowerArm"}, {"RightLowerArm","RightHand"},
+    {"LowerTorso","LeftUpperLeg"}, {"LeftUpperLeg","LeftLowerLeg"}, {"LeftLowerLeg","LeftFoot"},
+    {"LowerTorso","RightUpperLeg"}, {"RightUpperLeg","RightLowerLeg"}, {"RightLowerLeg","RightFoot"}
+}
+local r6Limbs = {"Left Arm","Right Arm","Left Leg","Right Leg"}
+local function updateSkeleton(v, camera, character, humanoid, color)
+    local count = 0
+    local function segment(a,b)
+        count = count + 1
+        if not v.lines[count] then v.lines[count] = newLine(v.root) end
+        drawLine(v.lines[count],project(camera,a),project(camera,b),color)
+    end
+    local function center(name)
+        local p = part(character,name)
+        return p and p.Position or nil
+    end
+    if state.skeleton then
+        if humanoid.RigType == Enum.HumanoidRigType.R15 then
+            for _, link in ipairs(r15Links) do segment(center(link[1]),center(link[2])) end
+        else
+            local torso = part(character,"Torso")
+            if torso then
+                local upper = torso.CFrame:PointToWorldSpace(Vector3.new(0,torso.Size.Y*0.35,0))
+                local lower = torso.CFrame:PointToWorldSpace(Vector3.new(0,-torso.Size.Y*0.35,0))
+                segment(center("Head"),upper)
+                segment(upper,lower)
+                for i,name in ipairs(r6Limbs) do
+                    local limb = part(character,name)
+                    if limb then
+                        local top = limb.CFrame:PointToWorldSpace(Vector3.new(0,limb.Size.Y*0.5,0))
+                        local bottom = limb.CFrame:PointToWorldSpace(Vector3.new(0,-limb.Size.Y*0.5,0))
+                        segment(i <= 2 and upper or lower,top)
+                        segment(top,bottom)
+                    end
+                end
+            end
+        end
+    end
+    for i = count+1,#v.lines do v.lines[i].Visible = false end
+end
+local function placeLabel(label, enabled, point, offset, content, color)
+    label.Visible = enabled and point ~= nil
+    if label.Visible then
+        label.Position = UDim2.fromOffset(point.X,point.Y+offset)
+        label.Text = content
+        label.TextColor3 = color
+    end
+end
+local function updateESP(camera)
+    if not anyESP() then return end
+    local rgb = Color3.fromHSV((os.clock()*state.speed)%1,1,1)
+    local color = state.espRGB and rgb or baseColor
+    local ownRoot = me.Character and part(me.Character,"HumanoidRootPart")
+    for player in pairs(tracked) do
+        local character = player.Character
+        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+        local rootPart = character and part(character,"HumanoidRootPart")
+        local head = character and part(character,"Head")
+        local active = allowed(player) and humanoid ~= nil and humanoid.Health > 0 and rootPart ~= nil
+        local h = highlights[player]
+        if h and h.Parent then
+            h.Enabled = active and state.esp
+            h.FillColor = rgb
+            h.OutlineColor = rgb
+        elseif h then highlights[player] = nil end
+        if anyOverlay() then
+            local v = visuals[player]
+            if v and v.character ~= character then removeVisual(player) v = nil end
+            if active and camera then
+                if not v then v = newVisual(player,character) end
+                v.root.Visible = true
+                local rootPoint = project(camera,rootPart.Position)
+                local headPoint = head and project(camera,head.Position+Vector3.new(0,head.Size.Y*0.5+0.35,0))
+                local bottom = Vector2.new(camera.ViewportSize.X*0.5,camera.ViewportSize.Y-2)
+                drawLine(v.tracer,state.tracer and bottom or nil,rootPoint,color)
+                updateSkeleton(v,camera,character,humanoid,color)
+                local offset = -9
+                local displayName = player.DisplayName == player.Name and player.Name or (player.DisplayName .. " (@" .. player.Name .. ")")
+                placeLabel(v.name,state.names,headPoint,offset,displayName,color)
+                if state.names then offset = offset-16 end
+                local ratio = math.clamp(humanoid.Health/math.max(humanoid.MaxHealth,1),0,1)
+                v.bar.Visible = state.health and headPoint ~= nil
+                if v.bar.Visible then
+                    v.bar.Position = UDim2.fromOffset(headPoint.X,headPoint.Y+offset)
+                    v.fill.Size = UDim2.fromScale(ratio,1)
+                    v.fill.BackgroundColor3 = Color3.fromHSV(ratio/3,0.85,1)
+                end
+                if state.health then offset = offset-10 end
+                placeLabel(v.hp,state.health,headPoint,offset,
+                    string.format("%d / %d HP",math.ceil(humanoid.Health),math.ceil(humanoid.MaxHealth)),white)
+                if state.health then offset = offset-15 end
+                local distance = ownRoot and (rootPart.Position-ownRoot.Position).Magnitude
+                placeLabel(v.distance,state.distance and distance ~= nil,headPoint,offset,
+                    distance and string.format("%.0f studs",distance) or "",white)
+            elseif v then v.root.Visible = false end
+        end
     end
 end
 local function notify(message)
@@ -686,10 +1034,11 @@ local function closestTarget(camera, mouse)
 end
 function controller.Destroy()
     if destroyed then return end
+    finishConfig()
     destroyed = true
     stopRapid()
     state.aim = false
-    setESP(false)
+    refreshESP()
     for _, c in ipairs(connections) do c:Disconnect() end
     table.clear(connections)
     if circle then pcall(function() circle:Remove() end) circle = nil end
@@ -707,7 +1056,8 @@ Home:AddGameInfo()
 Home:AddParagraph("Jogo atual", "Nome e icone identificados pelos IDs do Roblox. Isso identifica a experiencia, mas nao analisa suas mecanicas ou garante compatibilidade.")
 Home:AddParagraph("Compatibilidade", "Universal indica uso de personagens e camera padrao do Roblox. Funcoes de um jogo especifico precisam de integracao propria.")
 local ESP = Window:MakeTab({Name = "ESP", Icon = "rbxassetid://4483345998", PremiumOnly = false})
-ESP:AddSection({Name = "ESP RGB"})
+ESP:AddSection({Name = "ESP | VISUAIS INDEPENDENTES"})
+ESP:AddParagraph("Alcance", "Sem limite de studs imposto pelo painel. Depende dos personagens replicados pelo Roblox. Linhas e textos aparecem dentro da tela.")
 ESP:AddToggle({Name = "Ativar ESP RGB", Default = false, Callback = setESP})
 ESP:AddSlider({Name = "Velocidade RGB", Min = 1, Max = 100, Default = 20,
     Increment = 1, ValueName = "%", Callback = function(v) state.speed = v / 100 end})
@@ -716,6 +1066,16 @@ ESP:AddSlider({Name = "Transparencia do preenchimento", Min = 0, Max = 100,
         state.transparency = v / 100
         for _, h in pairs(highlights) do h.FillTransparency = state.transparency end
     end})
+ESP:AddToggle({Name = "ESP Skeleton", Default = false, Callback = function(v) setESPOption("skeleton",v) end})
+ESP:AddToggle({Name = "ESP Line", Default = false, Callback = function(v) setESPOption("tracer",v) end})
+ESP:AddToggle({Name = "ESP Name", Default = false, Callback = function(v) setESPOption("names",v) end})
+ESP:AddToggle({Name = "ESP Vida", Default = false, Callback = function(v) setESPOption("health",v) end})
+ESP:AddToggle({Name = "ESP Distancia", Default = false, Callback = function(v) setESPOption("distance",v) end})
+ESP:AddSection({Name = "ESP | PERSONALIZACAO"})
+ESP:AddToggle({Name = "Ignorar aliados no ESP", Default = false, Callback = function(v) state.espTeam = v end})
+ESP:AddToggle({Name = "RGB nos elementos ESP", Default = true, Callback = function(v) state.espRGB = v end})
+ESP:AddSlider({Name = "Espessura das linhas ESP", Min = 1, Max = 5, Default = 2,
+    Increment = 1, ValueName = "px", Callback = function(v) state.lineThickness = v end})
 local Aim = Window:MakeTab({Name = "Aimbot", Icon = "rbxassetid://4483345998", PremiumOnly = false})
 Aim:AddParagraph("Como usar", "Ative e segure a tecla configurada abaixo (padrao: botao direito). Alvo: cabeca do jogador mais proximo do seu personagem dentro do FOV.")
 Aim:AddToggle({Name = "Ativar Aimbot", Default = false, Callback = function(v)
@@ -774,14 +1134,8 @@ connect(Players.PlayerAdded, track)
 connect(Players.PlayerRemoving, untrack)
 connect(RunService.RenderStepped, function(dt)
     if destroyed then return end
-    if state.esp then
-        local color = Color3.fromHSV((os.clock() * state.speed) % 1, 1, 1)
-        for player, h in pairs(highlights) do
-            if h.Parent then h.FillColor = color h.OutlineColor = color
-            else highlights[player] = nil end
-        end
-    end
     local camera = Workspace.CurrentCamera
+    updateESP(camera)
     local mouse = UIS:GetMouseLocation()
     if circle then
         circle.Position = mouse
@@ -803,3 +1157,8 @@ connect(RunService.RenderStepped, function(dt)
 end)
 local initialized, initError = pcall(function() OrionLib:Init() end)
 if not initialized then controller.Destroy() error(initError) end
+ready = true
+if fileSupport then saveNow() else
+    updateCache()
+    warnSave("Sem readfile/writefile: salvamento apenas nesta sessao.")
+end
