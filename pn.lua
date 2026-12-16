@@ -1,4 +1,4 @@
--- LKZ Painel PC V3 - ESP modular e persistencia automatica.
+-- LKZ Painel PC V3.1 - ESP modular, persistencia e teleporte manual.
 -- Use somente em experiencias em que esses recursos sao autorizados.
 local OrionLib = {}
 local controlDescriptions = {
@@ -555,6 +555,114 @@ do
                 end)
                 set(value)
                 return {Set = function(_,v) set(v) end}
+            end
+            -- Lista de jogadores: selecao manual por UserId, sem seguir ou clicar automaticamente.
+            function tab:AddPlayerPicker(s)
+                local card = row(298)
+                local heading = text(card,"JOGADORES DO SERVIDOR",UDim2.new(1,-16,0,23))
+                heading.Font = Enum.Font.GothamBold
+                local search = make("TextBox", {Position = UDim2.fromOffset(10,27),
+                    Size = UDim2.new(1,-20,0,31), BackgroundColor3 = Color3.fromRGB(25,12,18),
+                    TextColor3 = Color3.new(1,1,1), PlaceholderColor3 = Color3.fromRGB(170,150,155),
+                    PlaceholderText = "Buscar nome ou @usuario", Text = "", ClearTextOnFocus = false,
+                    TextSize = 14, Font = Enum.Font.GothamMedium, BorderSizePixel = 0},card)
+                round(search,6)
+                local list = make("ScrollingFrame", {Position = UDim2.fromOffset(10,64),
+                    Size = UDim2.new(1,-20,0,158), CanvasSize = UDim2.new(),
+                    AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 4,
+                    ScrollBarImageColor3 = Color3.fromRGB(205,24,50),
+                    BackgroundColor3 = Color3.fromRGB(13,8,12), BorderSizePixel = 0},card)
+                round(list,6)
+                make("UIListLayout", {Padding = UDim.new(0,3), SortOrder = Enum.SortOrder.LayoutOrder},list)
+                local selection = text(card,"Selecione um jogador",UDim2.new(1,-20,0,30))
+                selection.Position = UDim2.fromOffset(10,224)
+                selection.TextTruncate = Enum.TextTruncate.AtEnd
+                local go = button(card,"TELEPORTAR PARA SELECIONADO",UDim2.new(1,-20,0,32),UDim2.fromOffset(10,259))
+                local entries, selectedId = {}, nil
+                local function refresh()
+                    local items, alive = {}, {}
+                    local myCharacter = player.Character
+                    local myRoot = myCharacter and myCharacter:FindFirstChild("HumanoidRootPart")
+                    local query = string.lower(search.Text)
+                    for _, other in ipairs(Players:GetPlayers()) do
+                        if other ~= player then
+                            local id = other.UserId
+                            alive[id] = true
+                            local character = other.Character
+                            local targetRoot = character and character:FindFirstChild("HumanoidRootPart")
+                            local hum = character and character:FindFirstChildOfClass("Humanoid")
+                            local distance = math.huge
+                            if myRoot and targetRoot and hum and hum.Health > 0 then
+                                distance = (targetRoot.Position-myRoot.Position).Magnitude
+                            end
+                            local matches = query == "" or string.find(string.lower(other.Name),query,1,true)
+                                or string.find(string.lower(other.DisplayName),query,1,true)
+                                or string.find("@"..string.lower(other.Name),query,1,true)
+                            if matches then
+                                table.insert(items,{player=other,id=id,distance=distance})
+                            end
+                        end
+                    end
+                    for id, item in pairs(entries) do
+                        if not alive[id] then
+                            item.object:Destroy()
+                            entries[id] = nil
+                        else
+                            item.object.Visible = false
+                        end
+                    end
+                    if selectedId and not alive[selectedId] then selectedId = nil end
+                    table.sort(items,function(a,b)
+                        if a.distance == b.distance then return a.id < b.id end
+                        return a.distance < b.distance
+                    end)
+                    for index, info in ipairs(items) do
+                        local id = info.id
+                        local item = entries[id]
+                        if not item then
+                            local b = make("TextButton", {Size = UDim2.new(1,-6,0,31),
+                                BackgroundColor3 = Color3.fromRGB(33,13,20), BorderSizePixel = 0,
+                                Text = "", TextColor3 = Color3.new(1,1,1),
+                                Font = Enum.Font.GothamMedium, TextSize = 13,
+                                TextTruncate = Enum.TextTruncate.AtEnd, AutoButtonColor = true},list)
+                            round(b,5)
+                            item = {object = b}
+                            entries[id] = item
+                            -- A identidade pertence ao botao; a ordenacao nunca troca seu alvo.
+                            b.Activated:Connect(function()
+                                selectedId = id
+                                refresh()
+                            end)
+                        end
+                        local label = info.player.DisplayName .. " (@" .. info.player.Name .. ")"
+                        local distance = info.distance == math.huge and "indisponivel" or (math.floor(info.distance+0.5).." studs")
+                        local b = item.object
+                        b.Text = (selectedId == id and "[X] " or "") .. label .. "  |  " .. distance
+                        b.BackgroundColor3 = selectedId == id and Color3.fromRGB(137,21,40) or Color3.fromRGB(33,13,20)
+                        b.LayoutOrder = index
+                        b.Visible = true
+                    end
+                    local selected = selectedId and Players:GetPlayerByUserId(selectedId)
+                    selection.Text = selected and ("Selecionado: @" .. selected.Name) or "Selecione um jogador"
+                    go.Text = selected and ("TELEPORTAR: @"..selected.Name) or "TELEPORTAR PARA SELECIONADO"
+                    go.Active = selected ~= nil
+                    if #items == 0 and not selected then selection.Text = "Nenhum jogador encontrado" end
+                end
+                on(search:GetPropertyChangedSignal("Text"),refresh)
+                on(go.Activated,function()
+                    local selected = selectedId and Players:GetPlayerByUserId(selectedId)
+                    if selected then invoke(s.Callback,selected) end
+                    refresh()
+                end)
+                local elapsed = 0.6
+                on(game:GetService("RunService").Heartbeat,function(dt)
+                    if not page.Visible or not window.Visible or not root.Enabled then return end
+                    elapsed = elapsed + dt
+                    if elapsed < 0.6 then return end
+                    elapsed = 0
+                    refresh()
+                end)
+                refresh()
             end
             function tab:AddButton(s)
                 if controlDescriptions[s.Name] then self:AddParagraph("Sobre esta acao", controlDescriptions[s.Name]) end
@@ -1126,6 +1234,62 @@ connect(me.CharacterRemoving, function()
     stopRapid()
     if rapidToggle then rapidToggle:Set(false) end
 end)
+
+local ManualTP = Window:MakeTab({Name = "TP Jogadores"})
+local manualOffset = 5
+ManualTP:AddSection({Name = "TELEPORTE MANUAL"})
+ManualTP:AddParagraph("Selecao inteligente", "Lista por distancia atual, do mais proximo ao mais distante. Selecione pelo nome e confirme. Nao segue jogadores nem executa ataques.")
+ManualTP:AddSlider({Name = "Distancia atras do jogador", Min = 3, Max = 15, Default = 5,
+    Increment = 1, ValueName = "studs", Callback = function(v) manualOffset = v end})
+ManualTP:AddPlayerPicker({Callback = function(target)
+    if destroyed or not target or target == me or target.Parent ~= Players then return end
+    if rapid.enabled or trip then
+        notify("Desative o Ataque TP antes de usar o teleporte manual.")
+        return
+    end
+    local character, targetCharacter = me.Character, target.Character
+    local ownRoot = character and character:FindFirstChild("HumanoidRootPart")
+    local ownHum = character and character:FindFirstChildOfClass("Humanoid")
+    local targetRoot = targetCharacter and targetCharacter:FindFirstChild("HumanoidRootPart")
+    local targetHum = targetCharacter and targetCharacter:FindFirstChildOfClass("Humanoid")
+    if not ownRoot or not ownHum or ownHum.Health <= 0 or ownHum.SeatPart then
+        notify("Seu personagem precisa estar disponivel e fora de um assento.")
+        return
+    end
+    if not targetRoot or not targetHum or targetHum.Health <= 0 then
+        notify("O personagem selecionado ainda nao esta carregado ou esta renascendo.")
+        return
+    end
+    -- A posicao e calculada no clique, usando a orientacao atual do personagem.
+    local forward = targetRoot.CFrame.LookVector
+    forward = Vector3.new(forward.X,0,forward.Z)
+    if forward.Magnitude < 0.001 then
+        notify("Orientacao do personagem indisponivel.")
+        return
+    end
+    forward = forward.Unit
+    local destination = targetRoot.Position - forward * manualOffset
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    params.FilterDescendantsInstances = {character,targetCharacter}
+    params.RespectCanCollide = true
+    if Workspace:Raycast(targetRoot.Position, destination-targetRoot.Position,params) then
+        notify("Posicao atras do jogador bloqueada. Teleporte cancelado.")
+        return
+    end
+    -- Apenas altera o proprio personagem; nao envia cliques ou ataques.
+    -- A experiencia pode recusar a movimentacao do cliente.
+    local ok, err = pcall(function()
+        ownRoot.CFrame = CFrame.lookAt(destination,destination+forward)
+        ownRoot.AssemblyLinearVelocity = Vector3.zero
+        ownRoot.AssemblyAngularVelocity = Vector3.zero
+    end)
+    if not ok then
+        notify("Falha no teleporte: "..tostring(err))
+    else
+        notify("Teleporte solicitado para @"..target.Name..".")
+    end
+end})
 
 local Settings = Window:MakeTab({Name = "Configuracoes", Icon = "rbxassetid://4483345998", PremiumOnly = false})
 Settings:AddParagraph("PC", "O atalho da janela pode ser alterado em Aparencia (padrao: Insert). Clique nos atalhos para escolher teclas; Esc remove o atalho. As opcoes sao salvas. Encerrar painel remove os efeitos.")
