@@ -1,4 +1,4 @@
--- LKZ Painel PC V3.1 - ESP modular, persistencia e teleporte manual.
+-- LKZ Painel PC V3.2 - persistencia local verificada e perfil exportavel.
 -- Use somente em experiencias em que esses recursos sao autorizados.
 local OrionLib = {}
 local controlDescriptions = {
@@ -43,131 +43,159 @@ if previous and type(previous.Destroy) == "function" then
     if not ok then warn("[LKZ Config] Instancia anterior: " .. tostring(err)) end
 end
 
+-- Configuracoes: dados locais, sem HTTP ou servidor externo.
 local configPath = "LKZ_PC_Config_v2.json"
 local backupPath = "LKZ_PC_Config_v2.backup.json"
 local legacyPath = "LKZ_PC_Config_v1.json"
 local cacheKey = "LKZ_PC_Preferences_v2"
-local fileSupport = type(readfile) == "function" and type(writefile) == "function"
 local preferences, revision = {}, 0
 local ready, dirty, closed, scheduled = false, false, false, false
+local saving, importing = false, false
+local configSetters = {}
+local status = "Verificando armazenamento local..."
+local statusChanged = function() end
 local lastWarning = -math.huge
-
+local function setStatus(message)
+    status = message
+    pcall(statusChanged, message)
+end
 local function validValues(values)
     if type(values) ~= "table" then return false end
+    local count = 0
     for key, value in pairs(values) do
-        if type(key) ~= "string" then return false end
+        count = count + 1
+        if count > 1000 or type(key) ~= "string" or #key > 250 then return false end
         local kind = type(value)
         if kind ~= "boolean" and kind ~= "string" and kind ~= "number" then return false end
         if kind == "number" and (value ~= value or math.abs(value) == math.huge) then return false end
+        if kind == "string" and #value > 500 then return false end
     end
     return true
 end
-
 local function validRecord(record)
     return type(record) == "table" and record.schema == 2
         and type(record.revision) == "number" and record.revision >= 0
         and record.revision < 1e12 and record.revision % 1 == 0
         and validValues(record.values)
 end
-
 local function readJSON(path)
     if type(readfile) ~= "function" then return nil end
     local ok, result = pcall(function()
-        return HttpService:JSONDecode(readfile(path))
+        local content = readfile(path)
+        if type(content) ~= "string" or #content > 200000 then return nil end
+        return HttpService:JSONDecode(content)
     end)
     if ok then return result end
     return nil
 end
-
-local main, backup = readJSON(configPath), readJSON(backupPath)
-local mainOK, backupOK = validRecord(main), validRecord(backup)
-local selected
-if mainOK then selected = main end
-if backupOK and (not selected or backup.revision > selected.revision) then selected = backup end
+local paths = {configPath, backupPath}
+-- Uma segunda pasta e opcional; usa somente a API normal de arquivos do ambiente.
+if type(makefolder) == "function" then
+    pcall(function()
+        if type(isfolder) ~= "function" or not isfolder("LKZ") then makefolder("LKZ") end
+    end)
+    table.insert(paths, "LKZ/" .. configPath)
+    table.insert(paths, "LKZ/" .. backupPath)
+elseif type(isfolder) == "function" then
+    local ok, exists = pcall(isfolder, "LKZ")
+    if ok and exists then
+        table.insert(paths, "LKZ/" .. configPath)
+        table.insert(paths, "LKZ/" .. backupPath)
+    end
+end
+local selected, selectedPath
+for _, path in ipairs(paths) do
+    local record = readJSON(path)
+    if validRecord(record) and (not selected or record.revision > selected.revision) then
+        selected, selectedPath = record, path
+    end
+end
 if selected then
-    preferences = table.clone(selected.values)
-    revision = selected.revision
-    -- Repara a outra copia caso esteja ausente ou desatualizada.
-    dirty = not (mainOK and backupOK and main.revision == backup.revision)
+    preferences, revision = table.clone(selected.values), selected.revision
+    setStatus("Perfil recuperado de " .. selectedPath)
 else
     local legacy = readJSON(legacyPath)
-    if validValues(legacy) then preferences = table.clone(legacy) end
-    dirty = true
+    if validValues(legacy) then
+        preferences = table.clone(legacy)
+        setStatus("Perfil V1 recuperado.")
+    end
 end
-
--- Mantem os dados em RAM ao reexecutar no mesmo ambiente, inclusive se a gravacao falhar.
 local cached = env[cacheKey]
 if validRecord(cached) and (cached.revision > revision
         or (cached.revision == revision and cached.dirty == true)) then
-    preferences = table.clone(cached.values)
-    revision = cached.revision
-    dirty = true
+    preferences, revision = table.clone(cached.values), cached.revision
+    setStatus("Perfil recuperado da memoria desta sessao.")
 end
-
+-- Cada alteracao recebe sua propria revisao, mesmo sem acesso ao disco.
+dirty = true
 local function updateCache()
     env[cacheKey] = {
         schema = 2, revision = revision, values = table.clone(preferences), dirty = dirty
     }
 end
-
 local function warnSave(message)
     if os.clock() - lastWarning >= 10 then
         lastWarning = os.clock()
         warn("[LKZ Config] " .. message)
     end
 end
-
 local function writeVerified(path, payload, expectedRevision)
     local ok, result = pcall(function()
         writefile(path, payload)
-        -- Confere os bytes apos gravar, inclusive quando writefile nao acusa erro.
         local content = readfile(path)
         if content ~= payload then return false end
         local record = HttpService:JSONDecode(content)
         return validRecord(record) and record.revision == expectedRevision
     end)
-    return ok and result == true
+    if not ok then return false, tostring(result) end
+    return result == true, result == true and nil or "leitura diferente da gravacao"
 end
-
 local function saveNow(force)
-    if not fileSupport then
+    if saving then return false end
+    if type(readfile) ~= "function" or type(writefile) ~= "function" then
         updateCache()
+        setStatus("SOMENTE RAM | API de arquivos indisponivel. Exporte seu perfil.")
         return false
     end
     if not dirty and not force then return true end
-    local nextRevision = revision + 1
+    saving = true
+    local expectedRevision = revision
     local ok, payload = pcall(function()
-        return HttpService:JSONEncode({
-            schema = 2, revision = nextRevision, values = preferences
-        })
+        return HttpService:JSONEncode({schema = 2, revision = expectedRevision, values = table.clone(preferences)})
     end)
     if not ok then
-        warnSave("Falha ao codificar configuracoes.")
+        saving = false
+        setStatus("ERRO | Nao foi possivel codificar o perfil.")
         updateCache()
         return false
     end
-
-    -- Grava e verifica a copia antes da principal. Se a copia falhar,
-    -- a principal ainda pode salvar os dados; a leitura escolhe a revisao mais nova.
-    local backupSaved = writeVerified(backupPath, payload, nextRevision)
-    local mainSaved = writeVerified(configPath, payload, nextRevision)
-    if mainSaved or backupSaved then revision = nextRevision end
-    dirty = not (mainSaved and backupSaved)
-    updateCache()
-    if dirty then
-        warnSave((mainSaved or backupSaved)
-            and "Uma copia foi salva; a segunda sera tentada novamente."
-            or "Falha ao gravar. Configuracoes mantidas em RAM.")
+    local saved, firstPath, lastError = 0, nil, nil
+    -- A copia e escrita primeiro; pelo menos uma copia verificada e suficiente.
+    for i = #paths, 1, -1 do
+        local path = paths[i]
+        local success, err = writeVerified(path, payload, expectedRevision)
+        if success then saved = saved + 1; firstPath = path else lastError = err end
     end
-    return mainSaved or backupSaved
+    dirty = revision ~= expectedRevision or saved == 0
+    saving = false
+    updateCache()
+    if dirty and saved > 0 then
+        setStatus("PENDENTE | Alteracoes novas aguardam gravacao.")
+    elseif saved > 0 then
+        setStatus("SALVO E VERIFICADO | " .. tostring(saved) .. " copia(s) | " .. firstPath)
+    else
+        setStatus("FALHA LOCAL | Perfil apenas na RAM. Exporte seu perfil.")
+        warnSave("Falha de gravacao: " .. tostring(lastError))
+    end
+    return saved > 0 and not dirty
 end
-
 local function remember(key, value, deferWrite)
     if closed or preferences[key] == value then return end
     preferences[key] = value
+    revision = revision + 1
     dirty = true
     updateCache()
-    if not ready then return end
+    if not ready or importing then return end
     if not deferWrite then
         saveNow()
     elseif not scheduled then
@@ -178,11 +206,30 @@ local function remember(key, value, deferWrite)
         end)
     end
 end
-
 local function finishConfig()
     if closed then return end
-    if ready then saveNow() end
+    if ready then saveNow(true) end
     closed = true
+end
+local function exportConfig()
+    return HttpService:JSONEncode({schema = 2, revision = revision, values = preferences})
+end
+local function importConfig(raw)
+    if type(raw) ~= "string" or #raw > 200000 then return false, "Perfil muito grande ou invalido." end
+    local ok, record = pcall(function() return HttpService:JSONDecode(raw) end)
+    if not ok or not validRecord(record) then return false, "Perfil LKZ invalido." end
+    importing = true
+    local applied = 0
+    for key, value in pairs(record.values) do
+        local setter = configSetters[key]
+        if setter and type(value) == type(preferences[key]) then
+            local success = pcall(setter, value)
+            if success then applied = applied + 1 end
+        end
+    end
+    importing = false
+    local persisted = saveNow(true)
+    return true, tostring(applied) .. " ajuste(s) processado(s). " .. (persisted and "Perfil salvo." or "Perfil apenas na RAM.")
 end
 
 do
@@ -483,6 +530,7 @@ do
                 end)
                 display()
                 remember(key,value)
+                configSetters[key] = set
                 return {Set = function(_,v) set(v) end, IsDown = function()
                     if bindingCapture or UIS:GetFocusedTextBox() or value == "None" then return false end
                     if validMouse[value] then return UIS:IsMouseButtonPressed(Enum.UserInputType[value]) end
@@ -509,11 +557,12 @@ do
                     value = v == true
                     box.Text = value and "✓" or ""
                     box.BackgroundColor3 = value and Color3.fromRGB(205,24,50) or Color3.fromRGB(63,29,39)
-                    invoke(s.Callback,value)
                     if s.Persist ~= false then remember(key,value) end
+                    invoke(s.Callback,value)
                 end
                 on(hit.Activated,function() set(not value) end)
                 set(value)
+                if s.Persist ~= false then configSetters[key] = set end
                 self:AddBind({Name = "Atalho: " .. s.Name, Callback = function() set(not value) end})
                 return {Set = function(_,v) set(v) end}
             end
@@ -533,8 +582,8 @@ do
                     value = math.clamp(s.Min + math.floor((v-s.Min)/step+0.5)*step,s.Min,s.Max)
                     fill.Size = UDim2.fromScale((value-s.Min)/(s.Max-s.Min),1)
                     label.Text = s.Name .. ": " .. tostring(value) .. " " .. (s.ValueName or "")
-                    invoke(s.Callback,value)
                     remember(key,value,sliding)
+                    invoke(s.Callback,value)
                 end
                 local function move()
                     local inset = game:GetService("GuiService"):GetGuiInset()
@@ -554,6 +603,7 @@ do
                     end
                 end)
                 set(value)
+                configSetters[key] = set
                 return {Set = function(_,v) set(v) end}
             end
             -- Lista de jogadores: selecao manual por UserId, sem seguir ou clicar automaticamente.
@@ -664,6 +714,38 @@ do
                 end)
                 refresh()
             end
+            function tab:AddConfigProfile()
+                local card = row(178)
+                local label = text(card,status,UDim2.new(1,-20,0,42))
+                label.Position = UDim2.fromOffset(10,3)
+                label.TextWrapped = true
+                label.TextSize = 12
+                statusChanged = function(message)
+                    if label.Parent then label.Text = message end
+                end
+                local field = make("TextBox", {Position = UDim2.fromOffset(10,50),
+                    Size = UDim2.new(1,-20,0,73), BackgroundColor3 = Color3.fromRGB(20,9,13),
+                    BorderSizePixel = 0, TextColor3 = Color3.new(1,1,1),
+                    TextSize = 12, Font = Enum.Font.Code, Text = "", MultiLine = true,
+                    ClearTextOnFocus = false, TextWrapped = true,
+                    PlaceholderText = "Exporte ou cole seu perfil JSON aqui"}, card)
+                round(field,6)
+                local exportButton = button(card,"Exportar perfil",UDim2.new(0.5,-15,0,34),UDim2.fromOffset(10,132))
+                local importButton = button(card,"Importar perfil",UDim2.new(0.5,-15,0,34),UDim2.new(0.5,5,0,132))
+                on(exportButton.Activated,function()
+                    local ok, payload = pcall(exportConfig)
+                    if not ok then self._configNotify("Falha ao exportar.") return end
+                    field.Text = payload
+                    self._configNotify("Copie o JSON (Ctrl+A, Ctrl+C) e guarde em um arquivo de texto.")
+                end)
+                on(importButton.Activated,function()
+                    local _, message = importConfig(field.Text)
+                    self._configNotify(message)
+                end)
+            end
+            tab._configNotify = function(message)
+                OrionLib:MakeNotification({Content = message, Time = 5})
+            end
             function tab:AddButton(s)
                 if controlDescriptions[s.Name] then self:AddParagraph("Sobre esta acao", controlDescriptions[s.Name]) end
                 local r = row(38)
@@ -673,10 +755,10 @@ do
             return tab
         end
         on(UIS.WindowFocusReleased, function()
-            if ready and not closed then saveNow() end
+            if ready and not closed then saveNow(true) end
         end)
         on(player.OnTeleport, function()
-            if ready and not closed then saveNow() end
+            if ready and not closed then saveNow(true) end
         end)
         self._initVisual = function()
             local visual = api:MakeTab({Name = "Aparencia"})
@@ -699,9 +781,10 @@ do
                 window.Position = UDim2.fromScale(0.5,0.5)
             end})
             visual:AddButton({Name = "Salvar configuracoes agora", Callback = function()
-                self:MakeNotification({Content = saveNow(true) and "Configuracoes salvas e verificadas." or "Nao foi possivel salvar em disco. Dados mantidos em RAM.", Time = 5})
+                self:MakeNotification({Content = saveNow(true) and "Configuracoes salvas e verificadas." or "Nao foi possivel confirmar a gravacao local. Exporte o perfil.", Time = 5})
             end})
-            visual:AddParagraph("Configuracoes", fileSupport and "Salvamento automatico com copia de seguranca. O estado ativo do Ataque TP continua desligado ao iniciar." or "Sem leitura/escrita de arquivos neste ambiente. Os dados podem sobreviver a reexecucao nesta sessao, mas nao ao fechar o Roblox.")
+            visual:AddParagraph("Configuracoes", "Gravacao verificada automaticamente. Se o armazenamento local falhar, exporte o perfil para um arquivo de texto. O Ataque TP continua iniciando desligado.")
+            visual:AddConfigProfile()
         end
         return api
     end
@@ -1322,7 +1405,11 @@ end)
 local initialized, initError = pcall(function() OrionLib:Init() end)
 if not initialized then controller.Destroy() error(initError) end
 ready = true
-if fileSupport then saveNow() else
-    updateCache()
-    warnSave("Sem readfile/writefile: salvamento apenas nesta sessao.")
-end
+saveNow(true)
+-- Tenta novamente quando uma gravacao anterior falhou ou ficou pendente.
+task.spawn(function()
+    while not closed do
+        task.wait(5)
+        if ready and not closed and dirty then saveNow() end
+    end
+end)
