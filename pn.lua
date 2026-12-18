@@ -1,5 +1,10 @@
--- LKZ Painel PC V3.2 - persistencia local verificada e perfil exportavel.
+-- LKZ Painel PC V3.3 - atalhos unificados e perfil global local.
 -- Use somente em experiencias em que esses recursos sao autorizados.
+-- Opcional para pastas isoladas: cole o JSON de Aparencia > Exportar perfil
+-- entre os delimitadores abaixo. Usado somente onde ainda nao existe um perfil global.
+local portableProfile = [====[
+
+]====]
 local OrionLib = {}
 local controlDescriptions = {
     ["Team check"] = "Universal: exclui aliados da selecao de mira quando o jogo usa Teams do Roblox. Jogadores neutros continuam elegiveis. Nao reconhece times personalizados.",
@@ -43,18 +48,17 @@ if previous and type(previous.Destroy) == "function" then
     if not ok then warn("[LKZ Config] Instancia anterior: " .. tostring(err)) end
 end
 
--- Configuracoes: dados locais, sem HTTP ou servidor externo.
-local configPath = "LKZ_PC_Config_v2.json"
-local backupPath = "LKZ_PC_Config_v2.backup.json"
-local legacyPath = "LKZ_PC_Config_v1.json"
-local cacheKey = "LKZ_PC_Preferences_v2"
-local preferences, revision = {}, 0
+-- Um unico perfil local por pasta compartilhada. Nao usa IDs de jogo.
+local paths = {"LKZ_Global_v3.json", "LKZ_Global_v3.backup.json"}
+local oldPaths = {"LKZ_PC_Config_v2.json", "LKZ_PC_Config_v2.backup.json",
+    "LKZ/LKZ_PC_Config_v2.json", "LKZ/LKZ_PC_Config_v2.backup.json"}
+local cacheKey = "LKZ_Global_Preferences_v3"
+local preferences, revision, edits = {}, 0, {}
 local ready, dirty, closed, scheduled = false, false, false, false
 local saving, importing = false, false
 local configSetters = {}
-local status = "Verificando armazenamento local..."
+local status = "Verificando perfil global..."
 local statusChanged = function() end
-local lastWarning = -math.huge
 local function setStatus(message)
     status = message
     pcall(statusChanged, message)
@@ -78,124 +82,180 @@ local function validRecord(record)
         and record.revision < 1e12 and record.revision % 1 == 0
         and validValues(record.values)
 end
-local function readJSON(path)
-    if type(readfile) ~= "function" then return nil end
-    local ok, result = pcall(function()
-        local content = readfile(path)
-        if type(content) ~= "string" or #content > 200000 then return nil end
-        return HttpService:JSONDecode(content)
-    end)
+local function decode(raw)
+    if type(raw) ~= "string" or #raw > 200000 then return nil end
+    local ok, result = pcall(function() return HttpService:JSONDecode(raw) end)
     if ok then return result end
-    return nil
 end
-local paths = {configPath, backupPath}
--- Uma segunda pasta e opcional; usa somente a API normal de arquivos do ambiente.
-if type(makefolder) == "function" then
-    pcall(function()
-        if type(isfolder) ~= "function" or not isfolder("LKZ") then makefolder("LKZ") end
-    end)
-    table.insert(paths, "LKZ/" .. configPath)
-    table.insert(paths, "LKZ/" .. backupPath)
-elseif type(isfolder) == "function" then
-    local ok, exists = pcall(isfolder, "LKZ")
-    if ok and exists then
-        table.insert(paths, "LKZ/" .. configPath)
-        table.insert(paths, "LKZ/" .. backupPath)
+local function readJSON(path)
+    if type(readfile) ~= "function" then return nil, "unavailable" end
+    local ok, raw = pcall(readfile, path)
+    if ok and type(raw) == "string" and raw ~= "" then
+        local record = decode(raw)
+        if record then return record, "read" end
+        return nil, "broken"
     end
+    if type(isfile) == "function" then
+        local checked, exists = pcall(isfile, path)
+        if not checked or exists then return nil, "blocked" end
+    end
+    if ok and raw == "" and type(isfile) ~= "function" then return nil, "broken" end
+    return nil, "missing"
 end
-local selected, selectedPath
-for _, path in ipairs(paths) do
-    local record = readJSON(path)
-    if validRecord(record) and (not selected or record.revision > selected.revision) then
-        selected, selectedPath = record, path
+local function newest(files)
+    local best, source, uncertain
+    for _, path in ipairs(files) do
+        local record, result = readJSON(path)
+        if validRecord(record) then
+            if not best or record.revision > best.revision then
+                best, source = record, path
+            end
+        elseif result ~= "missing" and result ~= "unavailable" then
+            uncertain = true
+        end
     end
+    return best, source, uncertain
+end
+local function localProfile()
+    local best, source, uncertain = newest(paths)
+    if best or uncertain then return best, source, uncertain end
+    local seed = decode((portableProfile:match("^%s*(.-)%s*$")))
+    if validRecord(seed) then return seed, "perfil incorporado" end
+    best, source, uncertain = newest(oldPaths)
+    local oldCache = env.LKZ_PC_Preferences_v2
+    if validRecord(oldCache) and (not best or oldCache.revision > best.revision
+        or (oldCache.dirty and oldCache.revision == best.revision)) then
+        best, source = oldCache, "memoria V2"
+    end
+    if best then return best, source end
+    local legacy = readJSON("LKZ_PC_Config_v1.json")
+    if validValues(legacy) then
+        return {schema = 2, revision = 0, values = legacy}, "V1"
+    end
+    return nil, nil, uncertain
+end
+local selected, origin, uncertain = localProfile()
+local cached = env[cacheKey]
+if validRecord(cached) and (not selected or cached.revision > selected.revision
+    or (cached.dirty and cached.revision == selected.revision)) then
+    selected, origin = cached, "memoria"
+    dirty = cached.dirty == true
+    if validValues(cached.edits) then edits = table.clone(cached.edits) end
 end
 if selected then
     preferences, revision = table.clone(selected.values), selected.revision
-    setStatus("Perfil recuperado de " .. selectedPath)
-else
-    local legacy = readJSON(legacyPath)
-    if validValues(legacy) then
-        preferences = table.clone(legacy)
-        setStatus("Perfil V1 recuperado.")
+    dirty = dirty or (origin ~= paths[1] and origin ~= "memoria")
+end
+local function report()
+    if type(readfile) ~= "function" or type(writefile) ~= "function" then
+        setStatus("SOMENTE RAM | Sem leitura ou gravacao local. Use Exportar perfil.")
+    elseif selected then
+        setStatus("GLOBAL | Carregado de " .. origin .. " | Revisao " .. tostring(revision))
+    elseif uncertain then
+        setStatus("LEITURA PENDENTE | Arquivo inacessivel. Os padroes nao foram gravados.")
+    else
+        setStatus("GLOBAL | Nenhum perfil encontrado nesta pasta. Altere uma opcao ou salve.")
     end
 end
-local cached = env[cacheKey]
-if validRecord(cached) and (cached.revision > revision
-        or (cached.revision == revision and cached.dirty == true)) then
-    preferences, revision = table.clone(cached.values), cached.revision
-    setStatus("Perfil recuperado da memoria desta sessao.")
-end
--- Cada alteracao recebe sua propria revisao, mesmo sem acesso ao disco.
-dirty = true
+report()
 local function updateCache()
-    env[cacheKey] = {
-        schema = 2, revision = revision, values = table.clone(preferences), dirty = dirty
-    }
+    env[cacheKey] = {schema = 2, revision = revision, values = table.clone(preferences),
+        dirty = dirty, edits = table.clone(edits)}
 end
-local function warnSave(message)
-    if os.clock() - lastWarning >= 10 then
-        lastWarning = os.clock()
-        warn("[LKZ Config] " .. message)
+local function exportConfig()
+    return HttpService:JSONEncode({schema = 2, revision = revision, values = table.clone(preferences)})
+end
+local function applyValues(values, preserveEdits)
+    importing = true
+    local applied = 0
+    for key, value in pairs(values) do
+        local setter = configSetters[key]
+        if setter and type(value) == type(preferences[key]) and (not preserveEdits or edits[key] == nil) then
+            local ok, accepted = pcall(setter, value)
+            if ok and accepted ~= false then applied = applied + 1 end
+        end
     end
+    importing = false
+    return applied
 end
-local function writeVerified(path, payload, expectedRevision)
-    local ok, result = pcall(function()
+-- Recupera uma leitura tardia sem perder as mudancas feitas enquanto a API iniciava.
+local function recover(record, source)
+    if not record then return end
+    if selected and record.revision <= selected.revision then return end
+    local pending = next(edits) ~= nil
+    applyValues(record.values, true)
+    selected, origin = record, source
+    revision = math.max(revision, record.revision + (pending and 1 or 0))
+    dirty = pending or source ~= paths[1]
+    updateCache()
+    report()
+end
+local function writeVerified(path, payload)
+    local ok, verified = pcall(function()
         writefile(path, payload)
-        local content = readfile(path)
-        if content ~= payload then return false end
-        local record = HttpService:JSONDecode(content)
-        return validRecord(record) and record.revision == expectedRevision
+        return readfile(path) == payload
     end)
-    if not ok then return false, tostring(result) end
-    return result == true, result == true and nil or "leitura diferente da gravacao"
+    return ok and verified == true
 end
 local function saveNow(force)
-    if saving then return false end
+    if closed or saving or importing or not ready then return false end
+    if not dirty and not force then return true end
     if type(readfile) ~= "function" or type(writefile) ~= "function" then
         updateCache()
-        setStatus("SOMENTE RAM | API de arquivos indisponivel. Exporte seu perfil.")
+        report()
         return false
     end
-    if not dirty and not force then return true end
     saving = true
-    local expectedRevision = revision
-    local ok, payload = pcall(function()
-        return HttpService:JSONEncode({schema = 2, revision = expectedRevision, values = table.clone(preferences)})
+    local ok, success = pcall(function()
+        local disk, source, blocked = newest(paths)
+        if not disk and not selected and not blocked then
+            disk, source, blocked = localProfile()
+        end
+        if blocked and not disk then
+            setStatus("LEITURA FALHOU | Perfil protegido. Exporte os ajustes antes de sair.")
+            return false
+        end
+        recover(disk, source)
+        local version = revision
+        local payload = exportConfig()
+        assert(#payload <= 200000 and validRecord(decode(payload)), "Perfil invalido")
+        -- Mantem a melhor copia intacta ate verificar a outra.
+        local first = source == paths[2] and paths[1] or paths[2]
+        local second = first == paths[1] and paths[2] or paths[1]
+        local a = writeVerified(first, payload)
+        local b = false
+        if a or not disk or (source ~= paths[1] and source ~= paths[2]) then
+            b = writeVerified(second, payload)
+        end
+        if not a and not b then
+            setStatus("FALHA LOCAL | Nao foi possivel verificar a gravacao. Exporte o perfil.")
+            return false
+        end
+        selected = decode(payload)
+        origin = b and second or first
+        dirty = version ~= revision
+        if not dirty then edits = {} end
+        setStatus(dirty and "PENDENTE | Novas alteracoes aguardam gravacao." or
+            ("GLOBAL SALVO E VERIFICADO | Rev. " .. version .. " | " .. origin))
+        return not dirty
     end)
-    if not ok then
-        saving = false
-        setStatus("ERRO | Nao foi possivel codificar o perfil.")
-        updateCache()
-        return false
-    end
-    local saved, firstPath, lastError = 0, nil, nil
-    -- A copia e escrita primeiro; pelo menos uma copia verificada e suficiente.
-    for i = #paths, 1, -1 do
-        local path = paths[i]
-        local success, err = writeVerified(path, payload, expectedRevision)
-        if success then saved = saved + 1; firstPath = path else lastError = err end
-    end
-    dirty = revision ~= expectedRevision or saved == 0
     saving = false
-    updateCache()
-    if dirty and saved > 0 then
-        setStatus("PENDENTE | Alteracoes novas aguardam gravacao.")
-    elseif saved > 0 then
-        setStatus("SALVO E VERIFICADO | " .. tostring(saved) .. " copia(s) | " .. firstPath)
-    else
-        setStatus("FALHA LOCAL | Perfil apenas na RAM. Exporte seu perfil.")
-        warnSave("Falha de gravacao: " .. tostring(lastError))
+    if not ok then
+        setStatus("ERRO LOCAL | Exporte seu perfil. Nova tentativa em breve.")
+        warn("[LKZ Config] " .. tostring(success))
     end
-    return saved > 0 and not dirty
+    if not ok or not success then dirty = true end
+    updateCache()
+    return ok and success == true
 end
 local function remember(key, value, deferWrite)
     if closed or preferences[key] == value then return end
     preferences[key] = value
+    if not ready or importing then return end
+    edits[key] = value
     revision = revision + 1
     dirty = true
     updateCache()
-    if not ready or importing then return end
     if not deferWrite then
         saveNow()
     elseif not scheduled then
@@ -208,28 +268,31 @@ local function remember(key, value, deferWrite)
 end
 local function finishConfig()
     if closed then return end
-    if ready then saveNow(true) end
+    if ready and dirty then saveNow() end
     closed = true
 end
-local function exportConfig()
-    return HttpService:JSONEncode({schema = 2, revision = revision, values = preferences})
-end
 local function importConfig(raw)
-    if type(raw) ~= "string" or #raw > 200000 then return false, "Perfil muito grande ou invalido." end
-    local ok, record = pcall(function() return HttpService:JSONDecode(raw) end)
-    if not ok or not validRecord(record) then return false, "Perfil LKZ invalido." end
-    importing = true
-    local applied = 0
-    for key, value in pairs(record.values) do
-        local setter = configSetters[key]
-        if setter and type(value) == type(preferences[key]) then
-            local success = pcall(setter, value)
-            if success then applied = applied + 1 end
-        end
+    local record = decode(raw)
+    if not validRecord(record) then return false, "Perfil LKZ invalido." end
+    local applied = applyValues(record.values, false)
+    if applied == 0 then return false, "Nenhum ajuste reconhecido." end
+    for key in pairs(record.values) do
+        if configSetters[key] then edits[key] = preferences[key] end
     end
-    importing = false
+    revision = revision + 1
+    dirty = true
+    updateCache()
     local persisted = saveNow(true)
-    return true, tostring(applied) .. " ajuste(s) processado(s). " .. (persisted and "Perfil salvo." or "Perfil apenas na RAM.")
+    return true, tostring(applied) .. " ajuste(s) aplicados. " .. (persisted and "Perfil salvo." or "Gravacao pendente.")
+end
+local function retryProfile()
+    if closed or not ready or saving or importing then return end
+    if dirty then saveNow() return end
+    if not selected then
+        local record, source, blocked = localProfile()
+        uncertain = blocked
+        if record then recover(record, source) else report() end
+    end
 end
 
 do
@@ -293,6 +356,73 @@ do
         if not ok then warn("[LKZ Painel] " .. tostring(err)) end
         return ok
     end
+    -- Uma entrada e tratada uma unica vez, mesmo quando varios controles usam a mesma tecla.
+    local binds, blocked = {}, {}
+    local mouseButtons = {MouseButton1 = true, MouseButton2 = true, MouseButton3 = true}
+    local keyCodes = {}
+    for _, item in ipairs(Enum.KeyCode:GetEnumItems()) do
+        if item.Name ~= "Unknown" and item.Name ~= "Escape" then keyCodes[item.Name] = item end
+    end
+    local function validBind(name)
+        return type(name) == "string" and (name == "None" or mouseButtons[name] or keyCodes[name] ~= nil)
+    end
+    local function inputName(input)
+        local kind = input.UserInputType.Name
+        if mouseButtons[kind] then return kind end
+        if kind == "Keyboard" or string.sub(kind,1,7) == "Gamepad" then
+            local name = input.KeyCode.Name
+            if name == "Escape" or keyCodes[name] then return name end
+        end
+    end
+    local function cancelBind()
+        local capture = bindingCapture
+        bindingCapture = nil
+        if capture then capture.display() end
+    end
+    local function insideWindow()
+        if not window or not window.Visible or not root or not root.Enabled then return false end
+        local inset = game:GetService("GuiService"):GetGuiInset()
+        local pos, size = window.AbsolutePosition, window.AbsoluteSize
+        local p = UIS:GetMouseLocation() - inset
+        return p.X >= pos.X and p.Y >= pos.Y and p.X < pos.X + size.X and p.Y < pos.Y + size.Y
+    end
+    local function menuOpen()
+        return game:GetService("GuiService").MenuIsOpen
+    end
+    local function captureInput(name)
+        local slot = bindingCapture
+        if not slot then return end
+        bindingCapture = nil
+        blocked[name] = true
+        slot.set(name == "Escape" and "None" or name)
+    end
+    on(UIS.InputBegan, function(input, processed)
+        if closed or not ready then return end
+        local name = inputName(input)
+        if not name then return end
+        if UIS:GetFocusedTextBox() then cancelBind() return end
+        if bindingCapture then
+            -- Um segundo clique sobre o proprio botao e tratado em Activated.
+            if name == "MouseButton1" and insideWindow() then return end
+            captureInput(name)
+            return
+        end
+        if blocked[name] or menuOpen() then return end
+        if name == "MouseButton1" and insideWindow() then return end
+        if processed and input.UserInputType ~= Enum.UserInputType.Keyboard and not mouseButtons[name] then return end
+        for _, slot in ipairs(binds) do
+            if slot.value == name and slot.callback then invoke(slot.callback) end
+        end
+    end)
+    on(UIS.InputEnded, function(input)
+        local name = inputName(input)
+        if name then blocked[name] = nil end
+    end)
+    on(UIS.WindowFocusReleased, function()
+        cancelBind()
+        table.clear(blocked)
+    end)
+    on(UIS.TextBoxFocused, cancelBind)
     function OrionLib:Destroy()
         for _, c in ipairs(listeners) do c:Disconnect() end
         table.clear(listeners)
@@ -427,6 +557,7 @@ do
             selector.Font = #tabs == 0 and Enum.Font.GothamBold or Enum.Font.Gotham
             table.insert(tabs,{page = page,button = selector})
             on(selector.Activated,function()
+                cancelBind()
                 for _, item in ipairs(tabs) do
                     item.page.Visible = item.page == page
                     item.button.BackgroundTransparency = 0
@@ -487,54 +618,48 @@ do
                 text(r,s.Name,UDim2.new(1,-160,1,0))
                 local selectKey = button(r,"",UDim2.fromOffset(140,28),UDim2.new(1,-148,0,6))
                 local key = settings.Name .. ":bind:" .. s.Name
-                local value = type(preferences[key]) == "string" and preferences[key] or (s.Default or "None")
-                local validMouse = {MouseButton1 = true, MouseButton2 = true, MouseButton3 = true}
-                local function valid(name)
-                    if name == "None" or validMouse[name] then return true end
-                    local ok = pcall(function() return Enum.KeyCode[name] end)
-                    return ok
+                local slot = {callback = s.Callback}
+                slot.value = validBind(preferences[key]) and preferences[key] or (s.Default or "None")
+                function slot.display()
+                    selectKey.Text = slot.value == "None" and "Sem tecla" or slot.value
                 end
-                if not valid(value) then value = s.Default or "None" end
-                local function display() selectKey.Text = value == "None" and "Sem tecla" or value end
-                local function set(name)
-                    if not valid(name) then return end
-                    value = name
+                function slot.set(name)
+                    if not validBind(name) then return false end
+                    slot.value = name
+                    slot.display()
                     remember(key,name)
-                    display()
+                    return true
                 end
-                local function matches(input)
-                    return input.KeyCode.Name == value or input.UserInputType.Name == value
-                end
-                on(selectKey.Activated,function()
-                    if bindingCapture then bindingCapture.cancel() end
-                    bindingCapture = {owner = selectKey, cancel = display}
-                    selectKey.Text = "Tecla? Esc limpa"
-                end)
-                on(UIS.InputBegan,function(input,processed)
-                    if bindingCapture then
-                        if bindingCapture.owner ~= selectKey then return end
-                        local chosen = input.KeyCode.Name
-                        if chosen == "Escape" then chosen = "None"
-                        elseif chosen == "Unknown" then
-                            chosen = input.UserInputType.Name
-                            if not s.AllowMouse or not validMouse[chosen] then return end
-                        end
-                        set(chosen)
-                        -- Bloqueia outros atalhos durante este mesmo evento.
-                        local captured = bindingCapture
-                        task.defer(function() if bindingCapture == captured then bindingCapture = nil end end)
+                on(selectKey.Activated, function(input)
+                    if closed or not ready then return end
+                    if bindingCapture == slot and input and input.UserInputType == Enum.UserInputType.MouseButton1 then
+                        -- Activated ja ocorre na soltura do botao esquerdo.
+                        bindingCapture = nil
+                        slot.set("MouseButton1")
                         return
                     end
-                    if processed or UIS:GetFocusedTextBox() or value == "None" then return end
-                    if matches(input) and s.Callback then invoke(s.Callback) end
+                    cancelBind()
+                    local focused = UIS:GetFocusedTextBox()
+                    if focused then focused:ReleaseFocus() end
+                    bindingCapture = slot
+                    selectKey.Text = "Tecla ou mouse?"
+                    local timer = {}
+                    slot.timer = timer
+                    task.delay(12, function()
+                        if not closed and bindingCapture == slot and slot.timer == timer then cancelBind() end
+                    end)
                 end)
-                display()
-                remember(key,value)
-                configSetters[key] = set
-                return {Set = function(_,v) set(v) end, IsDown = function()
-                    if bindingCapture or UIS:GetFocusedTextBox() or value == "None" then return false end
-                    if validMouse[value] then return UIS:IsMouseButtonPressed(Enum.UserInputType[value]) end
-                    return UIS:IsKeyDown(Enum.KeyCode[value])
+                table.insert(binds, slot)
+                slot.set(slot.value)
+                configSetters[key] = slot.set
+                return {Set = function(_,v) return slot.set(v) end, IsDown = function()
+                    local name = slot.value
+                    if closed or bindingCapture or blocked[name] or name == "None"
+                        or UIS:GetFocusedTextBox() or menuOpen() then return false end
+                    if mouseButtons[name] then
+                        return UIS:IsMouseButtonPressed(Enum.UserInputType[name]) and (name ~= "MouseButton1" or not insideWindow())
+                    end
+                    return keyCodes[name] ~= nil and UIS:IsKeyDown(keyCodes[name])
                 end}
             end
             function tab:AddToggle(s)
@@ -550,19 +675,18 @@ do
                 round(box,4)
                 local key = settings.Name .. ":" .. s.Name
                 local saved = preferences[key]
-                if s.Persist == false then saved = nil end
                 local value = s.Default == true
                 if type(saved) == "boolean" then value = saved end
                 local function set(v)
                     value = v == true
                     box.Text = value and "✓" or ""
                     box.BackgroundColor3 = value and Color3.fromRGB(205,24,50) or Color3.fromRGB(63,29,39)
-                    if s.Persist ~= false then remember(key,value) end
+                    remember(key,value)
                     invoke(s.Callback,value)
                 end
-                on(hit.Activated,function() set(not value) end)
+                on(hit.Activated,function() cancelBind() set(not value) end)
                 set(value)
-                if s.Persist ~= false then configSetters[key] = set end
+                configSetters[key] = set
                 self:AddBind({Name = "Atalho: " .. s.Name, Callback = function() set(not value) end})
                 return {Set = function(_,v) set(v) end}
             end
@@ -591,7 +715,7 @@ do
                     set(s.Min + math.clamp((x-bar.AbsolutePosition.X)/math.max(bar.AbsoluteSize.X,1),0,1)*(s.Max-s.Min))
                 end
                 on(bar.InputBegan,function(input)
-                    if input.UserInputType == Enum.UserInputType.MouseButton1 then sliding = true move() end
+                    if input.UserInputType == Enum.UserInputType.MouseButton1 then cancelBind() sliding = true move() end
                 end)
                 on(UIS.InputChanged,function(input)
                     if sliding and input.UserInputType == Enum.UserInputType.MouseMovement then move() end
@@ -733,12 +857,14 @@ do
                 local exportButton = button(card,"Exportar perfil",UDim2.new(0.5,-15,0,34),UDim2.fromOffset(10,132))
                 local importButton = button(card,"Importar perfil",UDim2.new(0.5,-15,0,34),UDim2.new(0.5,5,0,132))
                 on(exportButton.Activated,function()
+                    cancelBind()
                     local ok, payload = pcall(exportConfig)
                     if not ok then self._configNotify("Falha ao exportar.") return end
                     field.Text = payload
                     self._configNotify("Copie o JSON (Ctrl+A, Ctrl+C) e guarde em um arquivo de texto.")
                 end)
                 on(importButton.Activated,function()
+                    cancelBind()
                     local _, message = importConfig(field.Text)
                     self._configNotify(message)
                 end)
@@ -750,15 +876,15 @@ do
                 if controlDescriptions[s.Name] then self:AddParagraph("Sobre esta acao", controlDescriptions[s.Name]) end
                 local r = row(38)
                 local b = button(r,s.Name,UDim2.fromScale(1,1))
-                on(b.Activated,function() invoke(s.Callback) end)
+                on(b.Activated,function() cancelBind() invoke(s.Callback) end)
             end
             return tab
         end
         on(UIS.WindowFocusReleased, function()
-            if ready and not closed then saveNow(true) end
+            if ready and not closed and dirty then saveNow() end
         end)
         on(player.OnTeleport, function()
-            if ready and not closed then saveNow(true) end
+            if ready and not closed and dirty then saveNow() end
         end)
         self._initVisual = function()
             local visual = api:MakeTab({Name = "Aparencia"})
@@ -783,7 +909,7 @@ do
             visual:AddButton({Name = "Salvar configuracoes agora", Callback = function()
                 self:MakeNotification({Content = saveNow(true) and "Configuracoes salvas e verificadas." or "Nao foi possivel confirmar a gravacao local. Exporte o perfil.", Time = 5})
             end})
-            visual:AddParagraph("Configuracoes", "Gravacao verificada automaticamente. Se o armazenamento local falhar, exporte o perfil para um arquivo de texto. O Ataque TP continua iniciando desligado.")
+            visual:AddParagraph("Configuracoes", "Perfil global nesta pasta. Se o jogo usar outra pasta, exporte e importe o perfil. O Ataque TP tambem salva o estado ligado.")
             visual:AddConfigProfile()
         end
         return api
@@ -1276,7 +1402,7 @@ Aim:AddToggle({Name = "Ativar Aimbot", Default = false, Callback = function(v)
     end
     if circle then circle.Visible = state.aim and state.showFOV end
 end})
-local aimInput = Aim:AddBind({Name = "Segurar para mirar", Default = "MouseButton2", AllowMouse = true})
+local aimInput = Aim:AddBind({Name = "Segurar para mirar", Default = "MouseButton2"})
 Aim:AddToggle({Name = "Team check", Default = false, Callback = function(v) state.teamCheck = v end})
 Aim:AddSlider({Name = "Distancia maxima", Min = 0, Max = 5000, Default = 0,
     Increment = 50, ValueName = "studs (0 = sem limite)", Callback = function(v) state.maxDistance = v end})
@@ -1291,7 +1417,7 @@ Aim:AddSlider({Name = "Forca da mira", Min = 1, Max = 100, Default = 35,
     Increment = 1, ValueName = "%", Callback = function(v) state.smooth = v / 100 end})
 local Rapid = Window:MakeTab({Name = "Ataque TP"})
 Rapid:AddParagraph("Experimental | Duelo de Facas", "Requer faca equipada e lancamento no clique direito. Guarda sua posicao, teleporta, aponta para a cabeca, pressiona e solta o clique direito e retorna logo apos soltar. Nao confirma abates; validacao e cooldown dependem do jogo.")
-rapidToggle = Rapid:AddToggle({Name = "Ativar ataque TP", Default = false, Persist = false, Callback = function(v)
+rapidToggle = Rapid:AddToggle({Name = "Ativar ataque TP", Default = false, Callback = function(v)
     rapid.enabled = v
     nextTrip = rapidClock
     if not v then finishTrip() end
@@ -1303,7 +1429,7 @@ Rapid:AddSlider({Name = "Duracao do clique direito", Min = 0, Max = 200, Default
     ValueName = "ms", Callback = function(v) rapid.hold = v / 1000 end})
 Rapid:AddSlider({Name = "Intervalo entre tentativas", Min = 250, Max = 3000, Default = 600, Increment = 50,
     ValueName = "ms", Callback = function(v) rapid.interval = v / 1000 end})
-Rapid:AddParagraph("Atalho e interrupcao", "Configure o atalho abaixo do botao Ativar. O modo sempre inicia desligado. Desligar ou encerrar o painel tenta soltar o clique e retornar. A duracao padrao e 1 ms, processada na proxima atualizacao do jogo; 0 ms tenta pressionar e soltar na mesma atualizacao.")
+Rapid:AddParagraph("Atalho e interrupcao", "Configure o atalho abaixo do botao Ativar. Se salvo ligado, o modo volta ligado ao abrir o painel. Desligar ou encerrar o painel tenta soltar o clique e retornar. A duracao padrao e 1 ms, processada na proxima atualizacao do jogo; 0 ms tenta pressionar e soltar na mesma atualizacao.")
 connect(RunService.Heartbeat, function(dt)
     local ok, err = pcall(rapidStep, dt)
     if not ok then
@@ -1313,9 +1439,14 @@ connect(RunService.Heartbeat, function(dt)
     end
 end)
 connect(Players.PlayerRemoving, function(player) lastAttacked[player] = nil end)
+-- Interromper o ciclo ao sair nao e uma alteracao de preferencia.
 connect(me.CharacterRemoving, function()
     stopRapid()
-    if rapidToggle then rapidToggle:Set(false) end
+end)
+connect(me.CharacterAdded, function()
+    if not destroyed and rapidToggle then
+        rapidToggle:Set(preferences["Ataque TP:Ativar ataque TP"] == true)
+    end
 end)
 
 local ManualTP = Window:MakeTab({Name = "TP Jogadores"})
@@ -1375,7 +1506,7 @@ ManualTP:AddPlayerPicker({Callback = function(target)
 end})
 
 local Settings = Window:MakeTab({Name = "Configuracoes", Icon = "rbxassetid://4483345998", PremiumOnly = false})
-Settings:AddParagraph("PC", "O atalho da janela pode ser alterado em Aparencia (padrao: Insert). Clique nos atalhos para escolher teclas; Esc remove o atalho. As opcoes sao salvas. Encerrar painel remove os efeitos.")
+Settings:AddParagraph("PC", "O atalho da janela pode ser alterado em Aparencia (padrao: Insert). Clique no atalho e pressione uma tecla ou botao do mouse. Esc limpa. Para o botao esquerdo, clique outra vez no mesmo atalho.")
 Settings:AddButton({Name = "Encerrar painel", Callback = controller.Destroy})
 connect(Players.PlayerAdded, track)
 connect(Players.PlayerRemoving, untrack)
@@ -1405,11 +1536,12 @@ end)
 local initialized, initError = pcall(function() OrionLib:Init() end)
 if not initialized then controller.Destroy() error(initError) end
 ready = true
-saveNow(true)
+if dirty then saveNow() end
+task.delay(1, retryProfile)
 -- Tenta novamente quando uma gravacao anterior falhou ou ficou pendente.
 task.spawn(function()
     while not closed do
         task.wait(5)
-        if ready and not closed and dirty then saveNow() end
+        retryProfile()
     end
 end)
