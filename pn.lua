@@ -1,4 +1,4 @@
--- LKZ Painel PC V3.5 - renderizacao otimizada e perfil global local.
+-- LKZ Painel PC V3.5.1 - inicializacao, controles e renderizacao independentes.
 -- Use somente em experiencias em que esses recursos sao autorizados.
 -- Opcional para pastas isoladas: cole o JSON de Aparencia > Exportar perfil
 -- entre os delimitadores abaixo. Usado somente onde ainda nao existe um perfil global.
@@ -48,7 +48,7 @@ local controlDescriptions = {
     ["Velocidade RGB"] = "Universal: controla a velocidade da troca de cores do ESP.",
     ["Transparencia do preenchimento"] = "Universal: 0% deixa o preenchimento solido; 100% deixa apenas o contorno.",
     ["Ativar Aimbot"] = "Ao segurar, a mira acompanha a cabeca visivel mais perto do cursor no FOV. Mantem o alvo ate perder a visao ou sair da area. Nao altera projeteis ou dano.",
-    ["Mostrar circulo FOV"] = "Universal: mostra a area de selecao da mira. Requer Drawing no executor.",
+    ["Mostrar circulo FOV"] = "Universal: mostra a area de selecao da mira. Desenhado na interface do jogo.",
     ["Raio do FOV"] = "Universal: tamanho em pixels da area ao redor do mouse usada para selecionar alvos.",
     ["Forca da mira"] = "Universal: valores maiores orientam a camera mais rapidamente para o alvo.",
     ["Animacao do fundo"] = "Painel: liga ou pausa o movimento do gradiente vermelho e preto.",
@@ -59,11 +59,30 @@ local controlDescriptions = {
     ["Encerrar painel"] = "Painel: remove a interface, os destaques e as conexoes ativas."
 }
 local HttpService = game:GetService("HttpService")
-local env = type(getgenv) == "function" and getgenv() or _G
+local env = _G
+if type(getgenv) == "function" then
+    local ok, result = pcall(getgenv)
+    if ok and type(result) == "table" then env = result end
+end
+local function writeShared(key, value)
+    return pcall(function() env[key] = value end)
+end
+local servicePlayers = game:GetService("Players")
+while not servicePlayers.LocalPlayer do
+    servicePlayers:GetPropertyChangedSignal("LocalPlayer"):Wait()
+end
+local localGui = servicePlayers.LocalPlayer:WaitForChild("PlayerGui")
+local reported = {}
+local function issue(area, message)
+    local now = os.clock()
+    if reported[area] and now - reported[area] < 10 then return end
+    reported[area] = now
+    warn("[LKZ 3.5.1][" .. area .. "] " .. tostring(message))
+end
 
 -- Encerra a instancia anterior antes de carregar os dados.
 local previous = env.OrionPCController
-if previous and type(previous.Destroy) == "function" then
+if type(previous) == "table" and type(previous.Destroy) == "function" then
     local ok, err = pcall(previous.Destroy)
     if not ok then warn("[LKZ Config] Instancia anterior: " .. tostring(err)) end
 end
@@ -179,8 +198,8 @@ local function report()
 end
 report()
 local function updateCache()
-    env[cacheKey] = {schema = 2, revision = revision, values = table.clone(preferences),
-        dirty = dirty, edits = table.clone(edits)}
+    writeShared(cacheKey,{schema = 2, revision = revision, values = table.clone(preferences),
+        dirty = dirty, edits = table.clone(edits)})
 end
 local function exportConfig()
     return HttpService:JSONEncode({schema = 2, revision = revision, values = table.clone(preferences)})
@@ -277,7 +296,17 @@ local function remember(key, value, deferWrite)
     dirty = true
     updateCache()
     if not deferWrite then
-        saveNow()
+        if type(task.defer) == "function" then
+            if not scheduled then
+                scheduled = true
+                task.defer(function()
+                    scheduled = false
+                    if not closed and dirty then saveNow() end
+                end)
+            end
+        else
+            saveNow()
+        end
     elseif not scheduled then
         scheduled = true
         task.delay(0.25, function()
@@ -373,7 +402,7 @@ do
     local function invoke(fn, value)
         if not fn then return true end
         local ok, err = pcall(fn, value)
-        if not ok then warn("[LKZ Painel] " .. tostring(err)) end
+        if not ok then issue("acao", err) end
         return ok
     end
     -- Uma entrada e tratada uma unica vez, mesmo quando varios controles usam a mesma tecla.
@@ -406,8 +435,11 @@ do
         local p = UIS:GetMouseLocation() - inset
         return p.X >= pos.X and p.Y >= pos.Y and p.X < pos.X + size.X and p.Y < pos.Y + size.Y
     end
+    local guiService = game:GetService("GuiService")
+    local function readMenu() return guiService.MenuIsOpen end
     local function menuOpen()
-        return game:GetService("GuiService").MenuIsOpen
+        local ok, value = pcall(readMenu)
+        return ok and value == true
     end
     local function captureInput(name)
         local slot = bindingCapture
@@ -443,10 +475,36 @@ do
         table.clear(blocked)
     end)
     on(UIS.TextBoxFocused, cancelBind)
+    -- Activated e MouseButton1Click podem vir no mesmo clique.
+    local function activate(b, callback)
+        local last, source = -math.huge, nil
+        on(b.InputBegan, function(input)
+            if input.UserInputType == Enum.UserInputType.MouseButton1 then source = nil end
+        end)
+        local function fire(from, input)
+            if closed then return end
+            local now = os.clock()
+            if source and from ~= source and now-last < 0.05 then
+                source = nil
+                return
+            end
+            source, last = from, now
+            local ok, err = pcall(callback, input)
+            if not ok then issue("controle",err) end
+        end
+        b.Active = true
+        on(b.Activated,function(input) fire(1,input) end)
+        if b.MouseButton1Click then
+            on(b.MouseButton1Click,function()
+                fire(2,{UserInputType=Enum.UserInputType.MouseButton1})
+            end)
+        end
+    end
     function OrionLib:Destroy()
         for _, c in ipairs(listeners) do c:Disconnect() end
         table.clear(listeners)
         if root then root:Destroy() root = nil end
+        self.Root = nil
     end
     function OrionLib:MakeNotification(options)
         warn("[LKZ Painel] " .. tostring(options.Content))
@@ -461,8 +519,9 @@ do
         end
     end
     function OrionLib:MakeWindow(options)
-        root = make("ScreenGui", {Name = "LKZPainelPC", ResetOnSpawn = false,
-            ZIndexBehavior = Enum.ZIndexBehavior.Sibling, DisplayOrder = 100}, player:WaitForChild("PlayerGui"))
+        root = make("ScreenGui", {Name = "LKZPainelPC", Enabled = false, ResetOnSpawn = false,
+            ZIndexBehavior = Enum.ZIndexBehavior.Sibling, DisplayOrder = 100}, localGui)
+        self.Root = root
         window = make("Frame", {Size = UDim2.fromOffset(615,390),
             Position = UDim2.new(0.5,-307,0.5,-195), BackgroundColor3 = Color3.new(1,1,1),
             BorderSizePixel = 0}, root)
@@ -544,7 +603,7 @@ do
         title.TextSize = 16
         local close = button(window,"X",UDim2.fromOffset(32,30),UDim2.new(1,-40,0,8))
         close.ZIndex = 5
-        on(close.Activated,function()
+        activate(close,function()
             if options.CloseCallback then invoke(options.CloseCallback) else self:Destroy() end
         end)
         navigation = make("Frame",{Position = UDim2.fromOffset(8,55),
@@ -580,7 +639,7 @@ do
             selector.BackgroundColor3 = Color3.new(1,1,1)
             selector.Font = #tabs == 0 and Enum.Font.GothamBold or Enum.Font.Gotham
             table.insert(tabs,{page = page,button = selector})
-            on(selector.Activated,function()
+            activate(selector,function()
                 cancelBind()
                 for _, item in ipairs(tabs) do
                     item.page.Visible = item.page == page
@@ -654,7 +713,7 @@ do
                     remember(key,name)
                     return true
                 end
-                on(selectKey.Activated, function(input)
+                activate(selectKey, function(input)
                     if closed or not ready then return end
                     if bindingCapture == slot and input and input.UserInputType == Enum.UserInputType.MouseButton1 then
                         -- Activated ja ocorre na soltura do botao esquerdo.
@@ -707,10 +766,10 @@ do
                     value = v == true
                     box.Text = value and "✓" or ""
                     box.BackgroundColor3 = value and Color3.fromRGB(205,24,50) or Color3.fromRGB(63,29,39)
-                    remember(key,value)
                     invoke(s.Callback,value)
+                    remember(key,value)
                 end
-                on(hit.Activated,function() cancelBind() set(not value) end)
+                activate(hit,function() cancelBind() set(not value) end)
                 set(value)
                 configSetters[key] = set
                 self:AddBind({Name = "Atalho: " .. s.Name, Callback = function() set(not value) end})
@@ -732,8 +791,8 @@ do
                     value = math.clamp(s.Min + math.floor((v-s.Min)/step+0.5)*step,s.Min,s.Max)
                     fill.Size = UDim2.fromScale((value-s.Min)/(s.Max-s.Min),1)
                     label.Text = s.Name .. ": " .. tostring(value) .. " " .. (s.ValueName or "")
-                    remember(key,value,sliding)
                     invoke(s.Callback,value)
+                    remember(key,value,sliding)
                 end
                 local function move()
                     local inset = game:GetService("GuiService"):GetGuiInset()
@@ -849,7 +908,7 @@ do
                     if #items == 0 and not selected then selection.Text = "Nenhum jogador encontrado" end
                 end
                 on(search:GetPropertyChangedSignal("Text"),refresh)
-                on(go.Activated,function()
+                activate(go,function()
                     local selected = selectedId and Players:GetPlayerByUserId(selectedId)
                     if selected then invoke(s.Callback,selected) end
                     refresh()
@@ -862,7 +921,8 @@ do
                     elapsed = 0
                     refresh()
                 end)
-                refresh()
+                local ok, err = pcall(refresh)
+                if not ok then issue("lista",err) end
             end
             function tab:AddConfigProfile()
                 local card = row(178)
@@ -882,14 +942,14 @@ do
                 round(field,6)
                 local exportButton = button(card,"Exportar perfil",UDim2.new(0.5,-15,0,34),UDim2.fromOffset(10,132))
                 local importButton = button(card,"Importar perfil",UDim2.new(0.5,-15,0,34),UDim2.new(0.5,5,0,132))
-                on(exportButton.Activated,function()
+                activate(exportButton,function()
                     cancelBind()
                     local ok, payload = pcall(exportConfig)
                     if not ok then self._configNotify("Falha ao exportar.") return end
                     field.Text = payload
                     self._configNotify("Copie o JSON (Ctrl+A, Ctrl+C) e guarde em um arquivo de texto.")
                 end)
-                on(importButton.Activated,function()
+                activate(importButton,function()
                     cancelBind()
                     local _, message = importConfig(field.Text)
                     self._configNotify(message)
@@ -902,7 +962,7 @@ do
                 if controlDescriptions[s.Name] then self:AddParagraph("Sobre esta acao", controlDescriptions[s.Name]) end
                 local r = row(38)
                 local b = button(r,s.Name,UDim2.fromScale(1,1))
-                on(b.Activated,function() cancelBind() invoke(s.Callback) end)
+                activate(b,function() cancelBind() invoke(s.Callback) end)
             end
             return tab
         end
@@ -942,6 +1002,8 @@ do
     end
     function OrionLib:Init()
         if self._initVisual then self._initVisual() end
+        window.Visible = true
+        root.Enabled = true
     end
 end
 
@@ -962,7 +1024,7 @@ local state = {
 local connections, tracked, highlights = {}, {}, {}
 local circle, destroyed = nil, false
 local controller = {}
-env.OrionPCController = controller
+writeShared("OrionPCController", controller)
 local function connect(signal, callback)
     local connection = signal:Connect(callback)
     table.insert(connections, connection)
@@ -1116,6 +1178,8 @@ local function drawLine(obj, a, b, color)
     if obj.BackgroundColor3 ~= color then obj.BackgroundColor3 = color end
     if not obj.Visible then obj.Visible = true end
 end
+local updateESP
+do
 local r15Links = {
     {"Head","UpperTorso"}, {"UpperTorso","LowerTorso"},
     {"UpperTorso","LeftUpperArm"}, {"LeftUpperArm","LeftLowerArm"}, {"LeftLowerArm","LeftHand"},
@@ -1255,6 +1319,7 @@ local function updateLabels(v, player, point, rootPart, ownRoot, humanoid, color
     end
 end
 local function nearViewport(camera,position,size,scale)
+    if not scale then return true end
     local p = camera:WorldToViewportPoint(position)
     if p.Z < -12 then return false end
     if p.Z <= 12 then return true end
@@ -1262,13 +1327,14 @@ local function nearViewport(camera,position,size,scale)
     return p.X >= -pad and p.Y >= -pad and p.X <= size.X+pad and p.Y <= size.Y+pad
 end
 local rgbClock, lastRGB = 1, baseColor
-local function updateESP(camera,dt)
+updateESP = function(camera,dt)
     if not anyESP() then return end
     local overlay = anyOverlay()
     local labels = state.names or state.health or state.distance
     local ownRoot = state.distance and me.Character and part(me.Character,"HumanoidRootPart")
     local size = overlay and camera and camera.ViewportSize
-    local scale = size and 6*size.Y/math.tan(math.rad(camera.FieldOfView)*0.5)
+    local fov = size and camera.FieldOfView
+    local scale = type(fov) == "number" and fov > 0 and 6*size.Y/math.tan(math.rad(fov)*0.5)
     local bottom = size and state.tracer and Vector2.new(size.X*0.5,size.Y-2)
     rgbClock = rgbClock + dt
     local refresh = rgbClock >= perf.rgb
@@ -1313,6 +1379,7 @@ local function updateESP(camera,dt)
             end
         elseif v then show(v.root,false) end
     end
+end
 end
 local function notify(message)
     OrionLib:MakeNotification({Name = "Orion PC", Content = message,
@@ -1424,24 +1491,44 @@ local function rapidStep(dt)
     end
 end
 
+-- Circulo nativo, sem depender de leitura/escrita de propriedades externas.
+local circleGui, circleSize
+local circleRetry = 0
+local function removeCircle()
+    if circleGui then pcall(function() circleGui:Destroy() end) end
+    circleGui, circle, circleSize = nil, nil, nil
+end
 local function ensureCircle()
-    if circle then return true end
-    local ok, result = pcall(function()
-        local c = Drawing.new("Circle")
-        circle = c
-        c.Thickness = 1.5
-        c.Color = Color3.fromRGB(0, 255, 255)
-        c.Filled = false
-        c.Transparency = 0.8
-        c.Visible = false
-        return c
+    if circle and circle.Parent and circleGui and circleGui.Parent then return true end
+    if os.clock() < circleRetry then return false end
+    removeCircle()
+    local ok, err = pcall(function()
+        circleGui = ui("ScreenGui", {Name="LKZ_FOV", DisplayOrder=98, ResetOnSpawn=false,
+            IgnoreGuiInset=true, ZIndexBehavior=Enum.ZIndexBehavior.Sibling},localGui)
+        circle = ui("Frame",{Name="FOV",Visible=false,Active=false,BorderSizePixel=0,
+            BackgroundTransparency=1,AnchorPoint=Vector2.new(0.5,0.5),
+            Size=UDim2.fromOffset(state.radius*2,state.radius*2)},circleGui)
+        ui("UICorner",{CornerRadius=UDim.new(0.5,0)},circle)
+        ui("UIStroke",{ApplyStrokeMode=Enum.ApplyStrokeMode.Border,
+            Color=Color3.fromRGB(0,255,255),Thickness=1.5},circle)
+        circleSize = state.radius
     end)
-    if not ok then
-        if circle then pcall(function() circle:Remove() end) end
-        circle = nil
-        return false
+    if not ok then circleRetry = os.clock() + 5 removeCircle() issue("FOV",err) end
+    return ok
+end
+local function renderCircle(camera)
+    if not (state.aim and state.showFOV and camera) then
+        if circle and circle.Visible then circle.Visible = false end
+        return
     end
-    return result ~= nil
+    if not ensureCircle() then return end
+    local mouse = UIS:GetMouseLocation()
+    circle.Position = UDim2.fromOffset(mouse.X, mouse.Y)
+    if circleSize ~= state.radius then
+        circleSize = state.radius
+        circle.Size = UDim2.fromOffset(circleSize*2,circleSize*2)
+    end
+    if not circle.Visible then circle.Visible = true end
 end
 -- Mira V3.4. O circulo e os pontos projetados usam a mesma origem de tela.
 local aimStepName = "LKZ_PainelPC_Camera_34"
@@ -1581,21 +1668,24 @@ function controller.Destroy()
     if destroyed then return end
     destroyed = true
     if aimBound then
-        RunService:UnbindFromRenderStep(aimStepName)
+        pcall(function() RunService:UnbindFromRenderStep(aimStepName) end)
         aimBound = false
     end
     resetAim()
-    finishConfig()
-    stopRapid()
+    pcall(finishConfig)
+    closed = true
+    pcall(stopRapid)
     state.aim = false
-    refreshESP()
+    pcall(refreshESP)
     for _, c in ipairs(connections) do c:Disconnect() end
     table.clear(connections)
-    if circle then pcall(function() circle:Remove() end) circle = nil end
+    removeCircle()
     pcall(function() OrionLib:Destroy() end)
-    if env.OrionPCController == controller then env.OrionPCController = nil end
+    if env.OrionPCController == controller then writeShared("OrionPCController", nil) end
 end
 
+local aimInput
+local function startPanel()
 local Window = OrionLib:MakeWindow({
     Name = "LKZ PAINEL | PC",
     HidePremium = true, SaveConfig = false, IntroEnabled = false,
@@ -1632,17 +1722,17 @@ Aim:AddToggle({Name = "Ativar Aimbot", Default = false, Callback = function(v)
     state.aim = v and not destroyed
     if not state.aim then resetAim() end
     if state.aim and state.showFOV and not ensureCircle() then
-        notify("Drawing indisponivel: o circulo FOV nao pode ser exibido neste ambiente.")
+        notify("Nao foi possivel criar o circulo FOV. Consulte o console.")
     end
     if circle then circle.Visible = state.aim and state.showFOV end
 end})
-local aimInput = Aim:AddBind({Name = "Segurar para mirar", Default = "MouseButton2"})
+aimInput = Aim:AddBind({Name = "Segurar para mirar", Default = "MouseButton2"})
 Aim:AddToggle({Name = "Team check", Default = false, Callback = function(v) state.teamCheck = v end})
 Aim:AddSlider({Name = "Distancia maxima", Min = 0, Max = 5000, Default = 0,
     Increment = 50, ValueName = "studs (0 = sem limite)", Callback = function(v) state.maxDistance = v end})
 Aim:AddToggle({Name = "Mostrar circulo FOV", Default = true, Callback = function(v)
     state.showFOV = v
-    if v and state.aim and not ensureCircle() then notify("Drawing indisponivel neste ambiente.") end
+    if v and state.aim and not ensureCircle() then notify("Nao foi possivel criar o circulo FOV. Consulte o console.") end
     if circle then circle.Visible = v and state.aim end
 end})
 Aim:AddSlider({Name = "Raio do FOV", Min = 25, Max = 600, Default = 150,
@@ -1745,17 +1835,16 @@ Settings:AddButton({Name = "Encerrar painel", Callback = controller.Destroy})
 connect(Players.PlayerAdded, track)
 connect(Players.PlayerRemoving, untrack)
 connect(RunService.RenderStepped, function(dt)
-    if destroyed then return end
+    if destroyed or not ready then return end
     local camera = Workspace.CurrentCamera
     sampleFrame(dt)
-    updateESP(camera,dt)
-    if circle then
-        local visible = state.aim and state.showFOV and camera ~= nil
-        if visible then
-            circle.Position = UIS:GetMouseLocation()
-            if circle.Radius ~= state.radius then circle.Radius = state.radius end
-        end
-        if circle.Visible ~= visible then circle.Visible = visible end
+    if anyESP() then
+        local ok, err = pcall(updateESP,camera,dt)
+        if not ok then issue("ESP",err) end
+    end
+    if circle or (state.aim and state.showFOV) then
+        local ok, err = pcall(renderCircle,camera)
+        if not ok then issue("FOV",err) end
     end
 end)
 connect(UIS.InputEnded, function(input)
@@ -1771,14 +1860,30 @@ connect(me.CharacterRemoving, function()
     lock.character, lock.camera = nil, nil
     sight.FilterDescendantsInstances = {}
 end)
--- Executa uma unica correcao depois da camera padrao.
-RunService:BindToRenderStep(aimStepName, Enum.RenderPriority.Camera.Value + 1, function(dt)
-    aimFrame(dt, aimInput)
-end)
-aimBound = true
-local initialized, initError = pcall(function() OrionLib:Init() end)
-if not initialized then controller.Destroy() error(initError) end
+OrionLib:Init()
 ready = true
+end
+local initialized, initError = pcall(startPanel)
+if not initialized then
+    controller.Destroy()
+    error("[LKZ 3.5.1][inicializacao] " .. tostring(initError),0)
+end
+
+-- Uma falha de registro da camera nao pode interromper a criacao das abas ou dos atalhos.
+local function cameraStep(dt)
+    if destroyed or not ready then return end
+    local ok, err = pcall(aimFrame,dt,aimInput)
+    if not ok then resetAim() issue("camera",err) end
+end
+local bound, reason = pcall(function()
+    RunService:BindToRenderStep(aimStepName, Enum.RenderPriority.Camera.Value + 1, cameraStep)
+end)
+aimBound = bound
+if not bound then
+    issue("camera", "Usando RenderStepped. " .. tostring(reason))
+    connect(RunService.RenderStepped,cameraStep)
+end
+print("[LKZ 3.5.1] Painel pronto.")
 if dirty then saveNow() end
 task.delay(1, retryProfile)
 -- Tenta novamente quando uma gravacao anterior falhou ou ficou pendente.
