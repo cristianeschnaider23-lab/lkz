@@ -1,4 +1,4 @@
--- LKZ Painel PC V3.6 - brilho local ajustavel e modo diurno.
+-- LKZ Painel PC V3.7 - identificacao de equipes e opacidade geral do ESP.
 -- Use somente em experiencias em que esses recursos sao autorizados.
 -- Opcional para pastas isoladas: cole o JSON de Aparencia > Exportar perfil
 -- entre os delimitadores abaixo. Usado somente onde ainda nao existe um perfil global.
@@ -39,6 +39,8 @@ local controlDescriptions = {
     ["Ativar ESP RGB"] = "Universal: destaca outros personagens com cores RGB, inclusive atraves de paredes. Depende de personagens compativeis com Highlight.",
     ["ESP Skeleton"] = "Mostra as articulacoes e membros de rigs R6/R15.",
     ["ESP Line"] = "Linha da base da tela ate o personagem visivel na tela.",
+    ["Identificar aliado e inimigo"] = "Com um visual do ESP ligado, exibe ALIADO na mesma equipe, INIMIGO em outra e INDEFINIDO se faltar uma equipe do Roblox.",
+    ["Opacidade geral do ESP"] = "0% oculta todo o ESP. 100% preserva o visual original, incluindo a transparencia do preenchimento. O painel e o FOV nao mudam.",
     ["ESP Name"] = "Mostra o nome acima do personagem.",
     ["ESP Vida"] = "Barra de vida e valor atual/maximo.",
     ["ESP Distancia"] = "Mostra a distancia em studs sem impor limite.",
@@ -77,7 +79,7 @@ local function issue(area, message)
     local now = os.clock()
     if reported[area] and now - reported[area] < 10 then return end
     reported[area] = now
-    warn("[LKZ 3.6][" .. area .. "] " .. tostring(message))
+    warn("[LKZ 3.7][" .. area .. "] " .. tostring(message))
 end
 
 -- Encerra a instancia anterior antes de carregar os dados.
@@ -1019,7 +1021,7 @@ local state = {
     esp = false, aim = false, showFOV = true,
     radius = 150, smooth = 0.35, speed = 0.2, transparency = 0.45, teamCheck = false, maxDistance = 0,
     skeleton = false, tracer = false, names = false, health = false, distance = false,
-    espTeam = false, espRGB = true, lineThickness = 2
+    espTeam = false, espRGB = true, lineThickness = 2, identify = true, espOpacity = 1
 }
 local connections, tracked, highlights = {}, {}, {}
 local circle, destroyed = nil, false
@@ -1038,13 +1040,46 @@ local baseColor = Color3.fromRGB(255, 65, 90)
 local white = Color3.fromRGB(255, 255, 255)
 local function anyOverlay()
     return state.skeleton or state.tracer or state.names or state.health or state.distance
+        or (state.esp and state.identify)
 end
 local function anyESP()
     return not destroyed and (state.esp or anyOverlay())
 end
-local function allowed(player)
-    return player ~= me and not (state.espTeam and not me.Neutral and not player.Neutral
-        and me.Team ~= nil and player.Team == me.Team)
+-- O mesmo criterio alimenta o texto e a opcao de ocultar aliados.
+local allyTag = {text="ALIADO", color=Color3.fromRGB(86,235,149)}
+local enemyTag = {text="INIMIGO", color=Color3.fromRGB(255,85,93)}
+local unknownTag = {text="INDEFINIDO", color=Color3.fromRGB(208,214,226)}
+local function relation(player)
+    if me.Neutral or player.Neutral then return unknownTag end
+    local mine, other = me.Team, player.Team
+    if not mine or not other then return unknownTag end
+    if mine == other then return allyTag end
+    return enemyTag
+end
+local function highlightOpacity(h)
+    h.OutlineTransparency = 1 - state.espOpacity
+    h.FillTransparency = 1 - (1 - state.transparency) * state.espOpacity
+end
+local function textOpacity(item)
+    item.TextTransparency = 1 - state.espOpacity
+    item.TextStrokeTransparency = 1 - 0.85 * state.espOpacity
+end
+local function visualOpacity(v)
+    local alpha = 1 - state.espOpacity
+    v.tracer.BackgroundTransparency = alpha
+    v.empty.BackgroundTransparency = alpha
+    v.fill.BackgroundTransparency = alpha
+    for _,line in pairs(v.lines) do line.BackgroundTransparency = alpha end
+    textOpacity(v.tag)
+    textOpacity(v.name)
+    textOpacity(v.hp)
+    textOpacity(v.distance)
+end
+local function setOpacity(percent)
+    state.espOpacity = math.clamp(percent/100,0,1)
+    for _,h in pairs(highlights) do highlightOpacity(h) end
+    for _,v in pairs(visuals) do visualOpacity(v) end
+    if espGui then espGui.Enabled = state.espOpacity > 0 end
 end
 local function ui(class, properties, parent)
     local obj = Instance.new(class)
@@ -1054,14 +1089,14 @@ local function ui(class, properties, parent)
 end
 local function getESPGui()
     if not espGui then
-        espGui = ui("ScreenGui", {Name = "LKZ_ESP_Overlay", ResetOnSpawn = false,
+        espGui = ui("ScreenGui", {Name = "LKZ_ESP_Overlay", ResetOnSpawn = false, Enabled = state.espOpacity > 0,
             IgnoreGuiInset = true, DisplayOrder = 99, ZIndexBehavior = Enum.ZIndexBehavior.Sibling},
             me:WaitForChild("PlayerGui"))
     end
     return espGui
 end
 local function newLine(parent)
-    return ui("Frame", {BackgroundColor3 = baseColor, BorderSizePixel = 0,
+    return ui("Frame", {BackgroundColor3 = baseColor, BackgroundTransparency = 1-state.espOpacity, BorderSizePixel = 0,
         AnchorPoint = Vector2.new(0.5,0.5), Visible = false, Active = false}, parent)
 end
 local function newText(parent, width, height)
@@ -1073,13 +1108,18 @@ local function newVisual(player, character)
     local root = ui("Frame", {Name = "Player_" .. player.UserId, Size = UDim2.fromScale(1,1),
         BackgroundTransparency = 1, Visible = false, Active = false}, getESPGui())
     local v = {character = character, root = root, lines = {}, lineCount = 0, parts = {}, tracer = newLine(root)}
+    v.tag = newText(root, 130, 16)
     v.name = newText(root, 220, 16)
     v.distance = newText(root, 150, 15)
     v.hp = newText(root, 120, 15)
     v.bar = ui("Frame", {Size = UDim2.fromOffset(64,5), AnchorPoint = Vector2.new(0.5,0.5),
-        BackgroundColor3 = Color3.fromRGB(24,24,28), BorderSizePixel = 0, Visible = false},root)
+        BackgroundTransparency = 1, BorderSizePixel = 0, Visible = false},root)
+    -- As duas metades da barra ficam lado a lado para nao somar opacidades.
+    v.empty = ui("Frame", {AnchorPoint=Vector2.new(1,0), Position=UDim2.fromScale(1,0),
+        Size=UDim2.fromScale(0,1), BackgroundColor3=Color3.fromRGB(24,24,28), BorderSizePixel=0},v.bar)
     v.fill = ui("Frame", {Size = UDim2.fromScale(1,1), BackgroundColor3 = Color3.fromRGB(50,230,90),
         BorderSizePixel = 0},v.bar)
+    visualOpacity(v)
     visuals[player] = v
     return v
 end
@@ -1098,11 +1138,10 @@ local function applyHighlight(player, character)
     h.Name = "OrionPC_RGB"
     h.Adornee = character
     h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-    h.FillTransparency = state.transparency
-    h.OutlineTransparency = 0
+    highlightOpacity(h)
     h.FillColor = Color3.fromHSV((os.clock() * state.speed) % 1, 1, 1)
     h.OutlineColor = h.FillColor
-    h.Enabled = allowed(player)
+    h.Enabled = not state.espTeam or relation(player) ~= allyTag
     h.Parent = character
     highlights[player] = h
 end
@@ -1267,9 +1306,10 @@ local function label(obj, point, offset, content, color)
     if obj.Text ~= content then obj.Text = content end
     if obj.TextColor3 ~= color then obj.TextColor3 = color end
 end
-local function updateLabels(v, player, point, rootPart, ownRoot, humanoid, color)
+local function updateLabels(v, player, point, rootPart, ownRoot, humanoid, color, tag)
     if not point then
         if v.labels then
+            show(v.tag,false)
             show(v.name,false)
             show(v.bar,false)
             show(v.hp,false)
@@ -1290,6 +1330,12 @@ local function updateLabels(v, player, point, rootPart, ownRoot, humanoid, color
     else
         show(v.name,false)
     end
+    if state.identify then
+        label(v.tag,point,offset,tag.text,tag.color)
+        offset = offset - 16
+    else
+        show(v.tag,false)
+    end
     show(v.bar,state.health)
     if state.health then
         v.bar.Position = UDim2.fromOffset(point.X,point.Y+offset)
@@ -1298,6 +1344,7 @@ local function updateLabels(v, player, point, rootPart, ownRoot, humanoid, color
             v.hpLast, v.capLast = hp, cap
             local ratio = math.clamp(hp/math.max(cap,1),0,1)
             v.fill.Size = UDim2.fromScale(ratio,1)
+            v.empty.Size = UDim2.fromScale(1-ratio,1)
             v.fill.BackgroundColor3 = Color3.fromHSV(ratio/3,0.85,1)
             v.hpText = string.format("%d / %d HP",math.ceil(hp),math.ceil(cap))
         end
@@ -1330,7 +1377,7 @@ local rgbClock, lastRGB = 1, baseColor
 updateESP = function(camera,dt)
     if not anyESP() then return end
     local overlay = anyOverlay()
-    local labels = state.names or state.health or state.distance
+    local labels = state.identify or state.names or state.health or state.distance
     local ownRoot = state.distance and me.Character and part(me.Character,"HumanoidRootPart")
     local size = overlay and camera and camera.ViewportSize
     local fov = size and camera.FieldOfView
@@ -1349,7 +1396,8 @@ updateESP = function(camera,dt)
         if v and v.character ~= character then removeVisual(player) v = nil end
         local h = highlights[player]
         local rootPart, humanoid
-        if character and allowed(player) then
+        local tag = (state.identify or state.espTeam) and relation(player) or unknownTag
+        if character and not (state.espTeam and tag == allyTag) then
             rootPart = v and cachedPart(v,"HumanoidRootPart") or part(character,"HumanoidRootPart")
             humanoid = v and v.humanoid
             if not humanoid or humanoid.Parent ~= character then
@@ -1375,7 +1423,7 @@ updateESP = function(camera,dt)
             if labels or v.labels then
                 local head = labels and cachedPart(v,"Head")
                 local point = head and project(camera,head.Position+Vector3.new(0,head.Size.Y*0.5+0.35,0))
-                updateLabels(v,player,point,rootPart,ownRoot,humanoid,color)
+                updateLabels(v,player,point,rootPart,ownRoot,humanoid,color,tag)
             end
         elseif v then show(v.root,false) end
     end
@@ -1820,12 +1868,16 @@ local ESP = Window:MakeTab({Name = "ESP", Icon = "rbxassetid://4483345998", Prem
 ESP:AddSection({Name = "ESP | VISUAIS INDEPENDENTES"})
 ESP:AddParagraph("Alcance", "Sem limite de studs imposto pelo painel. Depende dos personagens replicados pelo Roblox. Linhas e textos aparecem dentro da tela.")
 ESP:AddToggle({Name = "Ativar ESP RGB", Default = false, Callback = setESP})
+ESP:AddSlider({Name = "Opacidade geral do ESP", Min = 0, Max = 100, Default = 100,
+    Increment = 1, ValueName = "%", Callback = setOpacity})
+ESP:AddToggle({Name = "Identificar aliado e inimigo", Default = true,
+    Callback = function(v) setESPOption("identify",v) end})
 ESP:AddSlider({Name = "Velocidade RGB", Min = 1, Max = 100, Default = 20,
     Increment = 1, ValueName = "%", Callback = function(v) state.speed = v / 100 end})
 ESP:AddSlider({Name = "Transparencia do preenchimento", Min = 0, Max = 100,
     Default = 45, Increment = 1, ValueName = "%", Callback = function(v)
         state.transparency = v / 100
-        for _, h in pairs(highlights) do h.FillTransparency = state.transparency end
+        for _, h in pairs(highlights) do highlightOpacity(h) end
     end})
 ESP:AddToggle({Name = "ESP Skeleton", Default = false, Callback = function(v) setESPOption("skeleton",v) end})
 ESP:AddToggle({Name = "ESP Line", Default = false, Callback = function(v) setESPOption("tracer",v) end})
@@ -1959,7 +2011,7 @@ connect(RunService.RenderStepped, function(dt)
     if destroyed or not ready then return end
     local camera = Workspace.CurrentCamera
     sampleFrame(dt)
-    if anyESP() then
+    if state.espOpacity > 0 and anyESP() then
         local ok, err = pcall(updateESP,camera,dt)
         if not ok then issue("ESP",err) end
     end
@@ -1989,7 +2041,7 @@ end
 local initialized, initError = pcall(startPanel)
 if not initialized then
     controller.Destroy()
-    error("[LKZ 3.6][inicializacao] " .. tostring(initError),0)
+    error("[LKZ 3.7][inicializacao] " .. tostring(initError),0)
 end
 
 -- Uma falha de registro da camera nao pode interromper a criacao das abas ou dos atalhos.
@@ -2006,7 +2058,7 @@ if not bound then
     issue("camera", "Usando RenderStepped. " .. tostring(reason))
     connect(RunService.RenderStepped,cameraStep)
 end
-print("[LKZ 3.6] Painel pronto.")
+print("[LKZ 3.7] Painel pronto.")
 if dirty then saveNow() end
 task.delay(1, retryProfile)
 -- Tenta novamente quando uma gravacao anterior falhou ou ficou pendente.
