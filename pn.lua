@@ -1,10 +1,30 @@
--- LKZ Painel PC V3.4 - mira estabilizada, atalhos unificados e perfil global local.
+-- LKZ Painel PC V3.5 - renderizacao otimizada e perfil global local.
 -- Use somente em experiencias em que esses recursos sao autorizados.
 -- Opcional para pastas isoladas: cole o JSON de Aparencia > Exportar perfil
 -- entre os delimitadores abaixo. Usado somente onde ainda nao existe um perfil global.
 local portableProfile = [====[
 
 ]====]
+-- Orcamento de tempo reservado a decoracao. Nao limita a camera nem a posicao dos elementos.
+local perf = {menu=1/30, rgb=1/30, seconds=0, frames=0, streak=0, level=0}
+local function sampleFrame(dt)
+    if dt <= 0 or dt > 0.5 then return end
+    perf.seconds, perf.frames = perf.seconds + dt, perf.frames + 1
+    if perf.seconds < 0.75 then return end
+    local fps = perf.frames / perf.seconds
+    perf.seconds, perf.frames = 0, 0
+    local level = fps < 32 and 2 or (fps < 49 and 1 or 0)
+    if level > perf.level then
+        perf.level, perf.streak = level, 0
+    elseif level < perf.level and fps >= (perf.level == 2 and 38 or 55) then
+        perf.streak = perf.streak + 1
+        if perf.streak >= 4 then perf.level, perf.streak = level, 0 end
+    else
+        perf.streak = 0
+    end
+    perf.menu = 1/(perf.level == 2 and 8 or (perf.level == 1 and 15 or 30))
+    perf.rgb = 1/(perf.level == 2 and 10 or (perf.level == 1 and 18 or 30))
+end
 local OrionLib = {}
 local controlDescriptions = {
     ["Team check"] = "Universal: exclui aliados da selecao de mira quando o jogo usa Teams do Roblox. Jogadores neutros continuam elegiveis. Nao reconhece times personalizados.",
@@ -486,13 +506,16 @@ do
                 phase = random:NextNumber(0, math.pi*2)}
         end
         -- Pool fixo: nenhum objeto ou conexao e criado por quadro. Pausa com a janela oculta.
-        local elapsed, budget = 0, 0
+        local elapsed, budget, lastElapsed, lastAmount = 0, 0, nil, nil
         on(game:GetService("RunService").Heartbeat, function(dt)
             if not window.Visible or not root.Enabled then return end
             if animationEnabled then elapsed = elapsed + dt * animationSpeed end
             budget = budget + dt
-            if budget < 1/30 then return end
-            budget = budget % (1/30)
+            if budget < perf.menu then return end
+            budget = budget % perf.menu
+            local amount = dustEnabled and dustAmount or 0
+            if elapsed == lastElapsed and amount == lastAmount then return end
+            lastElapsed, lastAmount = elapsed, amount
             gradient.Rotation = 32 + math.sin(elapsed * 0.24) * 36
             gradient.Offset = Vector2.new(math.sin(elapsed * 0.31) * 0.22, math.cos(elapsed * 0.22) * 0.17)
             for i, ribbon in ipairs(ribbons) do
@@ -502,8 +525,9 @@ do
             end
             for i, particle in ipairs(dust) do
                 local dot = particle.object
-                dot.Visible = dustEnabled and i <= dustAmount
-                if dot.Visible then
+                local visible = i <= amount
+                if dot.Visible ~= visible then dot.Visible = visible end
+                if visible then
                     dot.Position = UDim2.fromScale(math.clamp(particle.x + math.sin(elapsed*0.3+particle.phase)*0.035,0.025,0.975),
                         0.03 + ((particle.y-elapsed*particle.speed)%1)*0.92)
                     dot.BackgroundTransparency = 0.25 + (math.sin(elapsed*0.55+particle.phase)+1)*0.2
@@ -986,7 +1010,7 @@ end
 local function newVisual(player, character)
     local root = ui("Frame", {Name = "Player_" .. player.UserId, Size = UDim2.fromScale(1,1),
         BackgroundTransparency = 1, Visible = false, Active = false}, getESPGui())
-    local v = {character = character, root = root, lines = {}, tracer = newLine(root)}
+    local v = {character = character, root = root, lines = {}, lineCount = 0, parts = {}, tracer = newLine(root)}
     v.name = newText(root, 220, 16)
     v.distance = newText(root, 150, 15)
     v.hp = newText(root, 120, 15)
@@ -1089,8 +1113,8 @@ local function drawLine(obj, a, b, color)
     obj.Position = UDim2.fromOffset(center.X,center.Y)
     obj.Size = UDim2.fromOffset(length,state.lineThickness)
     obj.Rotation = math.deg(math.atan2(delta.Y,delta.X))
-    obj.BackgroundColor3 = color
-    obj.Visible = true
+    if obj.BackgroundColor3 ~= color then obj.BackgroundColor3 = color end
+    if not obj.Visible then obj.Visible = true end
 end
 local r15Links = {
     {"Head","UpperTorso"}, {"UpperTorso","LowerTorso"},
@@ -1100,97 +1124,194 @@ local r15Links = {
     {"LowerTorso","RightUpperLeg"}, {"RightUpperLeg","RightLowerLeg"}, {"RightLowerLeg","RightFoot"}
 }
 local r6Limbs = {"Left Arm","Right Arm","Left Leg","Right Leg"}
-local function updateSkeleton(v, camera, character, humanoid, color)
+local function cachedPart(v, name)
+    local obj = v.parts[name]
+    if obj and obj.Parent == v.character and obj.Name == name then return obj end
+    obj = part(v.character, name)
+    v.parts[name] = obj
+    return obj
+end
+-- Cada articulacao R15 tem um unico indice, mesmo quando aparece em varias linhas.
+local joints, indices, points = {}, {}, {}
+for _, pair in ipairs(r15Links) do
+    for i = 1,2 do
+        local name = pair[i]
+        if not indices[name] then
+            joints[#joints+1] = name
+            indices[name] = #joints
+        end
+        pair[i] = indices[name]
+    end
+end
+local function segment(v, i, a, b, color)
+    local line = v.lines[i]
+    if not line then
+        if not a or not b then return end
+        line = newLine(v.root)
+        v.lines[i] = line
+    end
+    drawLine(line,a,b,color)
+end
+local function updateSkeleton(v,camera,humanoid,color)
     local count = 0
-    local function segment(a,b)
-        count = count + 1
-        if not v.lines[count] then v.lines[count] = newLine(v.root) end
-        drawLine(v.lines[count],project(camera,a),project(camera,b),color)
-    end
-    local function center(name)
-        local p = part(character,name)
-        return p and p.Position or nil
-    end
     if state.skeleton then
         if humanoid.RigType == Enum.HumanoidRigType.R15 then
-            for _, link in ipairs(r15Links) do segment(center(link[1]),center(link[2])) end
+            for i,name in ipairs(joints) do
+                local node = cachedPart(v,name)
+                points[i] = node and project(camera,node.Position) or nil
+            end
+            count = #r15Links
+            for i,pair in ipairs(r15Links) do
+                segment(v,i,points[pair[1]],points[pair[2]],color)
+            end
         else
-            local torso = part(character,"Torso")
+            local torso = cachedPart(v,"Torso")
             if torso then
-                local upper = torso.CFrame:PointToWorldSpace(Vector3.new(0,torso.Size.Y*0.35,0))
-                local lower = torso.CFrame:PointToWorldSpace(Vector3.new(0,-torso.Size.Y*0.35,0))
-                segment(center("Head"),upper)
-                segment(upper,lower)
+                local delta = Vector3.new(0,torso.Size.Y*0.35,0)
+                local upper = project(camera,torso.CFrame:PointToWorldSpace(delta))
+                local lower = project(camera,torso.CFrame:PointToWorldSpace(-delta))
+                local head = cachedPart(v,"Head")
+                segment(v,1,head and project(camera,head.Position),upper,color)
+                segment(v,2,upper,lower,color)
+                count = 2
                 for i,name in ipairs(r6Limbs) do
-                    local limb = part(character,name)
+                    local limb = cachedPart(v,name)
                     if limb then
-                        local top = limb.CFrame:PointToWorldSpace(Vector3.new(0,limb.Size.Y*0.5,0))
-                        local bottom = limb.CFrame:PointToWorldSpace(Vector3.new(0,-limb.Size.Y*0.5,0))
-                        segment(i <= 2 and upper or lower,top)
-                        segment(top,bottom)
+                        local half = Vector3.new(0,limb.Size.Y*0.5,0)
+                        local top = project(camera,limb.CFrame:PointToWorldSpace(half))
+                        local bottom = project(camera,limb.CFrame:PointToWorldSpace(-half))
+                        segment(v,count+1,i <= 2 and upper or lower,top,color)
+                        segment(v,count+2,top,bottom,color)
+                        count = count + 2
                     end
                 end
             end
         end
     end
-    for i = count+1,#v.lines do v.lines[i].Visible = false end
+    for i = count+1,v.lineCount do
+        local line = v.lines[i]
+        if line and line.Visible then line.Visible = false end
+    end
+    v.lineCount = count
 end
-local function placeLabel(label, enabled, point, offset, content, color)
-    label.Visible = enabled and point ~= nil
-    if label.Visible then
-        label.Position = UDim2.fromOffset(point.X,point.Y+offset)
-        label.Text = content
-        label.TextColor3 = color
+local function show(object, on)
+    if object.Visible ~= on then object.Visible = on end
+end
+local function label(obj, point, offset, content, color)
+    show(obj,true)
+    obj.Position = UDim2.fromOffset(point.X,point.Y+offset)
+    if obj.Text ~= content then obj.Text = content end
+    if obj.TextColor3 ~= color then obj.TextColor3 = color end
+end
+local function updateLabels(v, player, point, rootPart, ownRoot, humanoid, color)
+    if not point then
+        if v.labels then
+            show(v.name,false)
+            show(v.bar,false)
+            show(v.hp,false)
+            show(v.distance,false)
+            v.labels = false
+        end
+        return
+    end
+    v.labels = true
+    local offset = -9
+    if state.names then
+        if v.display ~= player.DisplayName or v.username ~= player.Name then
+            v.display, v.username = player.DisplayName, player.Name
+            v.title = v.display == v.username and v.username or (v.display .. " (@" .. v.username .. ")")
+        end
+        label(v.name,point,offset,v.title,color)
+        offset = offset - 16
+    else
+        show(v.name,false)
+    end
+    show(v.bar,state.health)
+    if state.health then
+        v.bar.Position = UDim2.fromOffset(point.X,point.Y+offset)
+        local hp, cap = humanoid.Health, humanoid.MaxHealth
+        if hp ~= v.hpLast or cap ~= v.capLast then
+            v.hpLast, v.capLast = hp, cap
+            local ratio = math.clamp(hp/math.max(cap,1),0,1)
+            v.fill.Size = UDim2.fromScale(ratio,1)
+            v.fill.BackgroundColor3 = Color3.fromHSV(ratio/3,0.85,1)
+            v.hpText = string.format("%d / %d HP",math.ceil(hp),math.ceil(cap))
+        end
+        offset = offset - 10
+        label(v.hp,point,offset,v.hpText,white)
+        offset = offset - 15
+    else
+        show(v.hp,false)
+    end
+    if state.distance and ownRoot then
+        local distance = math.floor((rootPart.Position-ownRoot.Position).Magnitude + 0.5)
+        if distance ~= v.lastDistance then
+            v.lastDistance = distance
+            v.distanceText = tostring(distance) .. " studs"
+        end
+        label(v.distance,point,offset,v.distanceText,white)
+    else
+        show(v.distance,false)
     end
 end
-local function updateESP(camera)
+local function nearViewport(camera,position,size,scale)
+    local p = camera:WorldToViewportPoint(position)
+    if p.Z < -12 then return false end
+    if p.Z <= 12 then return true end
+    local pad = scale/(p.Z-12)+16
+    return p.X >= -pad and p.Y >= -pad and p.X <= size.X+pad and p.Y <= size.Y+pad
+end
+local rgbClock, lastRGB = 1, baseColor
+local function updateESP(camera,dt)
     if not anyESP() then return end
-    local rgb = Color3.fromHSV((os.clock()*state.speed)%1,1,1)
-    local color = state.espRGB and rgb or baseColor
-    local ownRoot = me.Character and part(me.Character,"HumanoidRootPart")
+    local overlay = anyOverlay()
+    local labels = state.names or state.health or state.distance
+    local ownRoot = state.distance and me.Character and part(me.Character,"HumanoidRootPart")
+    local size = overlay and camera and camera.ViewportSize
+    local scale = size and 6*size.Y/math.tan(math.rad(camera.FieldOfView)*0.5)
+    local bottom = size and state.tracer and Vector2.new(size.X*0.5,size.Y-2)
+    rgbClock = rgbClock + dt
+    local refresh = rgbClock >= perf.rgb
+    if refresh then
+        rgbClock = rgbClock % perf.rgb
+        lastRGB = Color3.fromHSV((os.clock()*state.speed)%1,1,1)
+    end
+    local color = state.espRGB and lastRGB or baseColor
     for player in pairs(tracked) do
         local character = player.Character
-        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-        local rootPart = character and part(character,"HumanoidRootPart")
-        local head = character and part(character,"Head")
-        local active = allowed(player) and humanoid ~= nil and humanoid.Health > 0 and rootPart ~= nil
+        local v = visuals[player]
+        if v and v.character ~= character then removeVisual(player) v = nil end
         local h = highlights[player]
-        if h and h.Parent then
-            h.Enabled = active and state.esp
-            h.FillColor = rgb
-            h.OutlineColor = rgb
-        elseif h then highlights[player] = nil end
-        if anyOverlay() then
-            local v = visuals[player]
-            if v and v.character ~= character then removeVisual(player) v = nil end
-            if active and camera then
-                if not v then v = newVisual(player,character) end
-                v.root.Visible = true
-                local rootPoint = project(camera,rootPart.Position)
-                local headPoint = head and project(camera,head.Position+Vector3.new(0,head.Size.Y*0.5+0.35,0))
-                local bottom = Vector2.new(camera.ViewportSize.X*0.5,camera.ViewportSize.Y-2)
-                drawLine(v.tracer,state.tracer and bottom or nil,rootPoint,color)
-                updateSkeleton(v,camera,character,humanoid,color)
-                local offset = -9
-                local displayName = player.DisplayName == player.Name and player.Name or (player.DisplayName .. " (@" .. player.Name .. ")")
-                placeLabel(v.name,state.names,headPoint,offset,displayName,color)
-                if state.names then offset = offset-16 end
-                local ratio = math.clamp(humanoid.Health/math.max(humanoid.MaxHealth,1),0,1)
-                v.bar.Visible = state.health and headPoint ~= nil
-                if v.bar.Visible then
-                    v.bar.Position = UDim2.fromOffset(headPoint.X,headPoint.Y+offset)
-                    v.fill.Size = UDim2.fromScale(ratio,1)
-                    v.fill.BackgroundColor3 = Color3.fromHSV(ratio/3,0.85,1)
-                end
-                if state.health then offset = offset-10 end
-                placeLabel(v.hp,state.health,headPoint,offset,
-                    string.format("%d / %d HP",math.ceil(humanoid.Health),math.ceil(humanoid.MaxHealth)),white)
-                if state.health then offset = offset-15 end
-                local distance = ownRoot and (rootPart.Position-ownRoot.Position).Magnitude
-                placeLabel(v.distance,state.distance and distance ~= nil,headPoint,offset,
-                    distance and string.format("%.0f studs",distance) or "",white)
-            elseif v then v.root.Visible = false end
+        local rootPart, humanoid
+        if character and allowed(player) then
+            rootPart = v and cachedPart(v,"HumanoidRootPart") or part(character,"HumanoidRootPart")
+            humanoid = v and v.humanoid
+            if not humanoid or humanoid.Parent ~= character then
+                humanoid = character:FindFirstChildOfClass("Humanoid")
+                if v then v.humanoid = humanoid end
+            end
         end
+        local active = rootPart ~= nil and humanoid ~= nil and humanoid.Health > 0
+        if h and h.Parent then
+            local enabled = active and state.esp
+            if h.Enabled ~= enabled then h.Enabled = enabled end
+            if enabled and refresh then h.FillColor = lastRGB h.OutlineColor = lastRGB end
+        elseif h then highlights[player] = nil end
+        if overlay and active and size and nearViewport(camera,rootPart.Position,size,scale) then
+            if not v then v = newVisual(player,character) end
+            show(v.root,true)
+            if bottom then
+                drawLine(v.tracer,bottom,project(camera,rootPart.Position),color)
+            else
+                show(v.tracer,false)
+            end
+            if state.skeleton or v.lineCount > 0 then updateSkeleton(v,camera,humanoid,color) end
+            if labels or v.labels then
+                local head = labels and cachedPart(v,"Head")
+                local point = head and project(camera,head.Position+Vector3.new(0,head.Size.Y*0.5+0.35,0))
+                updateLabels(v,player,point,rootPart,ownRoot,humanoid,color)
+            end
+        elseif v then show(v.root,false) end
     end
 end
 local function notify(message)
@@ -1626,12 +1747,15 @@ connect(Players.PlayerRemoving, untrack)
 connect(RunService.RenderStepped, function(dt)
     if destroyed then return end
     local camera = Workspace.CurrentCamera
-    updateESP(camera)
-    local mouse = UIS:GetMouseLocation()
+    sampleFrame(dt)
+    updateESP(camera,dt)
     if circle then
-        circle.Position = mouse
-        circle.Radius = state.radius
-        circle.Visible = state.aim and state.showFOV and camera ~= nil
+        local visible = state.aim and state.showFOV and camera ~= nil
+        if visible then
+            circle.Position = UIS:GetMouseLocation()
+            if circle.Radius ~= state.radius then circle.Radius = state.radius end
+        end
+        if circle.Visible ~= visible then circle.Visible = visible end
     end
 end)
 connect(UIS.InputEnded, function(input)
