@@ -1,4 +1,4 @@
--- LKZ Painel PC V3.7 - identificacao de equipes e opacidade geral do ESP.
+-- LKZ Painel PC V3.8 - abertura metalica, busca e historico de ajustes.
 -- Use somente em experiencias em que esses recursos sao autorizados.
 -- Opcional para pastas isoladas: cole o JSON de Aparencia > Exportar perfil
 -- entre os delimitadores abaixo. Usado somente onde ainda nao existe um perfil global.
@@ -79,7 +79,7 @@ local function issue(area, message)
     local now = os.clock()
     if reported[area] and now - reported[area] < 10 then return end
     reported[area] = now
-    warn("[LKZ 3.7][" .. area .. "] " .. tostring(message))
+    warn("[LKZ 3.8][" .. area .. "] " .. tostring(message))
 end
 
 -- Encerra a instancia anterior antes de carregar os dados.
@@ -289,8 +289,41 @@ local function saveNow(force)
     updateCache()
     return ok and success == true
 end
-local function remember(key, value, deferWrite)
+-- Historico local dos ajustes feitos no painel. Um arrasto ocupa uma unica posicao.
+local history, undoing = {}, false
+local function noteChange(key, before, value, gesture)
+    if undoing or before==nil or before==value or not ready or importing or closed then return end
+    local last=history[#history]
+    if gesture and last and last.gesture==gesture and last.key==key then
+        last.after=value
+        if last.before==value then table.remove(history) end
+        return
+    end
+    if #history>=30 then table.remove(history,1) end
+    history[#history+1]={key=key,before=before,after=value,gesture=gesture}
+end
+local function undoChange()
+    local message="Nenhum ajuste para desfazer."
+    while #history>0 do
+        local change=table.remove(history)
+        local setter=configSetters[change.key]
+        if setter and preferences[change.key]==change.after then
+            undoing=true
+            local ok,accepted=pcall(setter,change.before)
+            undoing=false
+            if ok and accepted~=false then
+                message="Desfeito • "..change.key:gsub(":bind:"," / "):gsub(":"," / ")
+            else
+                message="Não foi possível desfazer esse ajuste."
+            end
+            break
+        end
+    end
+    OrionLib:MakeNotification({Content=message,Time=2})
+end
+local function remember(key, value, deferWrite, gesture)
     if closed or preferences[key] == value then return end
+    noteChange(key,preferences[key],value,gesture)
     preferences[key] = value
     if not ready or importing then return end
     edits[key] = value
@@ -327,6 +360,7 @@ local function importConfig(raw)
     if not validRecord(record) then return false, "Perfil LKZ invalido." end
     local applied = applyValues(record.values, false)
     if applied == 0 then return false, "Nenhum ajuste reconhecido." end
+    table.clear(history)
     for key in pairs(record.values) do
         if configSetters[key] then edits[key] = preferences[key] end
     end
@@ -355,6 +389,7 @@ do
     local animationEnabled, animationSpeed = true, 1
     local dustEnabled, dustAmount = true, 24
     local bindingCapture = nil
+    local notice
     local function on(signal, fn)
         local c = signal:Connect(fn)
         table.insert(listeners, c)
@@ -502,7 +537,190 @@ do
             end)
         end
     end
+    -- Abertura temporaria desenhada com elementos nativos, sem imagens ou audio externos.
+    local introEnabled, opening = true, nil
+    local function endOpening()
+        local session = opening
+        if not session then return end
+        opening = nil
+        if session.frame then session.frame:Disconnect() end
+        if session.click then session.click:Disconnect() end
+        if session.card then session.card:Destroy() end
+        session.reveal(true)
+    end
+    local function introScene(session)
+        local rgb, center = Color3.fromRGB, Vector2.new(0.5,0.5)
+        local function pos(x,y) return UDim2.new(0.5,x,0.5,y) end
+        local function rect(parent,name,z,w,h,x,y,color)
+            return make("Frame",{Name=name, AnchorPoint=center, Size=UDim2.fromOffset(w,h),
+                Position=pos(x,y), BorderSizePixel=0, BackgroundColor3=color,
+                BackgroundTransparency=1, Active=false, ZIndex=z},parent)
+        end
+        local function ramp(parent,angle,stops)
+            local keys = {}
+            for i,s in ipairs(stops) do keys[i] = ColorSequenceKeypoint.new(s[1],rgb(s[2],s[3],s[4])) end
+            return make("UIGradient",{Rotation=angle,Color=ColorSequence.new(keys)},parent)
+        end
+        local function fade(parent,angle,stops)
+            local keys = {}
+            for i,s in ipairs(stops) do keys[i] = NumberSequenceKeypoint.new(s[1],s[2]) end
+            return make("UIGradient",{Rotation=angle,Transparency=NumberSequence.new(keys)},parent)
+        end
+        local white, red = rgb(255,255,255), rgb(255,12,43)
+        local soft = {{0,1},{0.22,0.65},{0.5,0},{0.78,0.65},{1,1}}
+        local card = rect(window,"LKZ_Opening",30,358,150,0,0,white)
+        session.card = card
+        round(card,12)
+        ramp(card,29,{{0,46,5,15},{0.31,14,6,12},{0.65,8,6,11},{1,30,4,11}})
+        local rim = make("UIStroke",{Thickness=1.2,Color=white,Transparency=1},card)
+        ramp(rim,32,{{0,255,64,74},{0.28,98,16,32},{0.55,48,18,24},{1,215,29,52}})
+        local halo, motes = {}, {}
+        for i=1,6 do
+            local layer = rect(card,"Aura",1,338-i*19,146-i*18,0,-3,red)
+            round(layer,90)
+            fade(layer,0,soft)
+            halo[i] = layer
+        end
+        for i=1,10 do
+            local d = (i%3==0) and 2 or 1
+            local dot = rect(card,"Ember",2,d,d,0,0,rgb(255,93,86))
+            dot.Rotation=45
+            motes[i]=dot
+        end
+        local mask = rect(card,"Reveal",4,340,1,0,-6,white)
+        mask.ClipsDescendants = true
+        local letters = {}
+        local font = Enum.Font.GothamBold
+        pcall(function() font=Enum.Font.GothamBlack end)
+        local face
+        pcall(function()
+            local base=Font.fromEnum(font)
+            face=Font.new(base.Family,base.Weight,Enum.FontStyle.Italic)
+        end)
+        -- A mesma geometria recebe extrusao, metal e uma faixa de luz inclinada.
+        local function glyph(parent,name,letter,z,y,color)
+            local g = make("TextLabel",{Name=name, Text=letter, Font=font, TextSize=94,
+                TextColor3=color, TextTransparency=1, BackgroundTransparency=1, BorderSizePixel=0,
+                Size=UDim2.fromOffset(116,108), Position=pos(0,y), AnchorPoint=center,
+                Active=false, ZIndex=z},parent)
+            if face then pcall(function() g.FontFace=face end) end
+            return g
+        end
+        local metal = {{0,76,0,15},{0.17,249,34,54},{0.205,255,156,147},
+            {0.32,255,58,57},{0.485,231,5,27},{0.51,104,0,20},
+            {0.65,182,0,25},{0.785,255,38,44},{0.834,255,135,115},{1,92,0,15}}
+        for i=1,3 do
+            local letter = string.sub("LKZ",i,i)
+            local group = rect(mask,letter,2,116,108,0,0,white)
+            local glow = glyph(group,"Glow",letter,1,1,red)
+            local edge = make("UIStroke",{Thickness=6,Color=red,Transparency=1},glow)
+            local depth = glyph(group,"Depth",letter,2,3,rgb(89,0,13))
+            local plate = glyph(group,"Metal",letter,3,0,white)
+            ramp(plate,89,metal)
+            local lip = make("UIStroke",{Thickness=0.85,Color=rgb(255,82,73),Transparency=1},plate)
+            local reflection = glyph(group,"Shine",letter,4,0,rgb(255,232,206))
+            local shine = fade(reflection,18,{{0,1},{0.32,1},{0.45,0.69},{0.5,0},{0.525,0.16},{0.65,1},{1,1}})
+            letters[i]={group=group,glow=glow,edge=edge,depth=depth,plate=plate,lip=lip,
+                reflection=reflection,shine=shine,x=({-73,-4,73})[i]}
+        end
+        local hair = rect(card,"Lightline",6,1,1,0,0,rgb(255,109,102))
+        fade(hair,0,soft)
+        local diamond = rect(card,"Ruby",7,5,5,0,0,rgb(255,67,71))
+        local star, lengths = {}, {74,35,19,19}
+        for i,angle in ipairs({0,90,45,135}) do
+            local ray = rect(card,"Glint",8,1,1,106,-38,rgb(255,232,218))
+            ray.Rotation=angle
+            fade(ray,0,{{0,1},{0.42,0.65},{0.5,0},{0.58,0.65},{1,1}})
+            star[i]=ray
+        end
+        local skip = make("TextButton",{Name="SkipOpening",Text="",Active=true,AutoButtonColor=false,
+            BorderSizePixel=0,BackgroundTransparency=1,Size=UDim2.fromScale(1,1),ZIndex=15},card)
+        session.click=skip.Activated:Connect(function()
+            if opening==session then endOpening() end
+        end)
+        local function ease(a,b,t)
+            local u=math.clamp((t-a)/(b-a),0,1)
+            return u*u*(3-2*u)
+        end
+        local function pulse(a,b,c,t) return ease(a,b,t)*(1-ease(b,c,t)) end
+        return function(t)
+            local bg=ease(0,0.36,t)
+            local spread=ease(0.28,0.94,t)
+            local open=ease(1.55,2.02,t)
+            local vanish=ease(2.02,2.30,t)
+            local show=1-ease(1.58,1.99,t)
+            local energy=pulse(0.33,1.15,1.88,t)
+            if t>=2.02 and not session.shown then session.reveal(true) session.shown=true end
+            card.Size=UDim2.fromOffset(358+104*spread+153*open,150+78*spread+162*open)
+            card.BackgroundTransparency=1-bg*(1-vanish)
+            rim.Transparency=1-bg*(0.57+0.2*energy)*(1-vanish)
+            for i,layer in ipairs(halo) do
+                layer.BackgroundTransparency=1-(0.022+0.026*energy)*spread*show
+            end
+            for i,dot in ipairs(motes) do
+                local k=(i*73)%97/97
+                local sign=i%2==0 and 1 or -1
+                dot.Position=pos(sign*(115+65*k+9*t),54-99*((i*47)%101/101)-t*(5+7*k))
+                dot.BackgroundTransparency=1-pulse(0.42+k*0.44,1.08+k*0.32,1.82,t)*0.62
+            end
+            mask.Size=UDim2.fromOffset(340,1+124*ease(0.34,0.85,t))
+            local sweep=-164+330*math.clamp((t-0.82)/0.73,0,1)
+            for i,v in ipairs(letters) do
+                local delay=(i-1)*0.058
+                local a=ease(0.35+delay,0.82+delay,t)
+                local alpha=a*show
+                local x=v.x*(1+0.38*(1-a)+0.22*open)
+                local y=15*(1-a)-4*open
+                v.group.Position=pos(x,y)
+                v.glow.TextTransparency=1-alpha*0.5
+                v.edge.Transparency=1-alpha*(0.065+0.085*energy)
+                v.depth.TextTransparency=1-alpha*0.94
+                v.plate.TextTransparency=1-alpha
+                v.lip.Transparency=1-alpha*0.72
+                v.reflection.TextTransparency=1-alpha*0.94
+                v.shine.Offset=Vector2.new((sweep-x)/116,0)
+            end
+            local line=ease(0.16,0.48,t)*show
+            local lineY= -6+57*ease(0.34,0.88,t)
+            hair.Position=pos(0,lineY)
+            hair.Size=UDim2.fromOffset(1+line*(304-80*spread),1)
+            hair.BackgroundTransparency=1-line*(0.89-0.37*spread)
+            diamond.Position=pos(0,lineY)
+            diamond.Rotation=45+90*(1-spread)+90*open
+            diamond.BackgroundTransparency=1-line
+            local flare=pulse(1.29,1.414,1.63,t)
+            for i,ray in ipairs(star) do
+                ray.Size=UDim2.fromOffset(1+flare*lengths[i],i==1 and 2 or 1)
+                ray.BackgroundTransparency=1-flare*(i<=2 and 1 or 0.72)
+            end
+        end
+    end
+    local function playOpening()
+        if closed or not window or not window.Visible or not OrionLib._reveal then return end
+        cancelBind()
+        endOpening()
+        local session={reveal=OrionLib._reveal}
+        opening=session
+        local ok, err=pcall(function()
+            session.reveal(false)
+            local draw=introScene(session)
+            draw(0)
+            local elapsed=0
+            session.frame=game:GetService("RunService").RenderStepped:Connect(function(dt)
+                if opening~=session then return end
+                elapsed=elapsed+dt
+                if closed or not window or not window.Visible or elapsed>=2.30 then endOpening() return end
+                local success, reason=pcall(draw,elapsed)
+                if not success then endOpening() issue("abertura",reason) end
+            end)
+            task.delay(3.2,function()
+                if opening==session then endOpening() end
+            end)
+        end)
+        if not ok then endOpening() issue("abertura",err) end
+    end
     function OrionLib:Destroy()
+        endOpening()
         for _, c in ipairs(listeners) do c:Disconnect() end
         table.clear(listeners)
         if root then root:Destroy() root = nil end
@@ -511,13 +729,16 @@ do
     function OrionLib:MakeNotification(options)
         warn("[LKZ Painel] " .. tostring(options.Content))
         if root then
+            if notice then notice:Destroy() end
             local label = text(root, options.Content, UDim2.new(0,590,0,48))
+            notice=label
+            label.ZIndex=50
             label.Position = UDim2.new(0.5,-295,1,-65)
             label.BackgroundTransparency = 0
             label.BackgroundColor3 = Color3.fromRGB(28,28,28)
             label.TextWrapped = true
             round(label)
-            task.delay(options.Time or 5, function() label:Destroy() end)
+            task.delay(options.Time or 5, function() if notice==label then label:Destroy() notice=nil end end)
         end
     end
     function OrionLib:MakeWindow(options)
@@ -528,7 +749,7 @@ do
             Position = UDim2.new(0.5,-307,0.5,-195), BackgroundColor3 = Color3.new(1,1,1),
             BorderSizePixel = 0}, root)
         round(window, 12)
-        make("UIStroke", {Color = Color3.new(0,0,0), Thickness = 3, Transparency = 0}, window)
+        local frameEdge=make("UIStroke", {Color = Color3.new(0,0,0), Thickness = 3, Transparency = 0}, window)
         local gradient = make("UIGradient", {
             Color = ColorSequence.new({
                 ColorSequenceKeypoint.new(0, Color3.fromRGB(210,12,30)),
@@ -569,7 +790,7 @@ do
         -- Pool fixo: nenhum objeto ou conexao e criado por quadro. Pausa com a janela oculta.
         local elapsed, budget, lastElapsed, lastAmount = 0, 0, nil, nil
         on(game:GetService("RunService").Heartbeat, function(dt)
-            if not window.Visible or not root.Enabled then return end
+            if not window.Visible or not root.Enabled or not backdrop.Visible then return end
             if animationEnabled then elapsed = elapsed + dt * animationSpeed end
             budget = budget + dt
             if budget < perf.menu then return end
@@ -599,7 +820,7 @@ do
             Size = UDim2.new(1,-28,0,1), BorderSizePixel = 0,
             BackgroundColor3 = Color3.new(0,0,0), BackgroundTransparency = 0.05, ZIndex = 5}, window)
         -- Atalho da janela configurado na aba Aparencia.
-        local title = text(window, options.Name, UDim2.new(1,-90,0,48))
+        local title = text(window, options.Name, UDim2.fromOffset(232,48))
         title.ZIndex = 5
         title.Font = Enum.Font.GothamBold
         title.TextSize = 16
@@ -629,6 +850,116 @@ do
                 window.Position = startPosition + UDim2.fromOffset(delta.X,delta.Y)
             end
         end)
+        -- Busca local. Os resultados navegam ate o controle sem acionar a funcao.
+        local searchWrap = make("Frame",{Name="QuickFind",Position=UDim2.fromOffset(336,9),
+            Size=UDim2.fromOffset(230,30),BackgroundColor3=Color3.fromRGB(12,7,12),
+            BorderSizePixel=0,BackgroundTransparency=0.14,ZIndex=7},window)
+        round(searchWrap,7)
+        make("UIStroke",{Color=Color3.fromRGB(128,41,56),Thickness=1,Transparency=0.36},searchWrap)
+        local query = make("TextBox",{Name="PanelSearch",Position=UDim2.fromOffset(10,0),Size=UDim2.new(1,-43,1,0),
+            Text="",PlaceholderText="Buscar opção...",TextXAlignment=Enum.TextXAlignment.Left,
+            ClearTextOnFocus=false, TextColor3=Color3.fromRGB(255,244,242),PlaceholderColor3=Color3.fromRGB(195,163,170),
+            TextSize=13,Font=Enum.Font.GothamMedium,BackgroundTransparency=1,BorderSizePixel=0},searchWrap)
+        local clear = button(searchWrap,"×",UDim2.fromOffset(24,24),UDim2.new(1,-27,0,3))
+        clear.Visible = false
+        local undoButton = button(window,"Desfazer",UDim2.fromOffset(81,30),UDim2.fromOffset(247,9))
+        undoButton.ZIndex=6
+        local results = make("ScrollingFrame",{Name="SearchResults",Position=UDim2.fromOffset(205,44),
+            Size=UDim2.fromOffset(361,40),ScrollBarThickness=3,Visible=false,Active=true,
+            ClipsDescendants=true,BorderSizePixel=0,BackgroundColor3=Color3.fromRGB(13,7,12),ZIndex=20},window)
+        round(results,8)
+        make("UIStroke",{Color=Color3.fromRGB(134,35,52),Transparency=0.15,Thickness=1},results)
+        local catalog, matches, choices = {}, {}, {}
+        local function normalize(s)
+            local out = string.lower(s)
+            local plain = {["á"]="a",["à"]="a",["ã"]="a",["â"]="a",["é"]="e",["ê"]="e",["í"]="i",
+                ["ó"]="o",["ô"]="o",["õ"]="o",["ú"]="u",["ç"]="c",["Á"]="a",["Ã"]="a",["É"]="e",
+                ["Í"]="i",["Ó"]="o",["Õ"]="o",["Ú"]="u",["Ç"]="c",["Ê"]="e",["Â"]="a",["Ô"]="o"}
+            return (out:gsub("\195[\128-\191]",plain))
+        end
+        local function selectPage(page)
+            cancelBind()
+            for _,item in ipairs(tabs) do
+                local chosen=item.page==page
+                item.page.Visible=chosen
+                item.button.Font=chosen and Enum.Font.GothamBold or Enum.Font.Gotham
+                local tabGradient=item.button:FindFirstChildOfClass("UIGradient")
+                if tabGradient then tabGradient.Rotation=chosen and 15 or 65 end
+            end
+        end
+        local function dismiss()
+            results.Visible=false
+            clear.Visible=false
+            if UIS:GetFocusedTextBox()==query then query:ReleaseFocus() end
+            if query.Text~="" then query.Text="" end
+        end
+        local function goTo(entry)
+            if not entry then return end
+            dismiss()
+            selectPage(entry.page)
+            entry.page.CanvasPosition=Vector2.new(0,math.max(0,entry.offset-6))
+            local accent=entry.accent
+            accent.BackgroundColor3=Color3.fromRGB(255,42,65)
+            task.delay(1.1,function()
+                if not closed and accent.Parent then accent.BackgroundColor3=Color3.new(0,0,0) end
+            end)
+        end
+        local function searchPanel()
+            local words = {}
+            for word in string.gmatch(normalize(string.sub(query.Text,1,90)),"%S+") do
+                words[#words+1]=word
+            end
+            clear.Visible=query.Text~=""
+            results.Visible=#words>0
+            table.clear(matches)
+            if not results.Visible then return end
+            for _,entry in ipairs(catalog) do
+                local hit=true
+                for _,word in ipairs(words) do
+                    if not string.find(entry.index,word,1,true) then hit=false break end
+                end
+                if hit then matches[#matches+1]=entry end
+            end
+            local total=math.max(1,#matches)
+            for i=1,total do
+                local b=choices[i]
+                if not b then
+                    local index=i
+                    b=button(results,"",UDim2.new(1,-14,0,32),UDim2.fromOffset(6,(i-1)*35+5))
+                    activate(b,function() goTo(matches[index]) end)
+                    choices[i]=b
+                end
+                b.Text=matches[i] and matches[i].title or "Nenhuma opção encontrada"
+                b.Visible=true
+            end
+            for i=total+1,#choices do choices[i].Visible=false end
+            results.Size=UDim2.fromOffset(361,math.min(6,total)*35+8)
+            results.CanvasSize=UDim2.fromOffset(0,total*35+8)
+            results.CanvasPosition=Vector2.new(0,0)
+        end
+        on(query:GetPropertyChangedSignal("Text"),searchPanel)
+        on(query.FocusLost,function(enter,input)
+            if enter then goTo(matches[1])
+            elseif input and input.KeyCode==Enum.KeyCode.Escape then dismiss() end
+        end)
+        activate(clear,dismiss)
+        activate(undoButton,function() dismiss() cancelBind() undoChange() end)
+        self._reveal=function(show)
+            window.BackgroundTransparency=show and 0 or 1
+            frameEdge.Transparency=show and 0 or 1
+            backdrop.Visible=show
+            divider.Visible=show
+            title.Visible=show
+            close.Visible=show
+            navigation.Visible=show
+            content.Visible=show
+            searchWrap.Visible=show
+            undoButton.Visible=show
+            if not show then dismiss() end
+        end
+        self.StartOpening=function()
+            if introEnabled then playOpening() end
+        end
         local api = {}
         function api:MakeTab(settings)
             local page = make("ScrollingFrame",{Size = UDim2.fromScale(1,1),
@@ -641,19 +972,9 @@ do
             selector.BackgroundColor3 = Color3.new(1,1,1)
             selector.Font = #tabs == 0 and Enum.Font.GothamBold or Enum.Font.Gotham
             table.insert(tabs,{page = page,button = selector})
-            activate(selector,function()
-                cancelBind()
-                for _, item in ipairs(tabs) do
-                    item.page.Visible = item.page == page
-                    item.button.BackgroundTransparency = 0
-                    item.button.BackgroundColor3 = Color3.new(1,1,1)
-                    item.button.Font = item.page.Visible and Enum.Font.GothamBold or Enum.Font.Gotham
-                    local tabGradient = item.button:FindFirstChildOfClass("UIGradient")
-                    if tabGradient then tabGradient.Rotation = item.page.Visible and 15 or 65 end
-                end
-            end)
-            local tab, order = {}, 0
-            local function row(height)
+            activate(selector,function() dismiss() selectPage(page) end)
+            local tab, order, cursorY = {}, 0, 0
+            local function row(height, option, aliases)
                 order = order + 1
                 local r = make("Frame",{Size = UDim2.new(1,-7,0,height),
                     BackgroundColor3 = Color3.fromRGB(9,8,11),BorderSizePixel = 0,
@@ -663,10 +984,16 @@ do
                 local accent = make("Frame", {Size = UDim2.new(0,2,1,-16), Position = UDim2.fromOffset(0,8),
                     BackgroundColor3 = Color3.new(0,0,0), BorderSizePixel = 0}, r)
                 round(accent, 2)
+                if option then
+                    local titleText=settings.Name.."   /   "..option
+                    catalog[#catalog+1]={page=page,offset=cursorY,accent=accent,title=titleText,
+                        index=normalize(titleText.." "..(aliases or ""))}
+                end
+                cursorY=cursorY+height+6
                 return r
             end
             function tab:AddGameInfo()
-                local card = row(100)
+                local card = row(100,"Jogo atual","mapa place")
                 local fallback = text(card, "JOGO", UDim2.fromOffset(76,76))
                 fallback.Position = UDim2.fromOffset(12,12)
                 fallback.TextXAlignment = Enum.TextXAlignment.Center
@@ -699,17 +1026,25 @@ do
                 label.TextWrapped = true
             end
             function tab:AddBind(s)
-                local r = row(40)
+                local r = row(40,s.Name,"tecla bind mouse atalho")
                 text(r,s.Name,UDim2.new(1,-160,1,0))
                 local selectKey = button(r,"",UDim2.fromOffset(140,28),UDim2.new(1,-148,0,6))
                 local key = settings.Name .. ":bind:" .. s.Name
-                local slot = {callback = s.Callback}
+                local slot = {callback = s.Callback, title=settings.Name.." / "..s.Name}
                 slot.value = validBind(preferences[key]) and preferences[key] or (s.Default or "None")
                 function slot.display()
                     selectKey.Text = slot.value == "None" and "Sem tecla" or slot.value
                 end
                 function slot.set(name)
                     if not validBind(name) then return false end
+                    if ready and not importing and not undoing and name~="None" and name~=slot.value then
+                        for _,other in ipairs(binds) do
+                            if other~=slot and other.value==name then
+                                OrionLib:MakeNotification({Content=name.." também está em "..other.title..". Desfazer reverte a troca.",Time=4})
+                                break
+                            end
+                        end
+                    end
                     slot.value = name
                     slot.display()
                     remember(key,name)
@@ -751,7 +1086,7 @@ do
             end
             function tab:AddToggle(s)
                 if controlDescriptions[s.Name] then self:AddParagraph("Sobre esta funcao", controlDescriptions[s.Name]) end
-                local r = row(40)
+                local r = row(40,s.Name)
                 text(r,s.Name,UDim2.new(1,-55,1,0))
                 local hit = button(r,"",UDim2.fromScale(1,1))
                 hit.BackgroundTransparency = 1
@@ -779,8 +1114,12 @@ do
             end
             function tab:AddSlider(s)
                 if controlDescriptions[s.Name] then self:AddParagraph("Sobre este ajuste", controlDescriptions[s.Name]) end
-                local r = row(64)
-                local label = text(r,"",UDim2.new(1,-16,0,26))
+                local r = row(64,s.Name)
+                local label = text(r,"",UDim2.new(1,-82,0,29))
+                label.TextSize=13
+                local less=button(r,"−",UDim2.fromOffset(26,23),UDim2.new(1,-66,0,4))
+                local more=button(r,"+",UDim2.fromOffset(26,23),UDim2.new(1,-36,0,4))
+                local gesture
                 local bar = button(r,"",UDim2.new(1,-20,0,18),UDim2.fromOffset(10,35))
                 local fill = make("Frame",{BackgroundColor3 = Color3.fromRGB(225,35,60),
                     BorderSizePixel = 0,Size = UDim2.new()},bar)
@@ -794,32 +1133,42 @@ do
                     fill.Size = UDim2.fromScale((value-s.Min)/(s.Max-s.Min),1)
                     label.Text = s.Name .. ": " .. tostring(value) .. " " .. (s.ValueName or "")
                     invoke(s.Callback,value)
-                    remember(key,value,sliding)
+                    remember(key,value,sliding,gesture)
                 end
                 local function move()
                     local inset = game:GetService("GuiService"):GetGuiInset()
                     local x = UIS:GetMouseLocation().X - inset.X
                     set(s.Min + math.clamp((x-bar.AbsolutePosition.X)/math.max(bar.AbsoluteSize.X,1),0,1)*(s.Max-s.Min))
                 end
+                activate(less,function() cancelBind() set(value-(s.Increment or 1)) end)
+                activate(more,function() cancelBind() set(value+(s.Increment or 1)) end)
                 on(bar.InputBegan,function(input)
-                    if input.UserInputType == Enum.UserInputType.MouseButton1 then cancelBind() sliding = true move() end
+                    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+                        cancelBind()
+                        gesture={}
+                        sliding=true
+                        move()
+                    end
                 end)
                 on(UIS.InputChanged,function(input)
                     if sliding and input.UserInputType == Enum.UserInputType.MouseMovement then move() end
                 end)
+                local function finishDrag()
+                    if not sliding then return end
+                    sliding,gesture=false,nil
+                    if ready and not closed then saveNow() end
+                end
                 on(UIS.InputEnded,function(input)
-                    if sliding and input.UserInputType == Enum.UserInputType.MouseButton1 then
-                        sliding = false
-                        if ready and not closed then saveNow() end
-                    end
+                    if input.UserInputType == Enum.UserInputType.MouseButton1 then finishDrag() end
                 end)
+                on(UIS.WindowFocusReleased,finishDrag)
                 set(value)
                 configSetters[key] = set
                 return {Set = function(_,v) set(v) end}
             end
             -- Lista de jogadores: selecao manual por UserId, sem seguir ou clicar automaticamente.
             function tab:AddPlayerPicker(s)
-                local card = row(298)
+                local card = row(298,"Selecionar jogador","teleportar nome buscar")
                 local heading = text(card,"JOGADORES DO SERVIDOR",UDim2.new(1,-16,0,23))
                 heading.Font = Enum.Font.GothamBold
                 local search = make("TextBox", {Position = UDim2.fromOffset(10,27),
@@ -927,7 +1276,7 @@ do
                 if not ok then issue("lista",err) end
             end
             function tab:AddConfigProfile()
-                local card = row(178)
+                local card = row(178,"Perfil","salvar importar exportar configuracoes json")
                 local label = text(card,status,UDim2.new(1,-20,0,42))
                 label.Position = UDim2.fromOffset(10,3)
                 label.TextWrapped = true
@@ -962,7 +1311,7 @@ do
             end
             function tab:AddButton(s)
                 if controlDescriptions[s.Name] then self:AddParagraph("Sobre esta acao", controlDescriptions[s.Name]) end
-                local r = row(38)
+                local r = row(38,s.Name)
                 local b = button(r,s.Name,UDim2.fromScale(1,1))
                 activate(b,function() cancelBind() invoke(s.Callback) end)
             end
@@ -977,7 +1326,12 @@ do
         self._initVisual = function()
             local visual = api:MakeTab({Name = "Aparencia"})
             visual:AddSection({Name = "PERSONALIZAR PAINEL"})
-            visual:AddBind({Name = "Mostrar / ocultar janela", Default = "Insert", Callback = function() window.Visible = not window.Visible end})
+            visual:AddBind({Name = "Mostrar / ocultar janela", Default = "Insert", Callback = function() endOpening() dismiss() window.Visible = not window.Visible end})
+            visual:AddToggle({Name="Animação de abertura",Default=true,Callback=function(v)
+                introEnabled=v
+                if not v then endOpening() end
+            end})
+            visual:AddButton({Name="Rever abertura",Callback=playOpening})
             visual:AddToggle({Name = "Animacao do fundo", Default = true, Callback = function(v) animationEnabled = v end})
             visual:AddToggle({Name = "Poeira no fundo", Default = true, Callback = function(v) dustEnabled = v end})
             visual:AddSlider({Name = "Quantidade de particulas", Min = 0, Max = 32, Default = 24,
@@ -1857,7 +2211,7 @@ local aimInput
 local function startPanel()
 local Window = OrionLib:MakeWindow({
     Name = "LKZ PAINEL | PC",
-    HidePremium = true, SaveConfig = false, IntroEnabled = false,
+    HidePremium = true, SaveConfig = false, IntroEnabled = true,
     CloseCallback = function() controller.Destroy() end
 })
 local Home = Window:MakeTab({Name = "Inicio"})
@@ -2004,6 +2358,7 @@ end})
 
 local Settings = Window:MakeTab({Name = "Configuracoes", Icon = "rbxassetid://4483345998", PremiumOnly = false})
 Settings:AddParagraph("PC", "O atalho da janela pode ser alterado em Aparencia (padrao: Insert). Clique no atalho e pressione uma tecla ou botao do mouse. Esc limpa. Para o botao esquerdo, clique outra vez no mesmo atalho.")
+Settings:AddParagraph("Busca e histórico","Busque uma opção no topo e clique no resultado para ir até ela. Desfazer recupera os últimos 30 ajustes desta sessão. Arrastar uma barra conta como um ajuste.")
 Settings:AddButton({Name = "Encerrar painel", Callback = controller.Destroy})
 connect(Players.PlayerAdded, track)
 connect(Players.PlayerRemoving, untrack)
@@ -2041,7 +2396,7 @@ end
 local initialized, initError = pcall(startPanel)
 if not initialized then
     controller.Destroy()
-    error("[LKZ 3.7][inicializacao] " .. tostring(initError),0)
+    error("[LKZ 3.8][inicializacao] " .. tostring(initError),0)
 end
 
 -- Uma falha de registro da camera nao pode interromper a criacao das abas ou dos atalhos.
@@ -2058,7 +2413,11 @@ if not bound then
     issue("camera", "Usando RenderStepped. " .. tostring(reason))
     connect(RunService.RenderStepped,cameraStep)
 end
-print("[LKZ 3.7] Painel pronto.")
+if OrionLib.StartOpening then
+    local ok,err=pcall(OrionLib.StartOpening)
+    if not ok then issue("abertura",err) end
+end
+print("[LKZ 3.8] Painel pronto.")
 if dirty then saveNow() end
 task.delay(1, retryProfile)
 -- Tenta novamente quando uma gravacao anterior falhou ou ficou pendente.
