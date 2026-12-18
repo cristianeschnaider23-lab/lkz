@@ -1,4 +1,4 @@
--- LKZ Painel PC V3.5.1 - inicializacao, controles e renderizacao independentes.
+-- LKZ Painel PC V3.6 - brilho local ajustavel e modo diurno.
 -- Use somente em experiencias em que esses recursos sao autorizados.
 -- Opcional para pastas isoladas: cole o JSON de Aparencia > Exportar perfil
 -- entre os delimitadores abaixo. Usado somente onde ainda nao existe um perfil global.
@@ -77,7 +77,7 @@ local function issue(area, message)
     local now = os.clock()
     if reported[area] and now - reported[area] < 10 then return end
     reported[area] = now
-    warn("[LKZ 3.5.1][" .. area .. "] " .. tostring(message))
+    warn("[LKZ 3.6][" .. area .. "] " .. tostring(message))
 end
 
 -- Encerra a instancia anterior antes de carregar os dados.
@@ -1664,9 +1664,130 @@ local function aimFrame(dt, input)
     dt = math.clamp(dt, 0, 1/15)
     rotateCamera(camera, cursor, stablePoint(head, torso, dt), dt)
 end
+-- Iluminacao local. Apenas os valores alterados por este painel sao restaurados.
+local lightControl = {extra=false, day=false, amount=40}
+do
+    local lighting, effect, connection
+    local original, written, goals = {}, {}, {}
+    local amountApplied
+    local function release(prop)
+        local last = written[prop]
+        if last == nil then return end
+        if lighting[prop] == last then lighting[prop] = original[prop] end
+        original[prop], written[prop], goals[prop] = nil, nil, nil
+    end
+    local function update(prop, mode, amount)
+        local current = lighting[prop]
+        local previous = written[prop]
+        -- Se o jogo mudou a luz desde o ultimo quadro, use o valor novo como base.
+        if previous == nil or current ~= previous then original[prop] = current end
+        local value = amount
+        if mode == "add" then
+            value = math.clamp(original[prop] + amount, -5, 5)
+        elseif mode == "min" then
+            value = math.max(original[prop], amount)
+        end
+        if current == previous and goals[prop] == value then return end
+        if current ~= value then
+            lighting[prop] = value
+            current = lighting[prop]
+        end
+        written[prop], goals[prop] = current, value
+    end
+    local function removeEffect()
+        if not effect then return end
+        local old = effect
+        effect, amountApplied = nil, nil
+        old:Destroy()
+    end
+    local function adjust()
+        if lightControl.day then
+            update("ClockTime","set",12)
+            update("Brightness","min",2)
+        else
+            release("ClockTime")
+            release("Brightness")
+        end
+        if lightControl.extra and lightControl.amount > 0 then
+            local factor = lightControl.amount / 100
+            update("ExposureCompensation","add",factor*1.75)
+            if not effect or effect.Parent ~= lighting then
+                removeEffect()
+                effect = Instance.new("ColorCorrectionEffect")
+                effect.Name = "LKZ_BrilhoLocal"
+                effect.Enabled = true
+                effect.Brightness = factor * 0.08
+                effect.Parent = lighting
+                amountApplied = factor
+            elseif amountApplied ~= factor then
+                effect.Brightness = factor * 0.08
+                amountApplied = factor
+            end
+        else
+            release("ExposureCompensation")
+            removeEffect()
+        end
+    end
+    function lightControl.stop()
+        if connection then connection:Disconnect() connection = nil end
+        for _, prop in ipairs({"ClockTime","Brightness","ExposureCompensation"}) do
+            local ok, err = pcall(release, prop)
+            if not ok then issue("luz", err) end
+        end
+        pcall(removeEffect)
+        table.clear(original)
+        table.clear(written)
+        table.clear(goals)
+    end
+    local function sync()
+        if destroyed or closed then lightControl.stop() return end
+        local ok, err = pcall(adjust)
+        if not ok then
+            lightControl.stop()
+            issue("luz",err)
+            notify("Iluminacao local indisponivel. Consulte o console.")
+        end
+        return ok
+    end
+    function lightControl.refresh()
+        if destroyed or closed or not ready then return end
+        if not lightControl.day and not (lightControl.extra and lightControl.amount > 0) then
+            lightControl.stop()
+            return
+        end
+        lighting = game:GetService("Lighting")
+        if sync() and not connection then
+            connection = RunService.RenderStepped:Connect(sync)
+        end
+    end
+    function lightControl.install(window)
+        local tab = window:MakeTab({Name="Iluminação"})
+        tab:AddSection({Name="ILUMINAÇÃO LOCAL"})
+        local extra = tab:AddToggle({Name="Brilho extra", Default=false, Callback=function(on)
+            lightControl.extra = on
+            lightControl.refresh()
+        end})
+        tab:AddSlider({Name="Intensidade do brilho", Min=0, Max=100, Default=40,
+            Increment=1, ValueName="%", Callback=function(amount)
+                lightControl.amount = amount
+                lightControl.refresh()
+            end})
+        local day = tab:AddToggle({Name="Sempre de dia", Default=false, Callback=function(on)
+            lightControl.day = on
+            lightControl.refresh()
+        end})
+        tab:AddButton({Name="Restaurar luz do jogo", Callback=function()
+            extra:Set(false)
+            day:Set(false)
+        end})
+        tab:AddParagraph("Como usar","Brilho extra clareia a cena sem mudar a hora. Sempre de dia fixa o meio-dia na sua tela. Combine os dois ou use os atalhos de cada opção.")
+    end
+end
+
 function controller.Destroy()
     if destroyed then return end
     destroyed = true
+    lightControl.stop()
     if aimBound then
         pcall(function() RunService:UnbindFromRenderStep(aimStepName) end)
         aimBound = false
@@ -1861,12 +1982,14 @@ connect(me.CharacterRemoving, function()
     sight.FilterDescendantsInstances = {}
 end)
 OrionLib:Init()
+lightControl.install(Window)
 ready = true
+lightControl.refresh()
 end
 local initialized, initError = pcall(startPanel)
 if not initialized then
     controller.Destroy()
-    error("[LKZ 3.5.1][inicializacao] " .. tostring(initError),0)
+    error("[LKZ 3.6][inicializacao] " .. tostring(initError),0)
 end
 
 -- Uma falha de registro da camera nao pode interromper a criacao das abas ou dos atalhos.
@@ -1883,7 +2006,7 @@ if not bound then
     issue("camera", "Usando RenderStepped. " .. tostring(reason))
     connect(RunService.RenderStepped,cameraStep)
 end
-print("[LKZ 3.5.1] Painel pronto.")
+print("[LKZ 3.6] Painel pronto.")
 if dirty then saveNow() end
 task.delay(1, retryProfile)
 -- Tenta novamente quando uma gravacao anterior falhou ou ficou pendente.
