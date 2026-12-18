@@ -1,4 +1,4 @@
--- LKZ Painel PC V3.3 - atalhos unificados e perfil global local.
+-- LKZ Painel PC V3.4 - mira estabilizada, atalhos unificados e perfil global local.
 -- Use somente em experiencias em que esses recursos sao autorizados.
 -- Opcional para pastas isoladas: cole o JSON de Aparencia > Exportar perfil
 -- entre os delimitadores abaixo. Usado somente onde ainda nao existe um perfil global.
@@ -27,7 +27,7 @@ local controlDescriptions = {
     ["Espessura das linhas ESP"] = "Ajusta a espessura do esqueleto e do tracer.",
     ["Velocidade RGB"] = "Universal: controla a velocidade da troca de cores do ESP.",
     ["Transparencia do preenchimento"] = "Universal: 0% deixa o preenchimento solido; 100% deixa apenas o contorno.",
-    ["Ativar Aimbot"] = "Universal: segure a tecla de mira configurada para orientar a camera para a cabeca do jogador fisicamente mais proximo dentro do FOV. Nao altera projeteis ou dano.",
+    ["Ativar Aimbot"] = "Ao segurar, a mira acompanha a cabeca visivel mais perto do cursor no FOV. Mantem o alvo ate perder a visao ou sair da area. Nao altera projeteis ou dano.",
     ["Mostrar circulo FOV"] = "Universal: mostra a area de selecao da mira. Requer Drawing no executor.",
     ["Raio do FOV"] = "Universal: tamanho em pixels da area ao redor do mouse usada para selecionar alvos.",
     ["Forca da mira"] = "Universal: valores maiores orientam a camera mais rapidamente para o alvo.",
@@ -652,7 +652,9 @@ do
                 table.insert(binds, slot)
                 slot.set(slot.value)
                 configSetters[key] = slot.set
-                return {Set = function(_,v) return slot.set(v) end, IsDown = function()
+                return {Set = function(_,v) return slot.set(v) end,
+                    Matches = function(_,input) return inputName(input) == slot.value end,
+                    IsDown = function()
                     local name = slot.value
                     if closed or bindingCapture or blocked[name] or name == "None"
                         or UIS:GetFocusedTextBox() or menuOpen() then return false end
@@ -1320,39 +1322,149 @@ local function ensureCircle()
     end
     return result ~= nil
 end
-local function closestTarget(camera, mouse)
-    local character = me.Character
-    local root = character and character:FindFirstChild("HumanoidRootPart")
-    local health = character and character:FindFirstChildOfClass("Humanoid")
-    if not root or not health or health.Health <= 0 then return nil end
-    local closest, distance = nil, math.huge
-    -- Viewport coordinates exclude the top GUI inset; mouse coordinates include it.
-    local inset = GuiService:GetGuiInset()
-    local viewportMouse = mouse - inset
-    for _, player in ipairs(Players:GetPlayers()) do
-        if player ~= me and not (state.teamCheck and not me.Neutral and not player.Neutral and me.Team ~= nil and player.Team == me.Team) then
-            local model = player.Character
-            local head = model and model:FindFirstChild("Head")
-            local targetRoot = model and model:FindFirstChild("HumanoidRootPart")
-            local humanoid = model and model:FindFirstChildOfClass("Humanoid")
-            if head and head:IsA("BasePart") and targetRoot and humanoid and humanoid.Health > 0 then
-                local point, visible = camera:WorldToViewportPoint(head.Position)
-                local screenDistance = (Vector2.new(point.X, point.Y) - viewportMouse).Magnitude
-                if visible and screenDistance <= state.radius then
-                    local physicalDistance = (targetRoot.Position - root.Position).Magnitude
-                    if physicalDistance < distance and (state.maxDistance == 0 or physicalDistance <= state.maxDistance) then
-                        closest, distance = head, physicalDistance
-                    end
-                end
+-- Mira V3.4. O circulo e os pontos projetados usam a mesma origem de tela.
+local aimStepName = "LKZ_PainelPC_Camera_34"
+local aimBound, hasFocus = false, true
+local lock = {cooldown = 0, lost = 0}
+local sight = RaycastParams.new()
+sight.FilterType = Enum.RaycastFilterType.Exclude
+sight.IgnoreWater = true
+local function resetAim()
+    lock.player, lock.head, lock.offset = nil, nil, nil
+    lock.lost, lock.cooldown = 0, 0
+end
+local function inspectTarget(player, camera, cursor, ownRoot, radius)
+    if player == me or player.Parent ~= Players then return end
+    if state.teamCheck and not me.Neutral and not player.Neutral and me.Team and me.Team == player.Team then return end
+    local model = player.Character
+    local head = model and model:FindFirstChild("Head")
+    local torso = model and model:FindFirstChild("HumanoidRootPart")
+    local hum = model and model:FindFirstChildOfClass("Humanoid")
+    if not head or not head:IsA("BasePart") or not torso or not torso:IsA("BasePart")
+        or not hum or hum.Health <= 0 then return end
+    if state.maxDistance > 0 and (torso.Position - ownRoot.Position).Magnitude > state.maxDistance then return end
+    local point, inFrame = camera:WorldToViewportPoint(head.Position)
+    local x, y = point.X - cursor.X, point.Y - cursor.Y
+    local score = x*x + y*y
+    if not inFrame or point.Z <= 0 or score > radius*radius then return head, torso, nil end
+    return head, torso, score
+end
+local function clearView(camera, head)
+    local origin = camera.CFrame.Position
+    local delta = head.Position - origin
+    if delta.Magnitude < 0.01 then return false end
+    local hit = Workspace:Raycast(origin, delta, sight)
+    return not hit or hit.Instance:IsDescendantOf(head.Parent)
+end
+local function pickTarget(camera, cursor, ownRoot, dt)
+    if lock.player then
+        -- A pequena margem evita perder o alvo a cada oscilacao na borda do FOV.
+        local margin = math.clamp(state.radius * 0.12, 4, 24)
+        local head, torso, score = inspectTarget(lock.player, camera, cursor, ownRoot, state.radius + margin)
+        if head and head == lock.head then
+            if score and clearView(camera, head) then
+                lock.lost = 0
+                return head, torso
             end
+            -- Pausa a correcao imediatamente se houver obstaculo. Nao pula para outro alvo por um quadro.
+            lock.lost = lock.lost + dt
+            if lock.lost < 0.12 then return end
+        end
+        resetAim()
+    end
+    lock.cooldown = lock.cooldown - dt
+    if lock.cooldown > 0 then return end
+    local bestScore, bestPlayer, bestHead, bestTorso
+    for _, p in ipairs(Players:GetPlayers()) do
+        local head, torso, score = inspectTarget(p, camera, cursor, ownRoot, state.radius)
+        if score and (not bestScore or score < bestScore or (score == bestScore and p.UserId < bestPlayer.UserId))
+            and clearView(camera, head) then
+            bestScore, bestPlayer, bestHead, bestTorso = score, p, head, torso
         end
     end
-    return closest
+    if not bestHead then
+        lock.cooldown = 1/30
+        return
+    end
+    lock.player, lock.head = bestPlayer, bestHead
+    return bestHead, bestTorso
+end
+local function stablePoint(head, torso, dt)
+    -- Filtra apenas a animacao relativa. O deslocamento principal acompanha o corpo.
+    local base = torso.Position
+    local relative = head.Position - base
+    local change = lock.offset and (relative - lock.offset).Magnitude or math.huge
+    if change > 1.25 then
+        lock.offset = relative
+    else
+        local rate = 12 + 40 * math.clamp((change - 0.12) / 0.6, 0, 1)
+        lock.offset = lock.offset:Lerp(relative, 1 - math.exp(-rate*dt))
+    end
+    return base + lock.offset
+end
+local function rotateCamera(camera, cursor, target, dt)
+    local cf = camera.CFrame
+    local offset = target - cf.Position
+    if offset.Magnitude < 0.01 then return end
+    local projected, visible = camera:WorldToViewportPoint(target)
+    if not visible or projected.Z <= 0 then return end
+    local dx, dy = projected.X - cursor.X, projected.Y - cursor.Y
+    local errorPixels = math.sqrt(dx*dx + dy*dy)
+    if errorPixels <= 0.75 then return end
+    local pitch, yaw, roll = cf:ToOrientation()
+    local direction = offset.Unit
+    -- Calcula os angulos para o ponto sob o cursor, inclusive com mouse livre.
+    -- Mantem a posicao e a inclinacao lateral da camera do jogo.
+    local ray = camera:ViewportPointToRay(cursor.X, cursor.Y, 0).Direction
+    local localRay = CFrame.fromOrientation(pitch, yaw, 0):VectorToObjectSpace(ray)
+    local length = math.sqrt(localRay.Y*localRay.Y + localRay.Z*localRay.Z)
+    if length < 1e-5 or math.abs(direction.Y) > length + 1e-5 then return end
+    local pitchGoal = math.asin(math.clamp(direction.Y/length, -1, 1)) - math.atan2(localRay.Y, -localRay.Z)
+    pitchGoal = math.clamp(pitchGoal, -math.rad(89), math.rad(89))
+    local depth = -localRay.Z * math.cos(pitchGoal) - localRay.Y * math.sin(pitchGoal)
+    local yawGoal = math.atan2(-direction.X, -direction.Z) + math.atan2(localRay.X, depth)
+    local deltaYaw = math.atan2(math.sin(yawGoal - yaw), math.cos(yawGoal - yaw))
+    local deltaPitch = pitchGoal - pitch
+    local strength = math.clamp(state.smooth, 0.01, 0.90)
+    local rate = -60 * math.log(1 - strength)
+    local ease = math.clamp((errorPixels - 0.75) / 3, 0.12, 1)
+    local alpha = 1 - math.exp(-rate * dt * ease)
+    local angle = math.sqrt(deltaYaw*deltaYaw + deltaPitch*deltaPitch)
+    if angle < 1e-7 then return end
+    alpha = math.min(alpha, math.rad(120 + 540*strength) * dt / angle)
+    camera.CFrame = CFrame.new(cf.Position) * CFrame.fromOrientation(
+        pitch + deltaPitch*alpha, yaw + deltaYaw*alpha, roll)
+end
+local function aimFrame(dt, input)
+    local camera = Workspace.CurrentCamera
+    if destroyed or not state.aim or not hasFocus or not camera or trip or not input:IsDown() then
+        if lock.player or lock.cooldown > 0 then resetAim() end
+        return
+    end
+    local character = me.Character
+    local root = character and character:FindFirstChild("HumanoidRootPart")
+    local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+    if not root or not humanoid or humanoid.Health <= 0 then resetAim() return end
+    if camera ~= lock.camera or character ~= lock.character then
+        resetAim()
+        lock.camera, lock.character = camera, character
+        sight.FilterDescendantsInstances = {character, camera}
+    end
+    local cursor = UIS:GetMouseLocation()
+    local head, torso = pickTarget(camera, cursor, root, dt)
+    if not head then return end
+    dt = math.clamp(dt, 0, 1/15)
+    rotateCamera(camera, cursor, stablePoint(head, torso, dt), dt)
 end
 function controller.Destroy()
     if destroyed then return end
-    finishConfig()
     destroyed = true
+    if aimBound then
+        RunService:UnbindFromRenderStep(aimStepName)
+        aimBound = false
+    end
+    resetAim()
+    finishConfig()
     stopRapid()
     state.aim = false
     refreshESP()
@@ -1394,9 +1506,10 @@ ESP:AddToggle({Name = "RGB nos elementos ESP", Default = true, Callback = functi
 ESP:AddSlider({Name = "Espessura das linhas ESP", Min = 1, Max = 5, Default = 2,
     Increment = 1, ValueName = "px", Callback = function(v) state.lineThickness = v end})
 local Aim = Window:MakeTab({Name = "Aimbot", Icon = "rbxassetid://4483345998", PremiumOnly = false})
-Aim:AddParagraph("Como usar", "Ative e segure a tecla configurada abaixo (padrao: botao direito). Alvo: cabeca do jogador mais proximo do seu personagem dentro do FOV.")
+Aim:AddParagraph("Como usar", "Segure a tecla configurada (padrao: botao direito). Solte e segure de novo para trocar de alvo. Comece com forca de 35%.")
 Aim:AddToggle({Name = "Ativar Aimbot", Default = false, Callback = function(v)
     state.aim = v and not destroyed
+    if not state.aim then resetAim() end
     if state.aim and state.showFOV and not ensureCircle() then
         notify("Drawing indisponivel: o circulo FOV nao pode ser exibido neste ambiente.")
     end
@@ -1520,19 +1633,25 @@ connect(RunService.RenderStepped, function(dt)
         circle.Radius = state.radius
         circle.Visible = state.aim and state.showFOV and camera ~= nil
     end
-    if state.aim and camera and aimInput:IsDown()
-        and UIS:GetFocusedTextBox() == nil then
-        local target = closestTarget(camera, mouse)
-        if target then
-            local origin = camera.CFrame.Position
-            if (target.Position - origin).Magnitude > 0.001 then
-                -- Preserva a forca original a 60 FPS e ajusta para outras taxas.
-                local alpha = 1 - (1 - state.smooth) ^ (math.min(dt, 0.1) * 60)
-                camera.CFrame = camera.CFrame:Lerp(CFrame.new(origin, target.Position), alpha)
-            end
-        end
-    end
 end)
+connect(UIS.InputEnded, function(input)
+    if aimInput:Matches(input) then resetAim() end
+end)
+connect(UIS.WindowFocusReleased, function()
+    hasFocus = false
+    resetAim()
+end)
+connect(UIS.WindowFocused, function() hasFocus = true end)
+connect(me.CharacterRemoving, function()
+    resetAim()
+    lock.character, lock.camera = nil, nil
+    sight.FilterDescendantsInstances = {}
+end)
+-- Executa uma unica correcao depois da camera padrao.
+RunService:BindToRenderStep(aimStepName, Enum.RenderPriority.Camera.Value + 1, function(dt)
+    aimFrame(dt, aimInput)
+end)
+aimBound = true
 local initialized, initError = pcall(function() OrionLib:Init() end)
 if not initialized then controller.Destroy() error(initError) end
 ready = true
