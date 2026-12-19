@@ -433,12 +433,13 @@ do
 
     -- Cursor LKZ independente: nao altera a janela nem os elementos existentes.
     local cursorAsset = "rbxassetid://125726984272506"
-    local cursorEnabled, cursorSize = false, 48
+    local cursorEnabled, cursorSize = true, 30
     local cursorGui, cursorImage = nil, nil
     local originalMouseIconEnabled = nil
     local function refreshCustomCursor()
-        local active = cursorEnabled and root ~= nil and root.Enabled
-            and window ~= nil and window.Visible and cursorImage ~= nil
+        -- O cursor e independente da janela: continua visivel durante o jogo
+        -- mesmo quando o painel e ocultado pelo atalho Insert.
+        local active = cursorEnabled and cursorImage ~= nil and cursorGui ~= nil
         if cursorGui then cursorGui.Enabled = active end
         if active then
             if originalMouseIconEnabled == nil then
@@ -871,6 +872,7 @@ do
     end
     -- Abertura temporaria desenhada com elementos nativos, sem imagens ou audio externos.
     local introEnabled, opening = true, nil
+    local loadToastShown = false
     local function endOpening()
         local session = opening
         if not session then return end
@@ -879,6 +881,12 @@ do
         if session.click then session.click:Disconnect() end
         if session.card then session.card:Destroy() end
         session.reveal(true)
+        if session.initial and not loadToastShown then
+            loadToastShown = true
+            task.defer(function()
+                if not closed then OrionLib:MakeNotification({Content="Carregado com sucesso!",Time=4}) end
+            end)
+        end
     end
     local function introScene(session)
         local rgb, center = Color3.fromRGB, Vector2.new(0.5,0.5)
@@ -1031,7 +1039,7 @@ do
         if closed or not window or not window.Visible or not OrionLib._reveal then return end
         cancelBind()
         endOpening()
-        local session={reveal=OrionLib._reveal}
+        local session={reveal=OrionLib._reveal,initial=not loadToastShown}
         opening=session
         local ok, err=pcall(function()
             session.reveal(false)
@@ -1059,20 +1067,51 @@ do
         if root then root:Destroy() root = nil end
         self.Root = nil
     end
-    function OrionLib:MakeNotification(options)
-        warn("[LKZ Painel] " .. tostring(options.Content))
-        if root then
-            if notice then notice:Destroy() end
-            local label = text(root, options.Content, UDim2.new(0,590,0,48))
-            notice=label
-            label.ZIndex=50
-            label.Position = UDim2.new(0.5,-295,1,-65)
-            label.BackgroundTransparency = 0
-            label.BackgroundColor3 = Color3.fromRGB(28,28,28)
-            label.TextWrapped = true
-            round(label)
-            task.delay(options.Time or 5, function() if notice==label then label:Destroy() notice=nil end end)
+    local activeNotices = {}
+    local function layoutNotices()
+        for i, item in ipairs(activeNotices) do
+            if item and item.Parent then
+                local target = UDim2.new(1,-16,0,16+(i-1)*66)
+                pcall(function()
+                    game:GetService("TweenService"):Create(item,TweenInfo.new(.2,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Position=target}):Play()
+                end)
+            end
         end
+    end
+    function OrionLib:MakeNotification(options)
+        local message = tostring(options.Content or "Notificacao")
+        warn("[LKZ Painel] " .. message)
+        if not root then return end
+        local card = make("Frame",{Name="LKZ_RubyToast",AnchorPoint=Vector2.new(1,0),
+            Position=UDim2.new(1,340,0,16),Size=UDim2.fromOffset(310,56),
+            BackgroundColor3=Color3.fromRGB(25,9,17),BackgroundTransparency=.04,
+            BorderSizePixel=0,ZIndex=500},root)
+        round(card,9)
+        local outline=make("UIStroke",{Color=Color3.fromRGB(222,35,65),Thickness=1.1,Transparency=.18},card)
+        local accent=make("Frame",{Position=UDim2.fromOffset(0,7),Size=UDim2.fromOffset(3,42),
+            BackgroundColor3=Color3.fromRGB(255,35,67),BorderSizePixel=0,ZIndex=501},card)
+        round(accent,2)
+        local heading=make("TextLabel",{BackgroundTransparency=1,Position=UDim2.fromOffset(13,5),
+            Size=UDim2.new(1,-22,0,15),Font=Enum.Font.GothamBold,TextSize=10,
+            TextXAlignment=Enum.TextXAlignment.Left,TextColor3=Color3.fromRGB(255,91,111),
+            Text="LKZ  •  STATUS",ZIndex=502},card)
+        local body=make("TextLabel",{BackgroundTransparency=1,Position=UDim2.fromOffset(13,21),
+            Size=UDim2.new(1,-22,0,29),Font=Enum.Font.GothamMedium,TextSize=12,
+            TextWrapped=true,TextXAlignment=Enum.TextXAlignment.Left,
+            TextColor3=Color3.fromRGB(255,238,241),Text=message,ZIndex=502},card)
+        table.insert(activeNotices,1,card)
+        while #activeNotices>4 do
+            local old=table.remove(activeNotices)
+            if old and old.Parent then old:Destroy() end
+        end
+        layoutNotices()
+        task.delay(options.Time or 3.5,function()
+            for i,item in ipairs(activeNotices) do
+                if item==card then table.remove(activeNotices,i) break end
+            end
+            if card and card.Parent then card:Destroy() end
+            layoutNotices()
+        end)
     end
     function OrionLib:MakeWindow(options)
         root = make("ScreenGui", {Name = "LKZPainelPC", Enabled = false, ResetOnSpawn = false,
@@ -1080,7 +1119,7 @@ do
         self.Root = root
         cursorGui = make("ScreenGui", {Name="LKZ_CustomCursor", Enabled=false,
             ResetOnSpawn=false, IgnoreGuiInset=true, ZIndexBehavior=Enum.ZIndexBehavior.Sibling,
-            DisplayOrder=101}, localGui)
+            DisplayOrder=10000}, localGui)
         cursorImage = make("ImageLabel", {Name="CursorImage", BackgroundTransparency=1,
             BorderSizePixel=0, Image=cursorAsset, ImageTransparency=0,
             ScaleType=Enum.ScaleType.Fit, Size=UDim2.fromOffset(cursorSize,cursorSize),
@@ -1262,7 +1301,14 @@ do
             if not show then dismiss() end
         end
         self.StartOpening=function()
-            if introEnabled then playOpening() end
+            if introEnabled then
+                playOpening()
+            elseif not loadToastShown then
+                loadToastShown=true
+                task.defer(function()
+                    if not closed then OrionLib:MakeNotification({Content="Carregado com sucesso!",Time=4}) end
+                end)
+            end
         end
         local api = {}
         function api:MakeTab(settings)
@@ -1384,6 +1430,7 @@ do
                 end
                 function slot.set(name)
                     if not validBind(name) then return false end
+                    local previousBind = slot.value
                     if ready and not importing and not undoing and name~="None" and name~=slot.value then
                         for _,other in ipairs(binds) do
                             if other~=slot and other.value==name then
@@ -1395,6 +1442,9 @@ do
                     slot.value = name
                     slot.display()
                     remember(key,name)
+                    if ready and not importing and previousBind ~= name then
+                        OrionLib:MakeNotification({Content=s.Name .. ": " .. (name=="None" and "sem tecla" or name),Time=3})
+                    end
                     return true
                 end
                 activate(selectKey, function(input)
@@ -1441,16 +1491,21 @@ do
                 local box=slab(hit,"Switch",411,10,40,20,rgb(63,37,48),0,2,10)
                 local knob=slab(box,"Thumb",3,3,14,14,white,0,3,7)
                 local key = settings.Name .. ":" .. s.Name
+                if s.Name == "Usar mouse personalizado LKZ" then key = "Aparencia:Cursor LKZ habilitado V2" end
                 local saved = preferences[key]
                 local value = s.Default == true
                 if type(saved) == "boolean" then value = saved end
                 local function set(v)
+                    local before = value
                     value = v == true
                     box.BackgroundColor3=value and rgb(221,17,52) or rgb(65,47,60)
                     knob.Position=px(value and 23 or 3,3)
                     knob.BackgroundColor3=value and white or rgb(178,156,171)
                     invoke(s.Callback,value)
                     remember(key,value)
+                    if ready and not importing and before ~= value then
+                        OrionLib:MakeNotification({Content=s.Name .. (value and " ativado" or " desativado"),Time=3})
+                    end
                 end
                 activate(hit,function() cancelBind() set(not value) end)
                 set(value)
@@ -1465,13 +1520,14 @@ do
                 label.TextSize=13
                 local less=button(r,"−",UDim2.fromOffset(26,23),UDim2.new(1,-66,0,4))
                 local more=button(r,"+",UDim2.fromOffset(26,23),UDim2.new(1,-36,0,4))
-                local gesture
+                local gesture, gestureStartValue
                 local bar = button(r,"",UDim2.new(1,-20,0,18),UDim2.fromOffset(10,35))
                 local fill = make("Frame",{BackgroundColor3 = white,
                     BorderSizePixel = 0,Size = UDim2.new()},bar)
                 round(fill)
                 tint(fill,0,{{0,130,5,29},{.72,223,10,43},{1,255,79,84}})
                 local key = settings.Name .. ":" .. s.Name
+                if s.Name == "Tamanho do mouse LKZ" then key = "Aparencia:Tamanho do cursor LKZ V2" end
                 local saved = preferences[key]
                 local value, sliding = type(saved) == "number" and saved == saved and math.abs(saved) < math.huge and saved or s.Default, false
                 local function set(v)
@@ -1487,12 +1543,23 @@ do
                     local x = UIS:GetMouseLocation().X - inset.X
                     set(s.Min + math.clamp((x-bar.AbsolutePosition.X)/math.max(bar.AbsoluteSize.X,1),0,1)*(s.Max-s.Min))
                 end
-                activate(less,function() cancelBind() set(value-(s.Increment or 1)) end)
-                activate(more,function() cancelBind() set(value+(s.Increment or 1)) end)
+                activate(less,function()
+                    cancelBind()
+                    local before=value
+                    set(value-(s.Increment or 1))
+                    if ready and before~=value then OrionLib:MakeNotification({Content=s.Name .. ": " .. tostring(value),Time=2.5}) end
+                end)
+                activate(more,function()
+                    cancelBind()
+                    local before=value
+                    set(value+(s.Increment or 1))
+                    if ready and before~=value then OrionLib:MakeNotification({Content=s.Name .. ": " .. tostring(value),Time=2.5}) end
+                end)
                 on(bar.InputBegan,function(input)
                     if input.UserInputType == Enum.UserInputType.MouseButton1 then
                         cancelBind()
                         gesture={}
+                        gestureStartValue=value
                         sliding=true
                         move()
                     end
@@ -1503,7 +1570,13 @@ do
                 local function finishDrag()
                     if not sliding then return end
                     sliding,gesture=false,nil
-                    if ready and not closed then saveNow() end
+                    if ready and not closed then
+                        if gestureStartValue ~= nil and gestureStartValue ~= value then
+                            OrionLib:MakeNotification({Content=s.Name .. ": " .. tostring(value),Time=2.5})
+                        end
+                        saveNow()
+                    end
+                    gestureStartValue=nil
                 end
                 on(UIS.InputEnded,function(input)
                     if input.UserInputType == Enum.UserInputType.MouseButton1 then finishDrag() end
@@ -1685,16 +1758,16 @@ do
             end})
             visual:AddButton({Name="Rever abertura",Callback=playOpening})
             visual:AddSection({Name="CURSOR DO MOUSE"})
-            visual:AddToggle({Name="Usar mouse personalizado LKZ",Default=false,Callback=function(v)
+            visual:AddToggle({Name="Usar mouse personalizado LKZ",Default=true,Callback=function(v)
                 cursorEnabled=v==true
                 refreshCustomCursor()
             end})
-            visual:AddSlider({Name="Tamanho do mouse LKZ",Min=24,Max=96,Default=48,
+            visual:AddSlider({Name="Tamanho do mouse LKZ",Min=24,Max=96,Default=30,
                 Increment=2,ValueName="px",Callback=function(v)
                     cursorSize=v
                     if cursorImage then cursorImage.Size=UDim2.fromOffset(cursorSize,cursorSize) end
                 end})
-            visual:AddParagraph("Mouse LKZ","Desative a opcao acima para voltar ao cursor padrao do Roblox. O cursor personalizado aparece enquanto o painel estiver aberto.")
+            visual:AddParagraph("Mouse LKZ","O cursor personalizado permanece ativo durante o jogo, mesmo com o painel oculto. Desative a opcao acima para voltar ao cursor padrao do Roblox.")
             visual:AddToggle({Name = "Animacao do fundo", Default = true, Callback = function(v) animationEnabled = v end})
             visual:AddToggle({Name = "Poeira no fundo", Default = true, Callback = function(v) dustEnabled = v end})
             visual:AddSlider({Name = "Quantidade de particulas", Min = 0, Max = 32, Default = 24,
