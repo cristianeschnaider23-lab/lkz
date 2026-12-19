@@ -1,7 +1,7 @@
--- LKZ Painel PC V4.5 - perfil padrao atualizado, interface rubi preservada.
+-- LKZ Painel PC V4.9 - perfil separado por conta e cartao visual de identidade.
 -- Use somente em experiencias em que esses recursos sao autorizados.
 -- Opcional para pastas isoladas: cole o JSON de Aparencia > Exportar perfil
--- entre os delimitadores abaixo. Usado somente onde ainda nao existe um perfil global.
+-- entre os delimitadores abaixo. Usado somente onde ainda nao existe perfil da conta.
 local portableProfile = [====[
 {"count":60,"revision":46,"schema":2,"values":{"ESP:Transparencia do preenchimento":45,"ESP:bind:Atalho: ESP Skeleton":"None","ESP:RGB nos elementos ESP":true,"ESP:bind:Atalho: Ativar ESP RGB":"None","ESP:ESP Distancia":false,"Aimbot:Forca da mira":50,"Ataque TP:Duracao do clique direito":1,"ESP:bind:Atalho: ESP Distancia":"None","Aparencia:bind:Atalho: Animação de abertura":"None","Aparencia:Cursor LKZ habilitado V2":true,"ESP:bind:Atalho: ESP Name":"None","Ataque TP:Distancia do alvo":4,"Iluminação:Intensidade do brilho":40,"Iluminação:bind:Atalho: Brilho extra":"None","ESP:Velocidade RGB":12,"Aparencia:Animação de abertura":true,"Ataque TP:Ignorar aliados no TP":true,"Aparencia:bind:Atalho: Animacao do fundo":"None","Ataque TP:bind:Atalho: Ignorar aliados no TP":"None","ESP:ESP Skeleton":true,"ESP:bind:Atalho: ESP Vida":"None","Aparencia:Poeira no fundo":true,"ESP:ESP Line":false,"Aimbot:Mostrar circulo FOV":false,"Aparencia:Velocidade da animacao":100,"Aimbot:Ativar Aimbot":true,"Iluminação:bind:Atalho: Sempre de dia":"None","Aimbot:bind:Segurar para mirar":"MouseButton2","ESP:bind:Atalho: Identificar aliado e inimigo":"None","ESP:Opacidade geral do ESP":100,"TP Jogadores:Distancia atras do jogador":5,"Ataque TP:Ativar ataque TP":false,"ESP:Ativar ESP RGB":true,"ESP:bind:Atalho: Ignorar aliados no ESP":"None","Aparencia:Escala do painel":100,"Aparencia:Usar mouse personalizado LKZ":true,"Iluminação:Brilho extra":false,"ESP:Espessura das linhas ESP":1,"Aimbot:Team check":true,"Aparencia:bind:Mostrar / ocultar janela":"Insert","Aimbot:bind:Atalho: Ativar Aimbot":"None","Ataque TP:Intervalo entre tentativas":600,"Aimbot:Distancia maxima":0,"Aparencia:Animacao do fundo":true,"Aparencia:bind:Atalho: Poeira no fundo":"None","Aparencia:Quantidade de particulas":24,"Aimbot:bind:Atalho: Mostrar circulo FOV":"None","ESP:ESP Name":true,"ESP:Identificar aliado e inimigo":true,"Aimbot:Raio do FOV":150,"Ataque TP:bind:Atalho: Ativar ataque TP":"None","Iluminação:Sempre de dia":false,"ESP:bind:Atalho: RGB nos elementos ESP":"None","ESP:Ignorar aliados no ESP":false,"Aparencia:bind:Atalho: Usar mouse personalizado LKZ":"None","Aimbot:bind:Atalho: Team check":"None","Aparencia:Tamanho do cursor LKZ V2":30,"ESP:bind:Atalho: ESP Line":"None","Aparencia:Tamanho do mouse LKZ":30,"ESP:ESP Vida":false}}
 ]====]
@@ -84,16 +84,24 @@ if type(previous) == "table" and type(previous.Destroy) == "function" then
     if not ok then warn("[LKZ Config] Instancia anterior: " .. tostring(err)) end
 end
 
--- Perfil local unico. Os nomes nao incluem GameId, PlaceId nem servidor.
-local paths = {"LKZ_Global_v4.json", "LKZ_Global_v4.backup.json"}
-local oldPaths = {"LKZ_PC_Config_v2.json", "LKZ_PC_Config_v2.backup.json",
+-- Perfil persistente por conta Roblox. O UserId separa contas, mas o jogo
+-- (GameId/PlaceId) e o servidor nunca entram no caminho do arquivo.
+local accountId = tostring(servicePlayers.LocalPlayer.UserId)
+local paths = {
+    "LKZ_User_" .. accountId .. "_Global_v4.json",
+    "LKZ_User_" .. accountId .. "_Global_v4.backup.json"
+}
+-- Arquivos globais antigos: apenas a primeira conta que os reivindicar recebe a migracao.
+local oldPaths = {"LKZ_Global_v4.json", "LKZ_Global_v4.backup.json",
+    "LKZ_PC_Config_v2.json", "LKZ_PC_Config_v2.backup.json",
     "LKZ/LKZ_PC_Config_v2.json", "LKZ/LKZ_PC_Config_v2.backup.json"}
-local cacheKey = "LKZ_Global_Preferences_v4"
+local migrationPath = "LKZ_Profile_v4_Migration.json"
+local cacheKey = "LKZ_Global_Preferences_v4_" .. accountId
 local preferences, revision, edits = {}, 0, {}
 local ready, dirty, closed, scheduled = false, false, false, false
 local saving, importing, queued = false, false, false
 local configSetters = {}
-local status, badge, tone = "Verificando perfil global...", "Lendo", "wait"
+local status, badge, tone = "Verificando perfil da conta...", "Lendo", "wait"
 local statusChanged = function() end
 local function setStatus(message, tag, kind)
     status, badge, tone = message, tag or "Pendente", kind or "wait"
@@ -167,23 +175,60 @@ local function newest(files)
     end
     return best, source, blocked or (broken and not best), matching < #files
 end
+local function migrationOwner()
+    if type(readfile) ~= "function" then return nil, false end
+    local ok, raw = pcall(readfile, migrationPath)
+    if ok and type(raw) == "string" and raw ~= "" then
+        local marker = decode(raw)
+        if type(marker) == "table" and marker.schema == 1 and type(marker.owner) == "string" then
+            return marker.owner, true
+        end
+        return nil, false
+    end
+    if type(isfile) == "function" then
+        local checked, exists = pcall(isfile, migrationPath)
+        if checked and not exists then return nil, true end
+    end
+    return nil, false
+end
+local function claimLegacyProfile()
+    local owner, readable = migrationOwner()
+    if not readable or (owner ~= nil and owner ~= accountId) then return nil end
+    local best, source, uncertain = newest(oldPaths)
+    if not best or uncertain then return nil end
+    if owner == nil then
+        if type(writefile) ~= "function" then return nil end
+        local payload = HttpService:JSONEncode({schema = 1, owner = accountId})
+        local wrote = pcall(writefile, migrationPath, payload)
+        local confirmed = migrationOwner()
+        if not wrote or confirmed ~= accountId then return nil end
+    end
+    return best, source
+end
 local function localProfile()
     local best, source, uncertain, repair = newest(paths)
     if best or uncertain then return best, source, uncertain, repair end
+    -- Migra o perfil global antigo uma unica vez e o associa a um UserId.
+    -- Contas seguintes comecam com seu proprio perfil, sem herdar ajustes alheios.
+    best, source = claimLegacyProfile()
+    if best then return best, "migrado: " .. tostring(source), false, true end
+    local legacy = readJSON("LKZ_PC_Config_v1.json")
+    local owner, readable = migrationOwner()
+    if readable and (owner == nil or owner == accountId) and validValues(legacy) and next(legacy) then
+        if owner == nil and type(writefile) == "function" then
+            local payload = HttpService:JSONEncode({schema = 1, owner = accountId})
+            local wrote = pcall(writefile, migrationPath, payload)
+            local confirmed = migrationOwner()
+            if wrote and confirmed == accountId then
+                return {schema = 2, revision = 0, values = legacy}, "V1 migrado", false, true
+            end
+        elseif owner == accountId then
+            return {schema = 2, revision = 0, values = legacy}, "V1 migrado", false, true
+        end
+    end
     local seed = decode(portableProfile)
     if validRecord(seed) then return seed, "perfil incorporado", false, true end
-    best, source, uncertain = newest(oldPaths)
-    local oldCache = env.LKZ_PC_Preferences_v2
-    if validRecord(oldCache) and (not best or oldCache.revision > best.revision
-        or (oldCache.dirty and oldCache.revision == best.revision)) then
-        best, source = oldCache, "memoria V2"
-    end
-    if best then return best, source, false, true end
-    local legacy = readJSON("LKZ_PC_Config_v1.json")
-    if validValues(legacy) and next(legacy) then
-        return {schema = 2, revision = 0, values = legacy},"V1",false,true
-    end
-    return nil,nil,uncertain,false
+    return nil,nil,false,false
 end
 local selected, origin, uncertain, repair = localProfile()
 if selected then
@@ -227,9 +272,9 @@ local function report()
     elseif uncertain then
         setStatus("LEITURA PENDENTE | Arquivo protegido. Vou tentar novamente.","Verificar","error")
     elseif dirty then
-        setStatus("PENDENTE | Confirmando o perfil global no armazenamento local.")
+        setStatus("PENDENTE | Confirmando o perfil desta conta no armazenamento local.")
     elseif selected then
-        setStatus("GLOBAL CARREGADO | Revisão "..revision.." | "..origin,"Global #"..revision,"ok")
+        setStatus("CONTA CARREGADA | Revisão "..revision.." | "..origin,"Conta #"..revision,"ok")
     else
         setStatus("Perfil novo nesta pasta. O primeiro ajuste será salvo automaticamente.","Novo","idle")
     end
@@ -309,7 +354,7 @@ local function commit()
     else
         edits={}
         local detail=repair and "1 cópia confirmada. Backup pendente." or "2 cópias confirmadas."
-        setStatus("GLOBAL SALVO | Revisão "..revision.." | "..detail,"Salvo #"..revision,"ok")
+        setStatus("CONTA SALVA | Revisão "..revision.." | "..detail,"Salvo #"..revision,"ok")
     end
     return true
 end
@@ -1261,7 +1306,7 @@ do
         -- Decoracao isolada. Uma incompatibilidade visual nao bloqueia os controles.
         local okFlow,errFlow=pcall(flow,backdrop,base,rim,shine,runner)
         if not okFlow then issue("fundo",errFlow) end
-        local saveBadge=make("TextLabel",{Name="GlobalProfileStatus",Position=px(226,19),Size=px(93,26),
+        local saveBadge=make("TextLabel",{Name="AccountProfileStatus",Position=px(226,19),Size=px(93,26),
             Font=Enum.Font.GothamBold,TextSize=11,Text="",TextColor3=white,
             BackgroundTransparency=1,BorderSizePixel=0,Active=false,ZIndex=6},window)
         local badgeColors={ok=rgb(150,238,199),wait=rgb(255,207,121),error=rgb(255,145,145),idle=rgb(216,192,201)}
@@ -1475,6 +1520,47 @@ do
                 end
                 cursorY=cursorY+height+6
                 return r
+            end
+            function tab:AddPlayerProfile()
+                local profile = row(116,"Perfil da conta","perfil jogador avatar UserId nome de usuario nome de exibicao")
+                local avatarFrame=slab(profile,"ProfileAvatar",14,14,88,88,rgb(255,255,255),.02,3,12)
+                tint(avatarFrame,58,{{0,151,14,37},{.55,63,7,24},{1,25,9,19}})
+                edge(avatarFrame,rgb(255,127,129),.34,1.2)
+                local avatar=make("ImageLabel",{Name="CurrentAvatar",Size=UDim2.fromScale(1,1),
+                    BackgroundTransparency=1,BorderSizePixel=0,ScaleType=Enum.ScaleType.Crop,
+                    Image="",ZIndex=5},avatarFrame)
+                round(avatar,11)
+                captionAt(profile,"NOME DE EXIBIÇÃO",116,12,300,15,10,true,rgb(255,91,100))
+                local display=captionAt(profile,tostring(player.DisplayName),116,29,326,25,19,true,white)
+                display.TextTruncate=Enum.TextTruncate.AtEnd
+                captionAt(profile,"NOME DE USUÁRIO",116,56,100,14,9,true,rgb(255,105,113))
+                local username=captionAt(profile,"@"..tostring(player.Name),220,54,222,17,12,false,rgb(221,199,207))
+                username.TextTruncate=Enum.TextTruncate.AtEnd
+                captionAt(profile,"ID DA CONTA",116,77,73,14,9,true,rgb(255,105,113))
+                captionAt(profile,accountId,193,75,150,17,12,true,rgb(255,239,242))
+                local presence=captionAt(profile,player.Character and "PERSONAGEM CARREGADO" or "AGUARDANDO PERSONAGEM",
+                    116,94,300,13,9,true,player.Character and rgb(150,238,199) or rgb(255,207,121))
+                local function updatePresence(character)
+                    if not presence.Parent then return end
+                    local loaded=character~=nil
+                    presence.Text=loaded and "PERSONAGEM CARREGADO" or "AGUARDANDO PERSONAGEM"
+                    presence.TextColor3=loaded and rgb(150,238,199) or rgb(255,207,121)
+                end
+                on(player.CharacterAdded,function(character) updatePresence(character) end)
+                on(player.CharacterRemoving,function() updatePresence(nil) end)
+                task.spawn(function()
+                    local ok, imageUrl = pcall(function()
+                        local content, readyThumbnail = servicePlayers:GetUserThumbnailAsync(
+                            player.UserId,Enum.ThumbnailType.AvatarBust,Enum.ThumbnailSize.Size420x420)
+                        if not readyThumbnail then
+                            task.wait(.35)
+                            content = servicePlayers:GetUserThumbnailAsync(
+                                player.UserId,Enum.ThumbnailType.AvatarBust,Enum.ThumbnailSize.Size420x420)
+                        end
+                        return content
+                    end)
+                    if ok and avatar.Parent then avatar.Image=imageUrl end
+                end)
             end
             function tab:AddGameInfo()
                 local card=row(110,"Jogo atual","mapa place")
@@ -1902,7 +1988,7 @@ do
             visual:AddButton({Name = "Salvar configuracoes agora", Callback = function()
                 self:MakeNotification({Content = saveNow(true) and "Configuracoes salvas e verificadas." or "Nao foi possivel confirmar a gravacao local. Exporte o perfil.", Time = 5})
             end})
-            visual:AddParagraph("Configuracoes", "Um perfil para os jogos que usam a mesma pasta. Salvo ou Global confirma a revisão em disco. Só RAM indica que é preciso exportar.")
+            visual:AddParagraph("Configuracoes", "Perfil separado pelo UserId da conta Roblox e compartilhado entre jogos. Trocar de jogo mantém seus ajustes; trocar de conta carrega outro perfil. Salvo ou Conta confirma a revisão em disco. Só RAM indica que é preciso exportar.")
             visual:AddConfigProfile()
         end
         return api
@@ -2663,6 +2749,7 @@ local Window = OrionLib:MakeWindow({
     CloseCallback = function() controller.Destroy() end
 })
 local Home = Window:MakeTab({Name = "Inicio"})
+Home:AddPlayerProfile()
 Home:AddGameInfo()
 Home:AddParagraph("Identificação", "O Roblox fornece o nome e o ícone pelo ID da experiência. O painel não analisa as regras da partida.")
 Home:AddParagraph("Compatibilidade", "Funções universais usam a câmera e os personagens padrão do Roblox. Outras exigem integração com o jogo.")
