@@ -430,6 +430,37 @@ do
     local dustEnabled, dustAmount = true, 24
     local bindingCapture = nil
     local notice
+
+    -- Cursor LKZ independente: nao altera a janela nem os elementos existentes.
+    local cursorAsset = "rbxassetid://125726984272506"
+    local cursorEnabled, cursorSize = false, 48
+    local cursorGui, cursorImage = nil, nil
+    local originalMouseIconEnabled = nil
+    local function refreshCustomCursor()
+        local active = cursorEnabled and root ~= nil and root.Enabled
+            and window ~= nil and window.Visible and cursorImage ~= nil
+        if cursorGui then cursorGui.Enabled = active end
+        if active then
+            if originalMouseIconEnabled == nil then
+                originalMouseIconEnabled = UIS.MouseIconEnabled
+            end
+        end
+        if active then
+            UIS.MouseIconEnabled = false
+        elseif originalMouseIconEnabled ~= nil then
+            UIS.MouseIconEnabled = originalMouseIconEnabled
+            originalMouseIconEnabled = nil
+        end
+    end
+    local function stopCustomCursor()
+        cursorEnabled = false
+        refreshCustomCursor()
+        if cursorGui then cursorGui:Destroy() cursorGui = nil cursorImage = nil end
+        if originalMouseIconEnabled ~= nil then
+            pcall(function() UIS.MouseIconEnabled = originalMouseIconEnabled end)
+            originalMouseIconEnabled = nil
+        end
+    end
     local function on(signal, fn)
         local c = signal:Connect(fn)
         table.insert(listeners, c)
@@ -1024,6 +1055,7 @@ do
         endOpening()
         for _, c in ipairs(listeners) do c:Disconnect() end
         table.clear(listeners)
+        stopCustomCursor()
         if root then root:Destroy() root = nil end
         self.Root = nil
     end
@@ -1046,6 +1078,22 @@ do
         root = make("ScreenGui", {Name = "LKZPainelPC", Enabled = false, ResetOnSpawn = false,
             ZIndexBehavior = Enum.ZIndexBehavior.Sibling, DisplayOrder = 100}, localGui)
         self.Root = root
+        cursorGui = make("ScreenGui", {Name="LKZ_CustomCursor", Enabled=false,
+            ResetOnSpawn=false, IgnoreGuiInset=true, ZIndexBehavior=Enum.ZIndexBehavior.Sibling,
+            DisplayOrder=101}, localGui)
+        cursorImage = make("ImageLabel", {Name="CursorImage", BackgroundTransparency=1,
+            BorderSizePixel=0, Image=cursorAsset, ImageTransparency=0,
+            ScaleType=Enum.ScaleType.Fit, Size=UDim2.fromOffset(cursorSize,cursorSize),
+            Position=UDim2.fromOffset(0,0), AnchorPoint=Vector2.new(0,0),
+            Active=false, Selectable=false, ZIndex=999}, cursorGui)
+        on(game:GetService("RunService").RenderStepped,function()
+            refreshCustomCursor()
+            if cursorEnabled and cursorGui and cursorGui.Enabled and cursorImage then
+                local mouse=UIS:GetMouseLocation()
+                -- Compensa a margem transparente da arte para manter a ponta no clique.
+                cursorImage.Position=UDim2.fromOffset(mouse.X-cursorSize*0.13,mouse.Y-cursorSize*0.07)
+            end
+        end)
         window=make("Frame",{Name="Shell",Size=px(664,436),AnchorPoint=center,
             Position=UDim2.fromScale(.5,.5),BackgroundColor3=white,BorderSizePixel=0},root)
         round(window,15)
@@ -1630,12 +1678,23 @@ do
         self._initVisual = function()
             local visual = api:MakeTab({Name = "Aparencia"})
             visual:AddSection({Name = "PERSONALIZAR PAINEL"})
-            visual:AddBind({Name = "Mostrar / ocultar janela", Default = "Insert", Callback = function() endOpening() dismiss() window.Visible = not window.Visible end})
+            visual:AddBind({Name = "Mostrar / ocultar janela", Default = "Insert", Callback = function() endOpening() dismiss() window.Visible = not window.Visible refreshCustomCursor() end})
             visual:AddToggle({Name="Animação de abertura",Default=true,Callback=function(v)
                 introEnabled=v
                 if not v then endOpening() end
             end})
             visual:AddButton({Name="Rever abertura",Callback=playOpening})
+            visual:AddSection({Name="CURSOR DO MOUSE"})
+            visual:AddToggle({Name="Usar mouse personalizado LKZ",Default=false,Callback=function(v)
+                cursorEnabled=v==true
+                refreshCustomCursor()
+            end})
+            visual:AddSlider({Name="Tamanho do mouse LKZ",Min=24,Max=96,Default=48,
+                Increment=2,ValueName="px",Callback=function(v)
+                    cursorSize=v
+                    if cursorImage then cursorImage.Size=UDim2.fromOffset(cursorSize,cursorSize) end
+                end})
+            visual:AddParagraph("Mouse LKZ","Desative a opcao acima para voltar ao cursor padrao do Roblox. O cursor personalizado aparece enquanto o painel estiver aberto.")
             visual:AddToggle({Name = "Animacao do fundo", Default = true, Callback = function(v) animationEnabled = v end})
             visual:AddToggle({Name = "Poeira no fundo", Default = true, Callback = function(v) dustEnabled = v end})
             visual:AddSlider({Name = "Quantidade de particulas", Min = 0, Max = 32, Default = 24,
@@ -1664,6 +1723,7 @@ do
         if self._initVisual then self._initVisual() end
         window.Visible = true
         root.Enabled = true
+        refreshCustomCursor()
     end
 end
 
