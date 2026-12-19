@@ -31,11 +31,6 @@ local controlDescriptions = {
     ["Distancia maxima"] = "Universal: limita a distancia fisica dos alvos em studs. Zero desativa o limite.",
     ["Poeira no fundo"] = "Mostra pequenas faíscas vermelhas sobre as ondas do fundo.",
     ["Quantidade de particulas"] = "Escolha quantas faíscas aparecem no fundo do painel.",
-    ["Ativar ataque TP"] = "Especifico/experimental: tenta lancar faca usando clique direito, apontando para a cabeca. Retorna a posicao guardada. Sem garantia de dano ou vitoria.",
-    ["Ignorar aliados no TP"] = "Ataque TP: exclui jogadores no mesmo Team do Roblox. Nao reconhece sistemas de time personalizados.",
-    ["Distancia do alvo"] = "Ataque TP: distancia atras do inimigo onde a tentativa acontece. Nao usa noclip.",
-    ["Duracao do clique direito"] = "Ataque TP: tempo entre pressionar e soltar. Retorna imediatamente apos soltar. 0 ms envia ambos na mesma atualizacao; valores positivos dependem da taxa de quadros.",
-    ["Intervalo entre tentativas"] = "Ataque TP: pausa minima entre ciclos. A duracao do clique tambem limita a frequencia.",
     ["Ativar ESP RGB"] = "Universal: destaca outros personagens com cores RGB, inclusive atraves de paredes. Depende de personagens compativeis com Highlight.",
     ["ESP Skeleton"] = "Mostra as articulacoes e membros de rigs R6/R15.",
     ["ESP Line"] = "Linha da base da tela ate o personagem visivel na tela.",
@@ -575,8 +570,6 @@ do
             dot(9,9,5)
         elseif kind=="Aimbot" then
             dot(9,9,13,true) dot(9,9,3) line(9,0,9,5) line(9,13,9,18) line(0,9,5,9) line(13,9,18,9)
-        elseif kind=="Ataque TP" then
-            line(11,1,3,10) line(3,10,9,10) line(9,10,7,17) line(7,17,15,7) line(15,7,10,7) line(10,7,11,1)
         elseif kind=="TP Jogadores" then
             dot(7,5,6,true) line(1,16,2,13) line(2,13,5,11) line(5,11,9,11) line(9,11,12,13)
             line(12,13,13,16) line(13,3,15,5) line(15,5,13,8) line(14,11,17,14) line(17,14,17,16)
@@ -1909,7 +1902,7 @@ do
             visual:AddButton({Name = "Salvar configuracoes agora", Callback = function()
                 self:MakeNotification({Content = saveNow(true) and "Configuracoes salvas e verificadas." or "Nao foi possivel confirmar a gravacao local. Exporte o perfil.", Time = 5})
             end})
-            visual:AddParagraph("Configuracoes", "Um perfil para os jogos que usam a mesma pasta. Salvo ou Global confirma a revisão em disco. Só RAM indica que é preciso exportar. O Ataque TP também guarda o estado ligado.")
+            visual:AddParagraph("Configuracoes", "Um perfil para os jogos que usam a mesma pasta. Salvo ou Global confirma a revisão em disco. Só RAM indica que é preciso exportar.")
             visual:AddConfigProfile()
         end
         return api
@@ -2347,110 +2340,7 @@ local function notify(message)
         Image = "rbxassetid://4483345998", Time = 6})
 end
 
--- Ataque experimental: ida, tentativa de clique e retorno. Nao confirma dano.
-local rapid = {enabled = false, teamCheck = true, offset = 4, interval = 0.6, hold = 0.001}
-local rapidToggle, trip, inputSender
-local rapidClock, nextTrip = 0, 0
-local lastAttacked = {}
-local function inputButton(position, down)
-    if not inputSender then
-        local ok, virtual = pcall(function() return UIS:CreateVirtualInput() end)
-        if ok and virtual then
-            inputSender = function(p, pressed)
-                virtual:SendMouseButton(p, Enum.UserInputType.MouseButton2, pressed, 0)
-            end
-        else
-            local manager = game:GetService("VirtualInputManager")
-            inputSender = function(p, pressed)
-                manager:SendMouseButtonEvent(math.floor(p.X), math.floor(p.Y), 1, pressed, game, 0)
-            end
-        end
-    end
-    inputSender(position, down)
-end
-local function finishTrip()
-    local pending = trip
-    if not pending then return end
-    trip = nil
-    if pending.pressed then
-        local released, releaseError = pcall(inputButton, pending.mouse, false)
-        if not released then warn("[LKZ Painel] Falha ao soltar clique: " .. tostring(releaseError)) end
-    end
-    local health = pending.character:FindFirstChildOfClass("Humanoid")
-    if me.Character == pending.character and pending.root.Parent and health and health.Health > 0 then
-        pending.root.CFrame = pending.origin
-        pending.root.AssemblyLinearVelocity = pending.velocity
-        pending.root.AssemblyAngularVelocity = pending.angular
-        if Workspace.CurrentCamera == pending.camera then pending.camera.CFrame = pending.view end
-    end
-end
-local function stopRapid()
-    rapid.enabled = false
-    finishTrip()
-end
-local function findRapidTarget(origin)
-    local best, distance = nil, math.huge
-    for _, player in ipairs(Players:GetPlayers()) do
-        local ally = rapid.teamCheck and not me.Neutral and not player.Neutral
-            and me.Team ~= nil and player.Team == me.Team
-        if player ~= me and not ally then
-            local model = player.Character
-            local root = model and model:FindFirstChild("HumanoidRootPart")
-            local head = model and model:FindFirstChild("Head")
-            local health = model and model:FindFirstChildOfClass("Humanoid")
-            if root and head and head:IsA("BasePart") and health and health.Health > 0
-                and rapidClock - (lastAttacked[player] or -100) >= 0.8 then
-                local d = (root.Position - origin).Magnitude
-                if d < distance then best = {player = player, root = root, head = head} distance = d end
-            end
-        end
-    end
-    return best
-end
-local function rapidStep(dt)
-    rapidClock = rapidClock + dt
-    if trip then
-        if rapidClock >= trip.releaseAt and trip.pressed then
-            inputButton(trip.mouse, false)
-            trip.pressed = false
-            -- Retorna nesta mesma atualizacao, imediatamente depois da soltura.
-            finishTrip()
-        end
-        return
-    end
-    if not rapid.enabled or rapidClock < nextTrip or UIS:GetFocusedTextBox() then return end
-    local character = me.Character
-    local root = character and character:FindFirstChild("HumanoidRootPart")
-    local health = character and character:FindFirstChildOfClass("Humanoid")
-    local equipped = character and character:FindFirstChildOfClass("Tool")
-    local camera = Workspace.CurrentCamera
-    if not root or not health or health.Health <= 0 or not equipped or not camera then return end
-    local target = findRapidTarget(root.Position)
-    if not target then return end
-    local origin = root.CFrame
-    trip = {character = character, root = root, origin = origin,
-        velocity = root.AssemblyLinearVelocity, angular = root.AssemblyAngularVelocity,
-        camera = camera, view = camera.CFrame, mouse = UIS:GetMouseLocation(),
-        pressed = false, releaseAt = rapidClock + rapid.hold}
-    local destination = target.root.Position - target.root.CFrame.LookVector * rapid.offset
-    root.CFrame = CFrame.new(destination, Vector3.new(target.root.Position.X, destination.Y, target.root.Position.Z))
-    root.AssemblyLinearVelocity = Vector3.zero
-    root.AssemblyAngularVelocity = Vector3.zero
-    camera.CFrame = CFrame.new(destination + Vector3.new(0,2,0), target.head.Position)
-    local screen = camera:WorldToViewportPoint(target.head.Position)
-    local inset = GuiService:GetGuiInset()
-    trip.mouse = Vector2.new(screen.X, screen.Y) + inset
-    -- Marca antes de enviar para tentar soltar mesmo se a chamada falhar parcialmente.
-    trip.pressed = true
-    inputButton(trip.mouse, true)
-    lastAttacked[target.player] = rapidClock
-    nextTrip = rapidClock + math.max(rapid.interval, rapid.hold + 0.001)
-    if rapid.hold == 0 then
-        inputButton(trip.mouse, false)
-        trip.pressed = false
-        finishTrip()
-    end
-end
+-- Ataque TP removido: nenhum ciclo de teleporte/ataque e iniciado pelo painel.
 
 -- Circulo nativo, sem depender de leitura/escrita de propriedades externas.
 local circleGui, circleSize
@@ -2606,7 +2496,7 @@ local function rotateCamera(camera, cursor, target, dt)
 end
 local function aimFrame(dt, input)
     local camera = Workspace.CurrentCamera
-    if destroyed or not state.aim or not hasFocus or not camera or trip or not input:IsDown() then
+    if destroyed or not state.aim or not hasFocus or not camera or not input:IsDown() then
         if lock.player or lock.cooldown > 0 then resetAim() end
         return
     end
@@ -2756,7 +2646,6 @@ function controller.Destroy()
     resetAim()
     pcall(finishConfig)
     closed = true
-    pcall(stopRapid)
     state.aim = false
     pcall(refreshESP)
     for _, c in ipairs(connections) do c:Disconnect() end
@@ -2825,40 +2714,7 @@ Aim:AddSlider({Name = "Raio do FOV", Min = 25, Max = 600, Default = 150,
     Increment = 1, ValueName = "px", Callback = function(v) state.radius = v end})
 Aim:AddSlider({Name = "Forca da mira", Min = 1, Max = 100, Default = 35,
     Increment = 1, ValueName = "%", Callback = function(v) state.smooth = v / 100 end})
-local Rapid = Window:MakeTab({Name = "Ataque TP"})
-Rapid:AddParagraph("Experimental | Duelo de Facas", "Requer faca equipada e lancamento no clique direito. Guarda sua posicao, teleporta, aponta para a cabeca, pressiona e solta o clique direito e retorna logo apos soltar. Nao confirma abates; validacao e cooldown dependem do jogo.")
-rapidToggle = Rapid:AddToggle({Name = "Ativar ataque TP", Default = false, Callback = function(v)
-    rapid.enabled = v
-    nextTrip = rapidClock
-    if not v then finishTrip() end
-end})
-Rapid:AddToggle({Name = "Ignorar aliados no TP", Default = true, Callback = function(v) rapid.teamCheck = v end})
-Rapid:AddSlider({Name = "Distancia do alvo", Min = 3, Max = 12, Default = 4, Increment = 1,
-    ValueName = "studs", Callback = function(v) rapid.offset = v end})
-Rapid:AddSlider({Name = "Duracao do clique direito", Min = 0, Max = 200, Default = 1, Increment = 1,
-    ValueName = "ms", Callback = function(v) rapid.hold = v / 1000 end})
-Rapid:AddSlider({Name = "Intervalo entre tentativas", Min = 250, Max = 3000, Default = 600, Increment = 50,
-    ValueName = "ms", Callback = function(v) rapid.interval = v / 1000 end})
-Rapid:AddParagraph("Atalho e interrupcao", "Configure o atalho abaixo do botao Ativar. Se salvo ligado, o modo volta ligado ao abrir o painel. Desligar ou encerrar o painel tenta soltar o clique e retornar. A duracao padrao e 1 ms, processada na proxima atualizacao do jogo; 0 ms tenta pressionar e soltar na mesma atualizacao.")
-connect(RunService.Heartbeat, function(dt)
-    local ok, err = pcall(rapidStep, dt)
-    if not ok then
-        stopRapid()
-        if rapidToggle then rapidToggle:Set(false) end
-        notify("Ataque TP interrompido: " .. tostring(err))
-    end
-end)
-connect(Players.PlayerRemoving, function(player) lastAttacked[player] = nil end)
--- Interromper o ciclo ao sair nao e uma alteracao de preferencia.
-connect(me.CharacterRemoving, function()
-    stopRapid()
-end)
-connect(me.CharacterAdded, function()
-    if not destroyed and rapidToggle then
-        rapidToggle:Set(preferences["Ataque TP:Ativar ataque TP"] == true)
-    end
-end)
-
+lightControl.install(Window)
 local ManualTP = Window:MakeTab({Name = "TP Jogadores"})
 local manualOffset = 5
 ManualTP:AddSection({Name = "TELEPORTE MANUAL"})
@@ -2867,10 +2723,6 @@ ManualTP:AddSlider({Name = "Distancia atras do jogador", Min = 3, Max = 15, Defa
     Increment = 1, ValueName = "studs", Callback = function(v) manualOffset = v end})
 ManualTP:AddPlayerPicker({Callback = function(target)
     if destroyed or not target or target == me or target.Parent ~= Players then return end
-    if rapid.enabled or trip then
-        notify("Desative o Ataque TP antes de usar o teleporte manual.")
-        return
-    end
     local character, targetCharacter = me.Character, target.Character
     local ownRoot = character and character:FindFirstChild("HumanoidRootPart")
     local ownHum = character and character:FindFirstChildOfClass("Humanoid")
@@ -2918,6 +2770,17 @@ end})
 local Settings = Window:MakeTab({Name = "Configuracoes", Icon = "rbxassetid://4483345998", PremiumOnly = false})
 Settings:AddParagraph("PC", "O atalho da janela pode ser alterado em Aparencia (padrao: Insert). Clique no atalho e pressione uma tecla ou botao do mouse. Esc limpa. Para o botao esquerdo, clique outra vez no mesmo atalho.")
 Settings:AddParagraph("Busca e histórico","Busque uma opção no topo e clique no resultado para ir até ela. Desfazer recupera os últimos 30 ajustes desta sessão. Arrastar uma barra conta como um ajuste.")
+Settings:AddSection({Name = "PERFIL DE CONTROLE (SOMENTE PAINEL)"})
+local controlProfile = "PC"
+local function chooseControlProfile(value)
+    controlProfile = value
+    notify("Perfil de controle do painel: " .. value .. ". Isso nao altera nem oculta a plataforma informada pelo Roblox ao jogo.")
+end
+Settings:AddParagraph("Simular dispositivo", "Escolha um perfil de referência para organizar seus controles. PC, Console, Celular e Secreto são apenas perfis locais do painel; não falsificam o tipo de dispositivo, não mudam a telemetria do Roblox e não garantem compatibilidade de entrada.")
+Settings:AddButton({Name = "Perfil: PC", Callback = function() chooseControlProfile("PC") end})
+Settings:AddButton({Name = "Perfil: Console", Callback = function() chooseControlProfile("Console") end})
+Settings:AddButton({Name = "Perfil: Celular", Callback = function() chooseControlProfile("Celular") end})
+Settings:AddButton({Name = "Perfil: Secreto (somente local)", Callback = function() chooseControlProfile("Secreto") end})
 Settings:AddButton({Name = "Encerrar painel", Callback = controller.Destroy})
 connect(Players.PlayerAdded, track)
 connect(Players.PlayerRemoving, untrack)
@@ -2948,7 +2811,6 @@ connect(me.CharacterRemoving, function()
     sight.FilterDescendantsInstances = {}
 end)
 OrionLib:Init()
-lightControl.install(Window)
 ready = true
 lightControl.refresh()
 end
