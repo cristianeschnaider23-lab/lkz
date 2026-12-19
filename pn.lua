@@ -460,19 +460,27 @@ do
     local auraSpawnInterval = 0.032
     local auraLifetime = 0.46
     local function refreshCustomCursor()
-        -- O cursor e independente da janela: continua visivel durante o jogo
-        -- mesmo quando o painel e ocultado pelo atalho Insert.
-        local active = cursorEnabled and cursorImage ~= nil and cursorGui ~= nil
+        -- Respeita o modo de mouse do jogo: em FPS, LockCenter/LockCurrentPosition
+        -- significa que o jogo controla o cursor e o LKZ deve desaparecer.
+        local behavior = UIS.MouseBehavior
+        local gameHasLockedMouse = behavior == Enum.MouseBehavior.LockCenter
+            or behavior == Enum.MouseBehavior.LockCurrentPosition
+        local active = cursorEnabled and not gameHasLockedMouse
+            and cursorImage ~= nil and cursorGui ~= nil
         if cursorGui then cursorGui.Enabled = active end
+
         if active then
             if originalMouseIconEnabled == nil then
                 originalMouseIconEnabled = UIS.MouseIconEnabled
             end
-        end
-        if active then
-            UIS.MouseIconEnabled = false
+            -- Oculta o cursor nativo somente enquanto o LKZ substitui o ponteiro.
+            pcall(function() UIS.MouseIconEnabled = false end)
+        elseif gameHasLockedMouse then
+            -- Nao restaura um valor antigo por cima do estado FPS definido pelo jogo.
+            originalMouseIconEnabled = nil
         elseif originalMouseIconEnabled ~= nil then
-            UIS.MouseIconEnabled = originalMouseIconEnabled
+            -- Ao desligar o cursor LKZ em modo livre, devolve o estado nativo.
+            pcall(function() UIS.MouseIconEnabled = originalMouseIconEnabled end)
             originalMouseIconEnabled = nil
         end
     end
@@ -1870,7 +1878,7 @@ do
                     cursorSize=v
                     if cursorImage then cursorImage.Size=UDim2.fromOffset(cursorSize,cursorSize) end
                 end})
-            visual:AddParagraph("Mouse LKZ","O cursor personalizado permanece ativo durante o jogo, mesmo com o painel oculto. Desative a opcao acima para voltar ao cursor padrao do Roblox.")
+            visual:AddParagraph("Mouse LKZ","O cursor LKZ acompanha o mouse enquanto o jogo permite ponteiro livre. Em jogos FPS que travam o mouse no centro, ele some automaticamente e respeita o controle do jogo.")
             visual:AddSection({Name="AURA DO MOUSE"})
             visual:AddToggle({Name="Aura preta do mouse",Default=true,Callback=function(v)
                 cursorAuraEnabled=v==true
