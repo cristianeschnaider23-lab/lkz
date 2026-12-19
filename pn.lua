@@ -3,7 +3,7 @@
 -- Opcional para pastas isoladas: cole o JSON de Aparencia > Exportar perfil
 -- entre os delimitadores abaixo. Usado somente onde ainda nao existe um perfil global.
 local portableProfile = [====[
-
+{"schema":2,"revision":76,"values":{"ESP:Transparencia do preenchimento":100,"ESP:bind:Atalho: ESP Skeleton":"None","ESP:RGB nos elementos ESP":true,"ESP:ESP Distancia":true,"Aimbot:Forca da mira":50,"Ataque TP:Duracao do clique direito":1,"ESP:bind:Atalho: ESP Distancia":"None","Aparencia:bind:Atalho: Animação de abertura":"None","ESP:bind:Atalho: ESP Name":"None","Ataque TP:Distancia do alvo":4,"Iluminação:Intensidade do brilho":40,"Iluminação:bind:Atalho: Brilho extra":"None","ESP:Velocidade RGB":10,"Ataque TP:Ignorar aliados no TP":true,"ESP:ESP Skeleton":true,"ESP:bind:Atalho: ESP Vida":"None","Aparencia:Poeira no fundo":true,"ESP:ESP Line":false,"Aimbot:Mostrar circulo FOV":false,"Aparencia:Velocidade da animacao":100,"Iluminação:Sempre de dia":false,"Iluminação:bind:Atalho: Sempre de dia":"None","Aimbot:bind:Segurar para mirar":"MouseButton2","ESP:bind:Atalho: Identificar aliado e inimigo":"None","ESP:Opacidade geral do ESP":100,"TP Jogadores:Distancia atras do jogador":5,"Iluminação:Brilho extra":false,"ESP:Ativar ESP RGB":true,"Aparencia:bind:Atalho: Poeira no fundo":"None","Aparencia:Escala do painel":100,"ESP:bind:Atalho: Ativar ESP RGB":"None","Aparencia:bind:Atalho: Animacao do fundo":"None","Aparencia:Animação de abertura":true,"Aimbot:Team check":false,"Aparencia:bind:Mostrar / ocultar janela":"Insert","Ataque TP:bind:Atalho: Ignorar aliados no TP":"None","Ataque TP:Intervalo entre tentativas":600,"Aimbot:Distancia maxima":0,"Ataque TP:bind:Atalho: Ativar ataque TP":"None","Aimbot:Ativar Aimbot":true,"Ataque TP:Ativar ataque TP":false,"ESP:ESP Name":true,"Aparencia:Animacao do fundo":true,"Aimbot:Raio do FOV":110,"ESP:Espessura das linhas ESP":1,"ESP:bind:Atalho: Ignorar aliados no ESP":"None","ESP:Ignorar aliados no ESP":false,"Aparencia:Quantidade de particulas":32,"ESP:Identificar aliado e inimigo":true,"ESP:bind:Atalho: ESP Line":"None","ESP:ESP Vida":false,"Aimbot:bind:Atalho: Mostrar circulo FOV":"None","Aimbot:bind:Atalho: Ativar Aimbot":"None","Aimbot:bind:Atalho: Team check":"None","ESP:bind:Atalho: RGB nos elementos ESP":"None","Aparencia:Cursor LKZ habilitado V2":true,"Aparencia:Tamanho do cursor LKZ V2":30},"count":57}
 ]====]
 -- Orcamento de tempo reservado a decoracao. Nao limita a camera nem a posicao dos elementos.
 local perf = {menu=1/30, rgb=1/30, seconds=0, frames=0, streak=0, level=0}
@@ -90,10 +90,10 @@ if type(previous) == "table" and type(previous.Destroy) == "function" then
 end
 
 -- Perfil local unico. Os nomes nao incluem GameId, PlaceId nem servidor.
-local paths = {"LKZ_Global_v3.json", "LKZ_Global_v3.backup.json"}
+local paths = {"LKZ_Global_v4.json", "LKZ_Global_v4.backup.json"}
 local oldPaths = {"LKZ_PC_Config_v2.json", "LKZ_PC_Config_v2.backup.json",
     "LKZ/LKZ_PC_Config_v2.json", "LKZ/LKZ_PC_Config_v2.backup.json"}
-local cacheKey = "LKZ_Global_Preferences_v3"
+local cacheKey = "LKZ_Global_Preferences_v4"
 local preferences, revision, edits = {}, 0, {}
 local ready, dirty, closed, scheduled = false, false, false, false
 local saving, importing, queued = false, false, false
