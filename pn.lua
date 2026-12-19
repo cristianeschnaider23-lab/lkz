@@ -1,4 +1,4 @@
--- LKZ Painel PC V3.8 - abertura metalica, busca e historico de ajustes.
+-- LKZ Painel PC V4.0 - interface rubi, ondas animadas e perfil global.
 -- Use somente em experiencias em que esses recursos sao autorizados.
 -- Opcional para pastas isoladas: cole o JSON de Aparencia > Exportar perfil
 -- entre os delimitadores abaixo. Usado somente onde ainda nao existe um perfil global.
@@ -29,8 +29,8 @@ local OrionLib = {}
 local controlDescriptions = {
     ["Team check"] = "Universal: exclui aliados da selecao de mira quando o jogo usa Teams do Roblox. Jogadores neutros continuam elegiveis. Nao reconhece times personalizados.",
     ["Distancia maxima"] = "Universal: limita a distancia fisica dos alvos em studs. Zero desativa o limite.",
-    ["Poeira no fundo"] = "Painel: mostra pequenas particulas pretas flutuando atras dos controles.",
-    ["Quantidade de particulas"] = "Painel: controla a quantidade de pontos de poeira. Menos pontos reduzem o custo visual.",
+    ["Poeira no fundo"] = "Mostra pequenas faíscas vermelhas sobre as ondas do fundo.",
+    ["Quantidade de particulas"] = "Escolha quantas faíscas aparecem no fundo do painel.",
     ["Ativar ataque TP"] = "Especifico/experimental: tenta lancar faca usando clique direito, apontando para a cabeca. Retorna a posicao guardada. Sem garantia de dano ou vitoria.",
     ["Ignorar aliados no TP"] = "Ataque TP: exclui jogadores no mesmo Team do Roblox. Nao reconhece sistemas de time personalizados.",
     ["Distancia do alvo"] = "Ataque TP: distancia atras do inimigo onde a tentativa acontece. Nao usa noclip.",
@@ -53,9 +53,9 @@ local controlDescriptions = {
     ["Mostrar circulo FOV"] = "Universal: mostra a area de selecao da mira. Desenhado na interface do jogo.",
     ["Raio do FOV"] = "Universal: tamanho em pixels da area ao redor do mouse usada para selecionar alvos.",
     ["Forca da mira"] = "Universal: valores maiores orientam a camera mais rapidamente para o alvo.",
-    ["Animacao do fundo"] = "Painel: liga ou pausa o movimento do gradiente vermelho e preto.",
-    ["Velocidade da animacao"] = "Painel: ajusta o ritmo de movimento do fundo.",
-    ["Escala do painel"] = "Painel: aumenta ou reduz o tamanho da interface.",
+    ["Animacao do fundo"] = "Pausa ou retoma as ondas, as faíscas e os reflexos do painel.",
+    ["Velocidade da animacao"] = "Controla a velocidade das ondas e dos reflexos do letreiro LKZ.",
+    ["Escala do painel"] = "Ajusta o tamanho da janela, dos ícones e dos textos.",
     ["Centralizar janela"] = "Painel: reposiciona a janela no centro da tela.",
     ["Salvar configuracoes agora"] = "Painel: grava as opcoes atuais no arquivo local do executor.",
     ["Encerrar painel"] = "Painel: remove a interface, os destaques e as conexoes ativas."
@@ -79,7 +79,7 @@ local function issue(area, message)
     local now = os.clock()
     if reported[area] and now - reported[area] < 10 then return end
     reported[area] = now
-    warn("[LKZ 3.8][" .. area .. "] " .. tostring(message))
+    warn("[LKZ 4.0][" .. area .. "] " .. tostring(message))
 end
 
 -- Encerra a instancia anterior antes de carregar os dados.
@@ -89,20 +89,20 @@ if type(previous) == "table" and type(previous.Destroy) == "function" then
     if not ok then warn("[LKZ Config] Instancia anterior: " .. tostring(err)) end
 end
 
--- Um unico perfil local por pasta compartilhada. Nao usa IDs de jogo.
+-- Perfil local unico. Os nomes nao incluem GameId, PlaceId nem servidor.
 local paths = {"LKZ_Global_v3.json", "LKZ_Global_v3.backup.json"}
 local oldPaths = {"LKZ_PC_Config_v2.json", "LKZ_PC_Config_v2.backup.json",
     "LKZ/LKZ_PC_Config_v2.json", "LKZ/LKZ_PC_Config_v2.backup.json"}
 local cacheKey = "LKZ_Global_Preferences_v3"
 local preferences, revision, edits = {}, 0, {}
 local ready, dirty, closed, scheduled = false, false, false, false
-local saving, importing = false, false
+local saving, importing, queued = false, false, false
 local configSetters = {}
-local status = "Verificando perfil global..."
+local status, badge, tone = "Verificando perfil global...", "Lendo", "wait"
 local statusChanged = function() end
-local function setStatus(message)
-    status = message
-    pcall(statusChanged, message)
+local function setStatus(message, tag, kind)
+    status, badge, tone = message, tag or "Pendente", kind or "wait"
+    pcall(statusChanged, status, badge, tone)
 end
 local function validValues(values)
     if type(values) ~= "table" then return false end
@@ -115,16 +115,25 @@ local function validValues(values)
         if kind == "number" and (value ~= value or math.abs(value) == math.huge) then return false end
         if kind == "string" and #value > 500 then return false end
     end
-    return true
+    return true, count
 end
 local function validRecord(record)
-    return type(record) == "table" and record.schema == 2
-        and type(record.revision) == "number" and record.revision >= 0
-        and record.revision < 1e12 and record.revision % 1 == 0
-        and validValues(record.values)
+    if type(record) ~= "table" or record.schema ~= 2 then return false end
+    local n = record.revision
+    if type(n) ~= "number" or n < 0 or n >= 1e12 or n%1 ~= 0 then return false end
+    local ok, count = validValues(record.values)
+    return ok and count > 0 and (record.count == nil or record.count == count)
+end
+local function sameValues(a,b)
+    for k,v in pairs(a) do if b[k] ~= v then return false end end
+    for k in pairs(b) do if a[k] == nil then return false end end
+    return true
 end
 local function decode(raw)
     if type(raw) ~= "string" or #raw > 200000 then return nil end
+    if raw:sub(1,3) == "\239\187\191" then raw = raw:sub(4) end
+    raw = raw:gsub("^%s+",""):gsub("%s+$","")
+    if raw == "" then return nil end
     local ok, result = pcall(function() return HttpService:JSONDecode(raw) end)
     if ok then return result end
 end
@@ -139,155 +148,185 @@ local function readJSON(path)
     if type(isfile) == "function" then
         local checked, exists = pcall(isfile, path)
         if not checked or exists then return nil, "blocked" end
+    elseif ok and raw == "" then
+        return nil, "broken"
     end
-    if ok and raw == "" and type(isfile) ~= "function" then return nil, "broken" end
     return nil, "missing"
 end
 local function newest(files)
-    local best, source, uncertain
-    for _, path in ipairs(files) do
+    local best, source
+    local broken, blocked, matching = false, false, 0
+    for _,path in ipairs(files) do
         local record, result = readJSON(path)
         if validRecord(record) then
             if not best or record.revision > best.revision then
-                best, source = record, path
+                best, source, matching = record, path, 1
+            elseif record.revision == best.revision and sameValues(record.values,best.values) then
+                matching = matching+1
             end
-        elseif result ~= "missing" and result ~= "unavailable" then
-            uncertain = true
+        elseif result == "blocked" then
+            blocked = true
+        elseif result == "read" or result == "broken" then
+            broken = true
         end
     end
-    return best, source, uncertain
+    return best, source, blocked or (broken and not best), matching < #files
 end
 local function localProfile()
-    local best, source, uncertain = newest(paths)
-    if best or uncertain then return best, source, uncertain end
-    local seed = decode((portableProfile:match("^%s*(.-)%s*$")))
-    if validRecord(seed) then return seed, "perfil incorporado" end
+    local best, source, uncertain, repair = newest(paths)
+    if best or uncertain then return best, source, uncertain, repair end
+    local seed = decode(portableProfile)
+    if validRecord(seed) then return seed, "perfil incorporado", false, true end
     best, source, uncertain = newest(oldPaths)
     local oldCache = env.LKZ_PC_Preferences_v2
     if validRecord(oldCache) and (not best or oldCache.revision > best.revision
         or (oldCache.dirty and oldCache.revision == best.revision)) then
         best, source = oldCache, "memoria V2"
     end
-    if best then return best, source end
+    if best then return best, source, false, true end
     local legacy = readJSON("LKZ_PC_Config_v1.json")
-    if validValues(legacy) then
-        return {schema = 2, revision = 0, values = legacy}, "V1"
+    if validValues(legacy) and next(legacy) then
+        return {schema = 2, revision = 0, values = legacy},"V1",false,true
     end
-    return nil, nil, uncertain
+    return nil,nil,uncertain,false
 end
-local selected, origin, uncertain = localProfile()
-local cached = env[cacheKey]
-if validRecord(cached) and (not selected or cached.revision > selected.revision
-    or (cached.dirty and cached.revision == selected.revision)) then
-    selected, origin = cached, "memoria"
-    dirty = cached.dirty == true
-    if validValues(cached.edits) then edits = table.clone(cached.edits) end
-end
+local selected, origin, uncertain, repair = localProfile()
 if selected then
     preferences, revision = table.clone(selected.values), selected.revision
-    dirty = dirty or (origin ~= paths[1] and origin ~= "memoria")
+    dirty = repair
+end
+-- Se uma escrita falhou, preservar somente as opcoes que o usuario realmente modificou.
+local cached = env[cacheKey]
+if validRecord(cached) then
+    if not selected then
+        preferences, revision = table.clone(cached.values), cached.revision
+        origin, dirty = "memoria", true
+    end
+    if cached.dirty and validValues(cached.edits) and next(cached.edits) then
+        for k,v in pairs(cached.edits) do
+            preferences[k], edits[k] = v, v
+        end
+        revision = math.max(revision+1,cached.revision)
+        dirty = true
+    end
 end
 local function report()
     if type(readfile) ~= "function" or type(writefile) ~= "function" then
-        setStatus("SOMENTE RAM | Sem leitura ou gravacao local. Use Exportar perfil.")
-    elseif selected then
-        setStatus("GLOBAL | Carregado de " .. origin .. " | Revisao " .. tostring(revision))
+        setStatus("SOMENTE RAM | Sem arquivos locais. Exporte o perfil antes de sair.","Só RAM","error")
     elseif uncertain then
-        setStatus("LEITURA PENDENTE | Arquivo inacessivel. Os padroes nao foram gravados.")
+        setStatus("LEITURA PENDENTE | Arquivo protegido. Vou tentar novamente.","Verificar","error")
+    elseif dirty then
+        setStatus("PENDENTE | Confirmando o perfil global no armazenamento local.")
+    elseif selected then
+        setStatus("GLOBAL CARREGADO | Revisão "..revision.." | "..origin,"Global #"..revision,"ok")
     else
-        setStatus("GLOBAL | Nenhum perfil encontrado nesta pasta. Altere uma opcao ou salve.")
+        setStatus("Perfil novo nesta pasta. O primeiro ajuste será salvo automaticamente.","Novo","idle")
     end
 end
 report()
 local function updateCache()
-    writeShared(cacheKey,{schema = 2, revision = revision, values = table.clone(preferences),
-        dirty = dirty, edits = table.clone(edits)})
+    writeShared(cacheKey,{schema=2, revision=revision, values=table.clone(preferences),
+        dirty=dirty, edits=table.clone(edits)})
+end
+local function snapshot()
+    local ok, count = validValues(preferences)
+    assert(ok and count > 0, "Perfil invalido")
+    return {schema=2, revision=revision, values=table.clone(preferences), count=count}
 end
 local function exportConfig()
-    return HttpService:JSONEncode({schema = 2, revision = revision, values = table.clone(preferences)})
+    return HttpService:JSONEncode(snapshot())
 end
-local function applyValues(values, preserveEdits)
-    importing = true
-    local applied = 0
-    for key, value in pairs(values) do
-        local setter = configSetters[key]
-        if setter and type(value) == type(preferences[key]) and (not preserveEdits or edits[key] == nil) then
-            local ok, accepted = pcall(setter, value)
-            if ok and accepted ~= false then applied = applied + 1 end
+local function applyValues(values,preserveEdits)
+    importing=true
+    local applied=0
+    for key,value in pairs(values) do
+        local setter=configSetters[key]
+        if setter and type(value)==type(preferences[key]) and (not preserveEdits or edits[key]==nil) then
+            local ok,accepted=pcall(setter,value)
+            if ok and accepted~=false then applied=applied+1 end
         end
     end
-    importing = false
+    importing=false
     return applied
 end
--- Recupera uma leitura tardia sem perder as mudancas feitas enquanto a API iniciava.
 local function recover(record, source)
     if not record then return end
     if selected and record.revision <= selected.revision then return end
     local pending = next(edits) ~= nil
-    applyValues(record.values, true)
-    selected, origin = record, source
-    revision = math.max(revision, record.revision + (pending and 1 or 0))
+    applyValues(record.values,true)
+    selected,origin = record,source
+    revision = math.max(revision,record.revision+(pending and 1 or 0))
     dirty = pending or source ~= paths[1]
     updateCache()
-    report()
 end
-local function writeVerified(path, payload)
-    local ok, verified = pcall(function()
-        writefile(path, payload)
-        return readfile(path) == payload
-    end)
-    return ok and verified == true
+local function writeVerified(path, payload, expected)
+    local ok = pcall(writefile,path,payload)
+    if not ok then return false end
+    local result = readJSON(path)
+    return validRecord(result) and result.revision==expected.revision
+        and sameValues(result.values,expected.values)
+end
+local function commit()
+    local disk,source,blocked = newest(paths)
+    if not disk and not selected and not blocked then disk,source,blocked=localProfile() end
+    uncertain=blocked
+    if blocked then
+        setStatus("LEITURA FALHOU | Arquivo protegido. Exporte o perfil se o aviso continuar.","Verificar","error")
+        return false
+    end
+    recover(disk,source)
+    local data=snapshot()
+    local payload=HttpService:JSONEncode(data)
+    assert(#payload<=200000 and validRecord(data),"Perfil invalido")
+    -- A melhor copia permanece intacta ate validar a outra, inclusive os valores false e zero.
+    local first=source==paths[2] and paths[1] or paths[2]
+    local second=first==paths[1] and paths[2] or paths[1]
+    local a=writeVerified(first,payload,data)
+    local b=false
+    if a or not disk or (source~=paths[1] and source~=paths[2]) then
+        b=writeVerified(second,payload,data)
+    end
+    if not a and not b then
+        setStatus("GRAVAÇÃO PENDENTE | Sem confirmação em disco. Exporte o perfil antes de sair.","Só RAM","error")
+        return false
+    end
+    selected,origin,repair=data,b and second or first,not (a and b)
+    dirty=revision~=data.revision
+    if dirty then
+        queued=true
+        setStatus("PENDENTE | Salvando mudanças mais recentes.")
+    else
+        edits={}
+        local detail=repair and "1 cópia confirmada. Backup pendente." or "2 cópias confirmadas."
+        setStatus("GLOBAL SALVO | Revisão "..revision.." | "..detail,"Salvo #"..revision,"ok")
+    end
+    return true
 end
 local function saveNow(force)
-    if closed or saving or importing or not ready then return false end
+    if closed or importing or not ready then return false end
+    if saving then queued=true return false end
     if not dirty and not force then return true end
-    if type(readfile) ~= "function" or type(writefile) ~= "function" then
+    if type(readfile)~="function" or type(writefile)~="function" then
         updateCache()
         report()
         return false
     end
-    saving = true
-    local ok, success = pcall(function()
-        local disk, source, blocked = newest(paths)
-        if not disk and not selected and not blocked then
-            disk, source, blocked = localProfile()
+    saving=true
+    local done, rounds=false,0
+    repeat
+        queued=false
+        rounds=rounds+1
+        local ok, success=pcall(commit)
+        if not ok then
+            issue("perfil",success)
+            setStatus("ERRO LOCAL | Não foi possível confirmar o arquivo. Nova tentativa automática.","Só RAM","error")
         end
-        if blocked and not disk then
-            setStatus("LEITURA FALHOU | Perfil protegido. Exporte os ajustes antes de sair.")
-            return false
-        end
-        recover(disk, source)
-        local version = revision
-        local payload = exportConfig()
-        assert(#payload <= 200000 and validRecord(decode(payload)), "Perfil invalido")
-        -- Mantem a melhor copia intacta ate verificar a outra.
-        local first = source == paths[2] and paths[1] or paths[2]
-        local second = first == paths[1] and paths[2] or paths[1]
-        local a = writeVerified(first, payload)
-        local b = false
-        if a or not disk or (source ~= paths[1] and source ~= paths[2]) then
-            b = writeVerified(second, payload)
-        end
-        if not a and not b then
-            setStatus("FALHA LOCAL | Nao foi possivel verificar a gravacao. Exporte o perfil.")
-            return false
-        end
-        selected = decode(payload)
-        origin = b and second or first
-        dirty = version ~= revision
-        if not dirty then edits = {} end
-        setStatus(dirty and "PENDENTE | Novas alteracoes aguardam gravacao." or
-            ("GLOBAL SALVO E VERIFICADO | Rev. " .. version .. " | " .. origin))
-        return not dirty
-    end)
-    saving = false
-    if not ok then
-        setStatus("ERRO LOCAL | Exporte seu perfil. Nova tentativa em breve.")
-        warn("[LKZ Config] " .. tostring(success))
-    end
-    if not ok or not success then dirty = true end
+        if not ok or not success then dirty=true break end
+        done=not dirty
+    until not queued or not dirty or rounds>=3
+    saving=false
     updateCache()
-    return ok and success == true
+    return done and not dirty
 end
 -- Historico local dos ajustes feitos no painel. Um arrasto ocupa uma unica posicao.
 local history, undoing = {}, false
@@ -324,36 +363,32 @@ end
 local function remember(key, value, deferWrite, gesture)
     if closed or preferences[key] == value then return end
     noteChange(key,preferences[key],value,gesture)
-    preferences[key] = value
+    preferences[key]=value
     if not ready or importing then return end
-    edits[key] = value
-    revision = revision + 1
-    dirty = true
+    edits[key]=value
+    revision=revision+1
+    dirty=true
     updateCache()
     if not deferWrite then
-        if type(task.defer) == "function" then
-            if not scheduled then
-                scheduled = true
-                task.defer(function()
-                    scheduled = false
-                    if not closed and dirty then saveNow() end
-                end)
-            end
-        else
-            saveNow()
-        end
+        -- O estado ja foi aplicado. Confirmar no disco ainda neste evento.
+        saveNow()
     elseif not scheduled then
-        scheduled = true
-        task.delay(0.25, function()
-            scheduled = false
-            if not closed then saveNow() end
+        -- Durante arrastos evita gravar por quadro. A soltura sempre descarrega a fila.
+        scheduled=true
+        setStatus("PENDENTE | Ajustando valor. Salvo ao soltar a barra.")
+        task.delay(0.2,function()
+            scheduled=false
+            if not closed and dirty then saveNow() end
         end)
     end
 end
+local function flushProfile()
+    if ready and not closed and dirty then saveNow() end
+end
 local function finishConfig()
     if closed then return end
-    if ready and dirty then saveNow() end
-    closed = true
+    flushProfile()
+    closed=true
 end
 local function importConfig(raw)
     local record = decode(raw)
@@ -372,11 +407,16 @@ local function importConfig(raw)
 end
 local function retryProfile()
     if closed or not ready or saving or importing then return end
-    if dirty then saveNow() return end
+    if dirty or repair then saveNow(repair) return end
     if not selected then
-        local record, source, blocked = localProfile()
-        uncertain = blocked
-        if record then recover(record, source) else report() end
+        local record,source,blocked,mirror=localProfile()
+        uncertain=blocked
+        if record then
+            recover(record,source)
+            repair=mirror
+            if dirty or repair then saveNow(true) end
+        end
+        report()
     end
 end
 
@@ -410,31 +450,292 @@ do
             TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left,
             Size = size or UDim2.new(1,-16,1,0), Position = UDim2.fromOffset(8,0)}, parent)
     end
+    -- Elementos vetoriais do painel. Todas as medidas usam a mesma escala da janela.
+    local rgb, px, center = Color3.fromRGB, UDim2.fromOffset, Vector2.new(.5,.5)
+    local white, ruby = rgb(255,255,255), rgb(255,31,57)
+    local function tint(parent,angle,colors,opacity)
+        local args={Rotation=angle}
+        if colors then
+            local keys={}
+            for i,k in ipairs(colors) do keys[i]=ColorSequenceKeypoint.new(k[1],rgb(k[2],k[3],k[4])) end
+            args.Color=ColorSequence.new(keys)
+        end
+        if opacity then
+            local keys={}
+            for i,k in ipairs(opacity) do keys[i]=NumberSequenceKeypoint.new(k[1],k[2]) end
+            args.Transparency=NumberSequence.new(keys)
+        end
+        return make("UIGradient",args,parent)
+    end
+    local function edge(parent,color,alpha,width)
+        return make("UIStroke",{ApplyStrokeMode=Enum.ApplyStrokeMode.Border,Color=color,
+            Thickness=width or 1,Transparency=alpha or 0},parent)
+    end
+    local function slab(parent,name,x,y,w,h,color,alpha,z,radius)
+        local f=make("Frame",{Name=name,Size=px(w,h),Position=px(x,y),BorderSizePixel=0,
+            BackgroundColor3=color,BackgroundTransparency=alpha,Active=false,ZIndex=z or 1},parent)
+        if radius then round(f,radius) end
+        return f
+    end
+    local function captionAt(parent,value,x,y,w,h,size,bold,color)
+        local label=text(parent,value,px(w,h))
+        label.Position=px(x,y)
+        label.TextSize=size
+        label.Font=bold and Enum.Font.GothamBold or Enum.Font.GothamMedium
+        label.TextColor3=color or white
+        label.ZIndex=4
+        return label
+    end
+    local function stroke(parent,x1,y1,x2,y2,width,color)
+        local dx,dy=x2-x1,y2-y1
+        local line=slab(parent,"Line",(x1+x2)/2,(y1+y2)/2,math.sqrt(dx*dx+dy*dy)+.7,width,color,0,1)
+        line.AnchorPoint=center
+        line.Rotation=math.deg(math.atan2(dy,dx))
+        return line
+    end
+    local function symbol(parent,kind,x,y,color)
+        local icon=slab(parent,"Icon",x,y,18,18,white,1,4)
+        local function line(a,b,c,d,w) stroke(icon,a,b,c,d,w or 1.6,color) end
+        local function dot(a,b,d,ring)
+            local o=slab(icon,"Disc",a,b,d,d,color,ring and 1 or 0,1,d)
+            o.AnchorPoint=center
+            if ring then edge(o,color,0,1.5) end
+        end
+        if kind=="Inicio" then
+            line(1,8,9,1) line(9,1,17,8) line(3,7,3,16) line(15,7,15,16)
+            line(3,16,7,16) line(11,16,15,16) line(7,16,7,11) line(11,16,11,11) line(7,11,11,11)
+        elseif kind=="ESP" then
+            for _,s in ipairs({-1,1}) do
+                line(0,9,4,9+s*4) line(4,9+s*4,9,9+s*5) line(9,9+s*5,14,9+s*4) line(14,9+s*4,18,9)
+            end
+            dot(9,9,5)
+        elseif kind=="Aimbot" then
+            dot(9,9,13,true) dot(9,9,3) line(9,0,9,5) line(9,13,9,18) line(0,9,5,9) line(13,9,18,9)
+        elseif kind=="Ataque TP" then
+            line(11,1,3,10) line(3,10,9,10) line(9,10,7,17) line(7,17,15,7) line(15,7,10,7) line(10,7,11,1)
+        elseif kind=="TP Jogadores" then
+            dot(7,5,6,true) line(1,16,2,13) line(2,13,5,11) line(5,11,9,11) line(9,11,12,13)
+            line(12,13,13,16) line(13,3,15,5) line(15,5,13,8) line(14,11,17,14) line(17,14,17,16)
+        elseif kind=="Configuracoes" then
+            for i,a in ipairs({6,12,7}) do
+                local b=i*6-3
+                line(1,b,a-2,b) line(a+2,b,17,b) dot(a,b,4,true)
+            end
+        elseif kind=="Aparencia" then
+            line(1,6,9,1) line(9,1,17,6) line(1,6,9,11) line(9,11,17,6)
+            line(1,11,9,16) line(9,16,17,11)
+        elseif kind=="Iluminação" then
+            dot(9,9,8,true)
+            for i=1,8 do
+                local a=i*math.pi/4
+                local u,v=math.cos(a),math.sin(a)
+                line(9+u*7,9+v*7,9+u*9,9+v*9)
+            end
+        elseif kind=="Find" then
+            dot(7,7,10,true) line(11,11,16,16,2)
+        elseif kind=="Undo" then
+            line(2,7,7,2) line(2,7,7,12) line(2,7,12,7) line(12,7,15,9) line(15,9,16,14)
+        elseif kind=="Close" then
+            line(4,4,14,14,2) line(4,14,14,4,2)
+        elseif kind=="Info" then
+            dot(9,9,15,true) dot(9,5,2) line(9,9,9,13,2)
+        elseif kind=="Check" then
+            line(2,3,9,1) line(9,1,16,3) line(2,3,3,12) line(16,3,15,12)
+            line(3,12,9,17) line(15,12,9,17) line(6,9,8,11) line(8,11,12,7)
+        end
+        return icon
+    end
+    local soft={{0,1},{.22,.78},{.5,0},{.78,.78},{1,1}}
+    local function wordmark(parent)
+        local face
+        pcall(function()
+            local base=Font.fromEnum(Enum.Font.GothamBlack)
+            face=Font.new(base.Family,base.Weight,Enum.FontStyle.Italic)
+        end)
+        local function letters(name,y,z,color)
+            local g=captionAt(parent,"LKZ",8,y,92,48,37,true,color)
+            g.TextXAlignment=Enum.TextXAlignment.Center
+            g.Name=name
+            g.ZIndex=z
+            pcall(function() g.Font=Enum.Font.GothamBlack end)
+            if face then pcall(function() g.FontFace=face end) end
+            return g
+        end
+        local halo=letters("Halo",9,1,ruby)
+        halo.TextTransparency=.5
+        local bloom=make("UIStroke",{Thickness=4.5,Color=ruby,Transparency=.88},halo)
+        letters("Shadow",10,2,rgb(99,2,15))
+        local metal=letters("Crimson",8,3,white)
+        tint(metal,87,{{0,149,0,21},{.17,255,72,75},{.22,255,202,179},{.33,255,87,81},
+            {.48,255,32,45},{.51,158,0,24},{.69,229,4,37},{.79,255,90,75},{1,127,0,21}})
+        make("UIStroke",{Color=rgb(255,96,86),Thickness=.75,Transparency=.22},metal)
+        local glint=letters("Specular",8,4,rgb(255,248,225))
+        local scan=tint(glint,19,nil,{{0,1},{.32,1},{.45,.7},{.5,.02},{.535,.3},{.66,1},{1,1}})
+        for i=0,1 do
+            local l=stroke(parent,101+i*5,41,107+i*5,23,2,ruby)
+            l.BackgroundTransparency=i*.5
+        end
+        captionAt(parent,"PAINEL",121,19,68,26,15,true,rgb(255,241,240))
+        local tag=slab(parent,"Platform",188,22,28,20,rgb(118,12,29),.44,3,5)
+        edge(tag,rgb(255,79,88),.52)
+        local name=captionAt(tag,"PC",0,0,28,20,11,true,rgb(255,148,147))
+        name.TextXAlignment=Enum.TextXAlignment.Center
+        return function(t)
+            bloom.Transparency=.87+.045*math.cos(2.4*t)
+            scan.Offset=Vector2.new(-1+2*math.min(1,((t+.12)%4.8)/1.18),0)
+        end
+    end
+    -- Cada fita tem um corte transversal de luz fixo. Os trechos compartilham as pontas
+    -- da curva, mantendo o reflexo e os filamentos juntos quando a onda muda de forma.
+    local function flow(layer,base,rim,shine,runner)
+        local sin,cos=math.sin,math.cos
+        -- Usar escala evita arredondar os movimentos lentos ao pixel no UDim.Offset.
+        local function point(x,y) return UDim2.fromScale(x/664,y/436) end
+        local draws={}
+        local plume={{0,1},{.15,.97},{.34,.83},{.45,.6},{.485,.35},{.497,.05},{.51,.2},
+            {.54,.54},{.6,.75},{.72,.91},{1,1}}
+        local thread={{0,1},{.28,1},{.31,.54},{.345,1},{.45,1},{.49,.4},{.52,.06},{.565,1},
+            {.74,1},{.78,.69},{.81,1},{1,1}}
+        local scarlet={{0,125,0,22},{.36,247,0,29},{.47,255,26,37},{.5,255,174,128},
+            {.531,255,41,42},{.69,228,1,26},{1,95,0,19}}
+        local function path(u,t,k)
+            if k==0 then
+                return 82+38*sin(u*5.5+t*.59)+14*cos(u*9-t*.8)
+            end
+            local a=374+27*sin(6.4*u-t*.86)+10*sin(10*u+t*.68)-64*u^5-25*(1-u)^6
+            local b=373+28*cos(5.1*u+t*.75)+11*sin(9*u-t*.59)-45*u^4-33*(1-u)^6
+            if k==1 then return a end
+            if k==2 then return b end
+            if k==3 then return a-10-11*sin(8*u-t*.91) end
+            if k==4 then return b+8+9*cos(8*u+t*.73) end
+            return a*.52+b*.48+22*cos(u*5-t*1.13)
+        end
+        local function ribbon(k,n,thick,alpha,z)
+            local cells={}
+            local dx=674/n
+            for j=1,n do
+                local part=slab(layer,"Arc"..k,0,0,dx,thick,white,alpha,z)
+                part.AnchorPoint=center
+                tint(part,90,scarlet,thick>=22 and plume or thread)
+                cells[j]=part
+            end
+            draws[#draws+1]=function(t)
+                local y=path(0,t,k)
+                for j,part in ipairs(cells) do
+                    local v=path(j/n,t,k)
+                    local dy=v-y
+                    part.Position=point(-5+(j-.5)*dx,(v+y)/2)
+                    part.Size=point(math.sqrt(dx*dx+dy*dy)+.26,thick)
+                    part.Rotation=math.deg(math.atan2(dy,dx))
+                    y=v
+                end
+            end
+        end
+        ribbon(0,23,24,.72,1)
+        ribbon(2,26,26,.22,2)
+        ribbon(1,30,32,.04,3)
+        ribbon(3,30,21,.21,4)
+        ribbon(4,27,16,.34,4)
+        ribbon(5,27,18,.45,4)
+        -- Reflexos que percorrem a curva com velocidades diferentes.
+        local auras={}
+        for i=1,3 do
+            local aura=slab(layer,"Aura",0,0,0,0,white,1,1)
+            for j=1,7 do
+                local w,h=291-j*23,107-j*14
+                local band=slab(aura,"Falloff",-w/2,-h/2,w,h,rgb(255,1,26),.936,1,60)
+                tint(band,0,nil,soft)
+            end
+            auras[i]=aura
+        end
+        local sparks={}
+        for i=1,4 do
+            local flare=slab(layer,"Flare",0,0,56,2,rgb(255,221,195),0,5)
+            flare.AnchorPoint=center
+            tint(flare,0,nil,soft)
+            local head=slab(flare,"Spark",26,-1,4,4,rgb(255,249,213),0,2,4)
+            local glow=edge(head,ruby,.6,3)
+            sparks[i]={flare,head,glow}
+        end
+        local dust={}
+        for i=1,32 do
+            local size=i%4==1 and 2 or 1
+            local dot=slab(layer,"Dust",0,0,size,size,i%3==0 and rgb(255,154,118) or rgb(255,54,62),1,6)
+            dot.Rotation=45
+            if size==2 then edge(dot,ruby,.83,1) end
+            dust[i]=dot
+        end
+        local function draw(t,amount)
+            base.Offset=Vector2.new(.08*sin(.55*t),.048*cos(.48*t))
+            rim.Rotation=26+32*sin(.71*t)
+            runner.Offset=Vector2.new(1.65*((t*.23)%1)-.82,0)
+            shine(t)
+            for _,fn in ipairs(draws) do fn(t) end
+            for i,aura in ipairs(auras) do
+                local u=.19+.31*(i-1)+.109*sin(.87*t+i*4)
+                local k=i==3 and 1 or i
+                aura.Position=point(-5+674*u,math.min(383,path(u,t,k)))
+                aura.Rotation=math.deg(math.atan((path(u+.01,t,k)-path(u-.01,t,k))/13.48))
+            end
+            for i,group in ipairs(sparks) do
+                local u=(t*(.105+.027*i)+.243*i)%1
+                local k=i==4 and 0 or i
+                local slope=(path(u+.001,t,k)-path(u-.001,t,k))/1.348
+                local p=group[1]
+                p.Position=point(-5+674*u,path(u,t,k))
+                p.Rotation=math.deg(math.atan(slope))
+                local a=math.min(1,u*10,(1-u)*10)*(.66+.28*sin(t*3+i))*(k==0 and .36 or 1)
+                p.BackgroundTransparency=1-a
+                group[2].BackgroundTransparency=1-a
+                group[3].Transparency=1-a*.54
+            end
+            for i,dot in ipairs(dust) do
+                local active=i<=amount
+                if dot.Visible~=active then dot.Visible=active end
+                if active then
+                    local u=(i*.618034)%1
+                    local s=(i*.3721+t*(.046+.009*(i%7)))%1
+                    dot.Position=point(24+616*u+13*sin(4*i+t*.84),409-((i%3==0) and 344 or 117)*s)
+                    dot.BackgroundTransparency=1-math.min(1,s*5,(1-s)*4)*(.64+.27*sin(t*2.7+i))
+                end
+            end
+        end
+        local elapsed,budget,last,previous=0,0,nil,nil
+        local function step(dt)
+            if not window.Visible or not root.Enabled or not layer.Visible then return end
+            if animationEnabled then elapsed=elapsed+math.min(dt,.1)*animationSpeed end
+            budget=budget+dt
+            if budget<perf.menu then return end
+            budget=budget%perf.menu
+            local amount=dustEnabled and dustAmount or 0
+            if elapsed==last and amount==previous then return end
+            last,previous=elapsed,amount
+            draw(elapsed,amount)
+        end
+        draw(0,0)
+        on(game:GetService("RunService").Heartbeat,step)
+    end
     local function button(parent, value, size, position)
         local b = make("TextButton", {Text = value, Size = size, Position = position or UDim2.new(),
             BackgroundColor3 = Color3.new(1,1,1), BorderSizePixel = 0,
             TextColor3 = Color3.new(1,1,1), Font = Enum.Font.GothamMedium,
             TextSize = 14, AutoButtonColor = true}, parent)
-        round(b)
-        make("UIGradient", {Color = ColorSequence.new({
-            ColorSequenceKeypoint.new(0,Color3.fromRGB(4,4,6)),
-            ColorSequenceKeypoint.new(0.7,Color3.fromRGB(12,7,10)),
-            ColorSequenceKeypoint.new(1,Color3.fromRGB(62,7,17))
-        }), Rotation = 15}, b)
+        round(b,8)
+        local wash=tint(b,25,{{0,46,27,37},{.45,32,21,29},{1,27,16,24}})
         -- O gradiente afeta o desenho do TextButton, mas nao o texto deste filho.
         b.TextTransparency = 1
         local caption = make("TextLabel", {Name = "ReadableCaption", BackgroundTransparency = 1,
             Size = UDim2.new(1,-12,1,0), Position = UDim2.fromOffset(6,0),
             Text = b.Text, TextColor3 = Color3.new(1,1,1), Font = Enum.Font.GothamMedium,
             TextSize = 14, TextWrapped = true, TextStrokeColor3 = Color3.new(0,0,0),
-            TextStrokeTransparency = 0.65, Active = false, ZIndex = b.ZIndex + 1}, b)
+            TextStrokeTransparency = 1, Active = false, ZIndex = b.ZIndex + 1}, b)
         on(b:GetPropertyChangedSignal("Text"), function() caption.Text = b.Text end)
         on(b:GetPropertyChangedSignal("Font"), function()
             caption.Font = b.Font == Enum.Font.Gotham and Enum.Font.GothamMedium or b.Font
         end)
         on(b:GetPropertyChangedSignal("ZIndex"), function() caption.ZIndex = b.ZIndex + 1 end)
-        make("UIStroke", {Color = Color3.new(0,0,0), Thickness = 1, Transparency = 0.05, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}, b)
-        return b
+        local border=edge(b,rgb(143,83,99),.6)
+        return b,caption,border,wash
     end
     local function invoke(fn, value)
         if not fn then return true end
@@ -651,7 +952,7 @@ do
             local show=1-ease(1.58,1.99,t)
             local energy=pulse(0.33,1.15,1.88,t)
             if t>=2.02 and not session.shown then session.reveal(true) session.shown=true end
-            card.Size=UDim2.fromOffset(358+104*spread+153*open,150+78*spread+162*open)
+            card.Size=UDim2.fromOffset(358+104*spread+202*open,150+78*spread+208*open)
             card.BackgroundTransparency=1-bg*(1-vanish)
             rim.Transparency=1-bg*(0.57+0.2*energy)*(1-vanish)
             for i,layer in ipairs(halo) do
@@ -745,95 +1046,46 @@ do
         root = make("ScreenGui", {Name = "LKZPainelPC", Enabled = false, ResetOnSpawn = false,
             ZIndexBehavior = Enum.ZIndexBehavior.Sibling, DisplayOrder = 100}, localGui)
         self.Root = root
-        window = make("Frame", {Size = UDim2.fromOffset(615,390),
-            Position = UDim2.new(0.5,-307,0.5,-195), BackgroundColor3 = Color3.new(1,1,1),
-            BorderSizePixel = 0}, root)
-        round(window, 12)
-        local frameEdge=make("UIStroke", {Color = Color3.new(0,0,0), Thickness = 3, Transparency = 0}, window)
-        local gradient = make("UIGradient", {
-            Color = ColorSequence.new({
-                ColorSequenceKeypoint.new(0, Color3.fromRGB(210,12,30)),
-                ColorSequenceKeypoint.new(0.32, Color3.fromRGB(95,6,18)),
-                ColorSequenceKeypoint.new(0.66, Color3.fromRGB(22,5,11)),
-                ColorSequenceKeypoint.new(1, Color3.fromRGB(5,5,9))
-            }), Rotation = 32
-        }, window)
-        -- Camadas decorativas ficam atras da interface e nao capturam cliques.
-        local backdrop = make("Frame", {Name = "AnimatedBackdrop", Size = UDim2.fromScale(1,1),
-            BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 1, Active = false}, window)
-        round(backdrop,12)
-        local ribbons = {}
-        for i = 1, 3 do
-            local ribbon = make("Frame", {AnchorPoint = Vector2.new(0.5,0.5),
-                Position = UDim2.fromScale(0.4,0.5), Size = UDim2.fromScale(1.8,0.85),
-                BackgroundColor3 = i == 2 and Color3.fromRGB(1,1,3) or Color3.fromRGB(240,8,28),
-                BackgroundTransparency = i == 2 and 0.3 or 0.73,
-                BorderSizePixel = 0, ZIndex = 1, Active = false}, backdrop)
-            make("UIGradient", {Rotation = 90, Transparency = NumberSequence.new({
-                NumberSequenceKeypoint.new(0,1), NumberSequenceKeypoint.new(0.5,0.05),
-                NumberSequenceKeypoint.new(1,1)
-            })}, ribbon)
-            ribbons[i] = ribbon
-        end
-        local dust = {}
-        local random = Random.new(2819)
-        for i = 1, 32 do
-            local size = random:NextInteger(2,6)
-            local dot = make("Frame", {Name = "Dust", Size = UDim2.fromOffset(size,size),
-                BackgroundColor3 = Color3.new(0,0,0), BackgroundTransparency = 0.3,
-                BorderSizePixel = 0, ZIndex = 2, Active = false}, backdrop)
-            round(dot, size)
-            dust[i] = {object = dot, x = random:NextNumber(0.03,0.97),
-                y = random:NextNumber(), speed = random:NextNumber(0.015,0.035),
-                phase = random:NextNumber(0, math.pi*2)}
-        end
-        -- Pool fixo: nenhum objeto ou conexao e criado por quadro. Pausa com a janela oculta.
-        local elapsed, budget, lastElapsed, lastAmount = 0, 0, nil, nil
-        on(game:GetService("RunService").Heartbeat, function(dt)
-            if not window.Visible or not root.Enabled or not backdrop.Visible then return end
-            if animationEnabled then elapsed = elapsed + dt * animationSpeed end
-            budget = budget + dt
-            if budget < perf.menu then return end
-            budget = budget % perf.menu
-            local amount = dustEnabled and dustAmount or 0
-            if elapsed == lastElapsed and amount == lastAmount then return end
-            lastElapsed, lastAmount = elapsed, amount
-            gradient.Rotation = 32 + math.sin(elapsed * 0.24) * 36
-            gradient.Offset = Vector2.new(math.sin(elapsed * 0.31) * 0.22, math.cos(elapsed * 0.22) * 0.17)
-            for i, ribbon in ipairs(ribbons) do
-                ribbon.Position = UDim2.fromScale(0.5 + math.sin(elapsed * 0.16 + i*2) * 0.23,
-                    0.5 + math.cos(elapsed * 0.2 + i) * 0.35)
-                ribbon.Rotation = -32 + math.sin(elapsed * 0.12 + i) * 24
-            end
-            for i, particle in ipairs(dust) do
-                local dot = particle.object
-                local visible = i <= amount
-                if dot.Visible ~= visible then dot.Visible = visible end
-                if visible then
-                    dot.Position = UDim2.fromScale(math.clamp(particle.x + math.sin(elapsed*0.3+particle.phase)*0.035,0.025,0.975),
-                        0.03 + ((particle.y-elapsed*particle.speed)%1)*0.92)
-                    dot.BackgroundTransparency = 0.25 + (math.sin(elapsed*0.55+particle.phase)+1)*0.2
-                end
-            end
-        end)
-        local divider = make("Frame", {Position = UDim2.fromOffset(14,48),
-            Size = UDim2.new(1,-28,0,1), BorderSizePixel = 0,
-            BackgroundColor3 = Color3.new(0,0,0), BackgroundTransparency = 0.05, ZIndex = 5}, window)
-        -- Atalho da janela configurado na aba Aparencia.
-        local title = text(window, options.Name, UDim2.fromOffset(232,48))
-        title.ZIndex = 5
-        title.Font = Enum.Font.GothamBold
-        title.TextSize = 16
-        local close = button(window,"X",UDim2.fromOffset(32,30),UDim2.new(1,-40,0,8))
-        close.ZIndex = 5
+        window=make("Frame",{Name="Shell",Size=px(664,436),AnchorPoint=center,
+            Position=UDim2.fromScale(.5,.5),BackgroundColor3=white,BorderSizePixel=0},root)
+        round(window,15)
+        local frameEdge=edge(window,white,0,1.4)
+        local rim=tint(frameEdge,26,{{0,255,96,95},{.17,184,18,40},{.38,76,34,44},{.62,65,23,35},
+            {.83,214,23,44},{1,255,105,93}})
+        local base=tint(window,35,{{0,85,5,21},{.19,30,6,14},{.43,10,8,14},{.64,19,6,14},
+            {.88,84,3,19},{1,131,5,22}})
+        local backdrop=slab(window,"AnimatedBackdrop",0,0,664,436,white,1,1)
+        backdrop.ClipsDescendants=true
+        local top=slab(backdrop,"Glass",0,0,664,65,white,.18,8,15)
+        tint(top,10,{{0,40,6,16},{.28,19,10,16},{.64,12,10,15},{1,32,9,16}})
+        local divider=slab(window,"Divider",12,64,640,1,white,.12,4)
+        tint(divider,0,{{0,116,13,29},{.11,255,49,60},{.27,122,18,35},{.6,62,33,44},{1,109,16,32}})
+        local runner=tint(slab(divider,"RunningLight",0,0,640,1,rgb(255,177,149),0,2),
+            0,nil,{{0,1},{.37,1},{.49,.42},{.5,0},{.51,.42},{.63,1},{1,1}})
+        local title=text(window,options.Name,px(319,63))
+        title.TextTransparency=1
+        title.Position=px(0,0)
+        title.ZIndex=5
+        local shine=wordmark(title)
+        -- Decoracao isolada. Uma incompatibilidade visual nao bloqueia os controles.
+        local okFlow,errFlow=pcall(flow,backdrop,base,rim,shine,runner)
+        if not okFlow then issue("fundo",errFlow) end
+        local saveBadge=make("TextLabel",{Name="GlobalProfileStatus",Position=px(226,19),Size=px(93,26),
+            Font=Enum.Font.GothamBold,TextSize=11,Text="",TextColor3=white,
+            BackgroundTransparency=1,BorderSizePixel=0,Active=false,ZIndex=6},window)
+        local badgeColors={ok=rgb(150,238,199),wait=rgb(255,207,121),error=rgb(255,145,145),idle=rgb(216,192,201)}
+        local close,mark,outline,wash=button(window,"X",px(34,34),px(615,15))
+        mark.Visible=false
+        wash.Color=ColorSequence.new(rgb(79,14,28),rgb(45,11,20))
+        outline.Color=rgb(205,39,58)
+        symbol(close,"Close",8,8,rgb(255,121,128))
+        close.ZIndex=6
         activate(close,function()
             if options.CloseCallback then invoke(options.CloseCallback) else self:Destroy() end
         end)
-        navigation = make("Frame",{Position = UDim2.fromOffset(8,55),
-            Size = UDim2.new(0,140,1,-63),BackgroundTransparency = 1, ZIndex = 5},window)
-        make("UIListLayout",{Padding = UDim.new(0,6)},navigation)
-        content = make("Frame",{Position = UDim2.fromOffset(158,55),
-            Size = UDim2.new(1,-166,1,-63),BackgroundTransparency = 1, ZIndex = 5},window)
+        navigation=slab(window,"Navigation",14,78,154,344,white,1,5)
+        make("UIListLayout",{Padding=UDim.new(0,5),SortOrder=Enum.SortOrder.LayoutOrder},navigation)
+        content=slab(window,"Pages",182,78,474,344,white,1,5)
         local dragging, startMouse, startPosition
         title.Active = true
         on(title.InputBegan,function(input)
@@ -851,20 +1103,25 @@ do
             end
         end)
         -- Busca local. Os resultados navegam ate o controle sem acionar a funcao.
-        local searchWrap = make("Frame",{Name="QuickFind",Position=UDim2.fromOffset(336,9),
-            Size=UDim2.fromOffset(230,30),BackgroundColor3=Color3.fromRGB(12,7,12),
+        local searchWrap = make("Frame",{Name="QuickFind",Position=px(429,15),
+            Size=px(176,34),BackgroundColor3=rgb(21,15,22),
             BorderSizePixel=0,BackgroundTransparency=0.14,ZIndex=7},window)
-        round(searchWrap,7)
+        round(searchWrap,8)
+        symbol(searchWrap,"Find",9,8,rgb(206,174,184))
         make("UIStroke",{Color=Color3.fromRGB(128,41,56),Thickness=1,Transparency=0.36},searchWrap)
-        local query = make("TextBox",{Name="PanelSearch",Position=UDim2.fromOffset(10,0),Size=UDim2.new(1,-43,1,0),
+        local query = make("TextBox",{Name="PanelSearch",Position=px(34,0),Size=UDim2.new(1,-61,1,0),
             Text="",PlaceholderText="Buscar opção...",TextXAlignment=Enum.TextXAlignment.Left,
             ClearTextOnFocus=false, TextColor3=Color3.fromRGB(255,244,242),PlaceholderColor3=Color3.fromRGB(195,163,170),
             TextSize=13,Font=Enum.Font.GothamMedium,BackgroundTransparency=1,BorderSizePixel=0},searchWrap)
-        local clear = button(searchWrap,"×",UDim2.fromOffset(24,24),UDim2.new(1,-27,0,3))
+        local clear = button(searchWrap,"×",UDim2.fromOffset(24,24),UDim2.new(1,-27,0,5))
         clear.Visible = false
-        local undoButton = button(window,"Desfazer",UDim2.fromOffset(81,30),UDim2.fromOffset(247,9))
+        local undoButton,undoLabel=button(window,"Desfazer",px(96,34),px(323,15))
+        symbol(undoButton,"Undo",8,8,rgb(255,179,184))
+        undoLabel.Position=px(26,0)
+        undoLabel.Size=px(66,34)
+        undoLabel.TextSize=13
         undoButton.ZIndex=6
-        local results = make("ScrollingFrame",{Name="SearchResults",Position=UDim2.fromOffset(205,44),
+        local results = make("ScrollingFrame",{Name="SearchResults",Position=px(244,55),
             Size=UDim2.fromOffset(361,40),ScrollBarThickness=3,Visible=false,Active=true,
             ClipsDescendants=true,BorderSizePixel=0,BackgroundColor3=Color3.fromRGB(13,7,12),ZIndex=20},window)
         round(results,8)
@@ -882,9 +1139,7 @@ do
             for _,item in ipairs(tabs) do
                 local chosen=item.page==page
                 item.page.Visible=chosen
-                item.button.Font=chosen and Enum.Font.GothamBold or Enum.Font.Gotham
-                local tabGradient=item.button:FindFirstChildOfClass("UIGradient")
-                if tabGradient then tabGradient.Rotation=chosen and 15 or 65 end
+                item.paint(chosen)
             end
         end
         local function dismiss()
@@ -901,7 +1156,7 @@ do
             local accent=entry.accent
             accent.BackgroundColor3=Color3.fromRGB(255,42,65)
             task.delay(1.1,function()
-                if not closed and accent.Parent then accent.BackgroundColor3=Color3.new(0,0,0) end
+                if not closed and accent.Parent then accent.BackgroundColor3=rgb(101,38,57) end
             end)
         end
         local function searchPanel()
@@ -950,6 +1205,7 @@ do
             backdrop.Visible=show
             divider.Visible=show
             title.Visible=show
+            saveBadge.Visible=show
             close.Visible=show
             navigation.Visible=show
             content.Visible=show
@@ -963,27 +1219,57 @@ do
         local api = {}
         function api:MakeTab(settings)
             local page = make("ScrollingFrame",{Size = UDim2.fromScale(1,1),
-                BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 4, ScrollBarImageColor3 = Color3.new(0,0,0),
+                BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3, ScrollBarImageColor3 = rgb(229,40,64),
                 CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y,
                 Visible = #tabs == 0},content)
             make("UIListLayout",{Padding = UDim.new(0,6),SortOrder = Enum.SortOrder.LayoutOrder},page)
-            local selector = button(navigation,settings.Name,UDim2.new(1,0,0,34))
-            selector.BackgroundTransparency = 0
-            selector.BackgroundColor3 = Color3.new(1,1,1)
-            selector.Font = #tabs == 0 and Enum.Font.GothamBold or Enum.Font.Gotham
-            table.insert(tabs,{page = page,button = selector})
+            local selector,label,border,wash=button(navigation,settings.Name,px(154,38))
+            selector.LayoutOrder=#tabs+1
+            selector.AutoButtonColor=false
+            label.Position=px(39,0)
+            label.Size=px(113,38)
+            label.TextXAlignment=Enum.TextXAlignment.Left
+            label.TextSize=13
+            label.Text=({Inicio="Início",Configuracoes="Configurações",Aparencia="Aparência"})[settings.Name] or settings.Name
+            symbol(selector,settings.Name,11,10,rgb(255,205,204))
+            local rail=slab(selector,"Rail",1,9,3,20,rgb(255,224,208),0,4,2)
+            local hot=ColorSequence.new({ColorSequenceKeypoint.new(0,rgb(231,16,43)),
+                ColorSequenceKeypoint.new(.56,rgb(158,6,27)),ColorSequenceKeypoint.new(1,rgb(81,8,22))})
+            local cold=ColorSequence.new(rgb(27,18,25),rgb(15,11,18))
+            local over=ColorSequence.new(rgb(90,14,32),rgb(35,11,23))
+            local selected,hover=false,false
+            local function paint(chosen)
+                selected=chosen
+                wash.Rotation=8
+                wash.Color=chosen and hot or (hover and over or cold)
+                selector.BackgroundTransparency=chosen and .04 or (hover and .09 or .22)
+                border.Color=chosen and rgb(255,68,80) or (hover and rgb(210,48,69) or rgb(122,72,90))
+                border.Transparency=chosen and .15 or (hover and .38 or .77)
+                label.TextColor3=(chosen or hover) and white or rgb(226,212,220)
+                label.Font=chosen and Enum.Font.GothamBold or Enum.Font.GothamMedium
+                rail.Visible=chosen
+            end
+            if selector.MouseEnter and selector.MouseLeave then
+                on(selector.MouseEnter,function() hover=true paint(selected) end)
+                on(selector.MouseLeave,function() hover=false paint(selected) end)
+            end
+            paint(#tabs==0)
+            table.insert(tabs,{page=page,button=selector,paint=paint})
             activate(selector,function() dismiss() selectPage(page) end)
             local tab, order, cursorY = {}, 0, 0
             local function row(height, option, aliases)
                 order = order + 1
                 local r = make("Frame",{Size = UDim2.new(1,-7,0,height),
-                    BackgroundColor3 = Color3.fromRGB(9,8,11),BorderSizePixel = 0,
-                    LayoutOrder = order, BackgroundTransparency = 0.17},page)
-                round(r, 8)
-                make("UIStroke", {Color = Color3.new(0,0,0), Thickness = 1.5, Transparency = 0.05}, r)
-                local accent = make("Frame", {Size = UDim2.new(0,2,1,-16), Position = UDim2.fromOffset(0,8),
-                    BackgroundColor3 = Color3.new(0,0,0), BorderSizePixel = 0}, r)
-                round(accent, 2)
+                    BackgroundColor3=white,BorderSizePixel=0,LayoutOrder=order,BackgroundTransparency=.115},page)
+                round(r,10)
+                if settings.Name=="Inicio" and option then
+                    tint(r,17,{{0,46,13,26},{.36,26,13,22},{.7,29,10,20},{1,99,9,30}})
+                else
+                    tint(r,27,{{0,29,19,28},{.5,19,14,21},{1,23,12,21}})
+                end
+                local outline=edge(r,white,.42)
+                tint(outline,20,{{0,136,62,79},{.4,70,47,63},{.8,61,35,49},{1,115,31,51}})
+                local accent=slab(r,"Accent",0,8,2,height-16,rgb(101,38,57),0,2,2)
                 if option then
                     local titleText=settings.Name.."   /   "..option
                     catalog[#catalog+1]={page=page,offset=cursorY,accent=accent,title=titleText,
@@ -993,20 +1279,23 @@ do
                 return r
             end
             function tab:AddGameInfo()
-                local card = row(100,"Jogo atual","mapa place")
-                local fallback = text(card, "JOGO", UDim2.fromOffset(76,76))
-                fallback.Position = UDim2.fromOffset(12,12)
-                fallback.TextXAlignment = Enum.TextXAlignment.Center
-                local image = make("ImageLabel", {Size = UDim2.fromOffset(76,76),
-                    Position = UDim2.fromOffset(12,12), BackgroundTransparency = 1,
-                    Image = game.GameId > 0 and ("rbxthumb://type=GameIcon&id=" .. tostring(game.GameId) .. "&w=150&h=150") or ""}, card)
-                round(image,8)
-                local name = text(card, "Carregando nome do jogo...", UDim2.new(1,-112,0,48))
-                name.Position = UDim2.fromOffset(100,10)
-                name.TextWrapped = true
-                name.Font = Enum.Font.GothamBold
-                local ids = text(card, "Place: " .. tostring(game.PlaceId), UDim2.new(1,-112,0,26))
-                ids.Position = UDim2.fromOffset(100,62)
+                local card=row(110,"Jogo atual","mapa place")
+                local holder=slab(card,"Artwork",14,14,82,82,white,0,2,10)
+                tint(holder,55,{{0,153,10,33},{.54,64,4,20},{1,23,10,19}})
+                edge(holder,rgb(255,128,124),.62)
+                symbol(holder,"Aimbot",32,32,white)
+                local image=make("ImageLabel",{Size=UDim2.fromScale(1,1),ZIndex=5,BackgroundTransparency=1,
+                    Image=game.GameId>0 and ("rbxthumb://type=GameIcon&id="..tostring(game.GameId).."&w=150&h=150") or ""},holder)
+                round(image,10)
+                captionAt(card,"JOGO ATUAL",112,13,280,17,11,true,rgb(255,91,100))
+                local name=captionAt(card,"Carregando nome do jogo...",112,30,338,47,18,true,white)
+                name.TextWrapped=true
+                name.TextTruncate=Enum.TextTruncate.AtEnd
+                captionAt(card,"Place ID  "..tostring(game.PlaceId),112,78,330,18,12,false,rgb(200,183,195))
+                for i=1,3 do
+                    local s=stroke(card,403+i*10,29,409+i*10,15,5,ruby)
+                    s.BackgroundTransparency=.18*i
+                end
                 task.spawn(function()
                     local market = game:GetService("MarketplaceService")
                     local ok, info = pcall(function()
@@ -1020,10 +1309,20 @@ do
                     end
                 end)
             end
-            function tab:AddSection(s) text(row(28),s.Name) return self end
+            function tab:AddSection(s)
+                captionAt(row(30),s.Name,13,0,439,30,12,true,rgb(255,108,118))
+                return self
+            end
             function tab:AddParagraph(heading, body)
-                local label = text(row(76),heading .. "\n" .. body)
-                label.TextWrapped = true
+                local home=settings.Name=="Inicio"
+                local h=home and 72 or (46+16*math.max(2,math.ceil(#body/53)))
+                local card=row(h)
+                local x=home and 46 or 14
+                if home then symbol(card,heading=="Compatibilidade" and "Check" or "Info",14,12,rgb(255,80,94)) end
+                captionAt(card,heading,x,9,450-x,21,14,true,rgb(255,239,242))
+                local label=captionAt(card,body,x,31,450-x,h-35,13,false,rgb(204,188,199))
+                label.TextYAlignment=Enum.TextYAlignment.Top
+                label.TextWrapped=true
             end
             function tab:AddBind(s)
                 local r = row(40,s.Name,"tecla bind mouse atalho")
@@ -1085,24 +1384,23 @@ do
                 end}
             end
             function tab:AddToggle(s)
-                if controlDescriptions[s.Name] then self:AddParagraph("Sobre esta funcao", controlDescriptions[s.Name]) end
+                if controlDescriptions[s.Name] then self:AddParagraph("Sobre esta função", controlDescriptions[s.Name]) end
                 local r = row(40,s.Name)
                 text(r,s.Name,UDim2.new(1,-55,1,0))
-                local hit = button(r,"",UDim2.fromScale(1,1))
-                hit.BackgroundTransparency = 1
-                local box = make("TextLabel",{Position = UDim2.new(1,-34,0,8),
-                    Size = UDim2.fromOffset(24,24), BackgroundColor3 = Color3.fromRGB(63,29,39),
-                    Text = "", TextColor3 = Color3.new(1,1,1),TextSize = 18,
-                    Font = Enum.Font.GothamBold,BorderSizePixel = 0},hit)
-                round(box,4)
+                local hit,_,outline=button(r,"",UDim2.fromScale(1,1))
+                hit.BackgroundTransparency=1
+                outline.Transparency=1
+                local box=slab(hit,"Switch",411,10,40,20,rgb(63,37,48),0,2,10)
+                local knob=slab(box,"Thumb",3,3,14,14,white,0,3,7)
                 local key = settings.Name .. ":" .. s.Name
                 local saved = preferences[key]
                 local value = s.Default == true
                 if type(saved) == "boolean" then value = saved end
                 local function set(v)
                     value = v == true
-                    box.Text = value and "✓" or ""
-                    box.BackgroundColor3 = value and Color3.fromRGB(205,24,50) or Color3.fromRGB(63,29,39)
+                    box.BackgroundColor3=value and rgb(221,17,52) or rgb(65,47,60)
+                    knob.Position=px(value and 23 or 3,3)
+                    knob.BackgroundColor3=value and white or rgb(178,156,171)
                     invoke(s.Callback,value)
                     remember(key,value)
                 end
@@ -1121,9 +1419,10 @@ do
                 local more=button(r,"+",UDim2.fromOffset(26,23),UDim2.new(1,-36,0,4))
                 local gesture
                 local bar = button(r,"",UDim2.new(1,-20,0,18),UDim2.fromOffset(10,35))
-                local fill = make("Frame",{BackgroundColor3 = Color3.fromRGB(225,35,60),
+                local fill = make("Frame",{BackgroundColor3 = white,
                     BorderSizePixel = 0,Size = UDim2.new()},bar)
                 round(fill)
+                tint(fill,0,{{0,130,5,29},{.72,223,10,43},{1,255,79,84}})
                 local key = settings.Name .. ":" .. s.Name
                 local saved = preferences[key]
                 local value, sliding = type(saved) == "number" and saved == saved and math.abs(saved) < math.huge and saved or s.Default, false
@@ -1281,9 +1580,14 @@ do
                 label.Position = UDim2.fromOffset(10,3)
                 label.TextWrapped = true
                 label.TextSize = 12
-                statusChanged = function(message)
+                statusChanged = function(message,tag,kind)
                     if label.Parent then label.Text = message end
+                    if saveBadge.Parent then
+                        saveBadge.Text=tag
+                        saveBadge.TextColor3=badgeColors[kind] or badgeColors.idle
+                    end
                 end
+                statusChanged(status,badge,tone)
                 local field = make("TextBox", {Position = UDim2.fromOffset(10,50),
                     Size = UDim2.new(1,-20,0,73), BackgroundColor3 = Color3.fromRGB(20,9,13),
                     BorderSizePixel = 0, TextColor3 = Color3.new(1,1,1),
@@ -1310,19 +1614,19 @@ do
                 OrionLib:MakeNotification({Content = message, Time = 5})
             end
             function tab:AddButton(s)
-                if controlDescriptions[s.Name] then self:AddParagraph("Sobre esta acao", controlDescriptions[s.Name]) end
+                if controlDescriptions[s.Name] then self:AddParagraph("Sobre esta ação", controlDescriptions[s.Name]) end
                 local r = row(38,s.Name)
                 local b = button(r,s.Name,UDim2.fromScale(1,1))
                 activate(b,function() cancelBind() invoke(s.Callback) end)
             end
             return tab
         end
-        on(UIS.WindowFocusReleased, function()
-            if ready and not closed and dirty then saveNow() end
+        on(UIS.WindowFocusReleased,flushProfile)
+        on(player.OnTeleport,flushProfile)
+        on(Players.PlayerRemoving,function(leaving)
+            if leaving==player then flushProfile() end
         end)
-        on(player.OnTeleport, function()
-            if ready and not closed and dirty then saveNow() end
-        end)
+        if root.Destroying then on(root.Destroying,flushProfile) end
         self._initVisual = function()
             local visual = api:MakeTab({Name = "Aparencia"})
             visual:AddSection({Name = "PERSONALIZAR PAINEL"})
@@ -1351,7 +1655,7 @@ do
             visual:AddButton({Name = "Salvar configuracoes agora", Callback = function()
                 self:MakeNotification({Content = saveNow(true) and "Configuracoes salvas e verificadas." or "Nao foi possivel confirmar a gravacao local. Exporte o perfil.", Time = 5})
             end})
-            visual:AddParagraph("Configuracoes", "Perfil global nesta pasta. Se o jogo usar outra pasta, exporte e importe o perfil. O Ataque TP tambem salva o estado ligado.")
+            visual:AddParagraph("Configuracoes", "Um perfil para os jogos que usam a mesma pasta. Salvo ou Global confirma a revisão em disco. Só RAM indica que é preciso exportar. O Ataque TP também guarda o estado ligado.")
             visual:AddConfigProfile()
         end
         return api
@@ -2216,8 +2520,8 @@ local Window = OrionLib:MakeWindow({
 })
 local Home = Window:MakeTab({Name = "Inicio"})
 Home:AddGameInfo()
-Home:AddParagraph("Jogo atual", "Nome e icone identificados pelos IDs do Roblox. Isso identifica a experiencia, mas nao analisa suas mecanicas ou garante compatibilidade.")
-Home:AddParagraph("Compatibilidade", "Universal indica uso de personagens e camera padrao do Roblox. Funcoes de um jogo especifico precisam de integracao propria.")
+Home:AddParagraph("Identificação", "O Roblox fornece o nome e o ícone pelo ID da experiência. O painel não analisa as regras da partida.")
+Home:AddParagraph("Compatibilidade", "Funções universais usam a câmera e os personagens padrão do Roblox. Outras exigem integração com o jogo.")
 local ESP = Window:MakeTab({Name = "ESP", Icon = "rbxassetid://4483345998", PremiumOnly = false})
 ESP:AddSection({Name = "ESP | VISUAIS INDEPENDENTES"})
 ESP:AddParagraph("Alcance", "Sem limite de studs imposto pelo painel. Depende dos personagens replicados pelo Roblox. Linhas e textos aparecem dentro da tela.")
@@ -2396,7 +2700,7 @@ end
 local initialized, initError = pcall(startPanel)
 if not initialized then
     controller.Destroy()
-    error("[LKZ 3.8][inicializacao] " .. tostring(initError),0)
+    error("[LKZ 4.0][inicializacao] " .. tostring(initError),0)
 end
 
 -- Uma falha de registro da camera nao pode interromper a criacao das abas ou dos atalhos.
@@ -2417,7 +2721,7 @@ if OrionLib.StartOpening then
     local ok,err=pcall(OrionLib.StartOpening)
     if not ok then issue("abertura",err) end
 end
-print("[LKZ 3.8] Painel pronto.")
+print("[LKZ 4.0] Painel pronto.")
 if dirty then saveNow() end
 task.delay(1, retryProfile)
 -- Tenta novamente quando uma gravacao anterior falhou ou ficou pendente.
