@@ -1,9 +1,9 @@
--- LKZ Painel PC V4.0 - interface rubi, ondas animadas e perfil global.
+-- LKZ Painel PC V4.5 - perfil padrao atualizado, interface rubi preservada.
 -- Use somente em experiencias em que esses recursos sao autorizados.
 -- Opcional para pastas isoladas: cole o JSON de Aparencia > Exportar perfil
 -- entre os delimitadores abaixo. Usado somente onde ainda nao existe um perfil global.
 local portableProfile = [====[
-{"schema":2,"revision":76,"values":{"ESP:Transparencia do preenchimento":100,"ESP:bind:Atalho: ESP Skeleton":"None","ESP:RGB nos elementos ESP":true,"ESP:ESP Distancia":true,"Aimbot:Forca da mira":50,"Ataque TP:Duracao do clique direito":1,"ESP:bind:Atalho: ESP Distancia":"None","Aparencia:bind:Atalho: Animação de abertura":"None","ESP:bind:Atalho: ESP Name":"None","Ataque TP:Distancia do alvo":4,"Iluminação:Intensidade do brilho":40,"Iluminação:bind:Atalho: Brilho extra":"None","ESP:Velocidade RGB":10,"Ataque TP:Ignorar aliados no TP":true,"ESP:ESP Skeleton":true,"ESP:bind:Atalho: ESP Vida":"None","Aparencia:Poeira no fundo":true,"ESP:ESP Line":false,"Aimbot:Mostrar circulo FOV":false,"Aparencia:Velocidade da animacao":100,"Iluminação:Sempre de dia":false,"Iluminação:bind:Atalho: Sempre de dia":"None","Aimbot:bind:Segurar para mirar":"MouseButton2","ESP:bind:Atalho: Identificar aliado e inimigo":"None","ESP:Opacidade geral do ESP":100,"TP Jogadores:Distancia atras do jogador":5,"Iluminação:Brilho extra":false,"ESP:Ativar ESP RGB":true,"Aparencia:bind:Atalho: Poeira no fundo":"None","Aparencia:Escala do painel":100,"ESP:bind:Atalho: Ativar ESP RGB":"None","Aparencia:bind:Atalho: Animacao do fundo":"None","Aparencia:Animação de abertura":true,"Aimbot:Team check":false,"Aparencia:bind:Mostrar / ocultar janela":"Insert","Ataque TP:bind:Atalho: Ignorar aliados no TP":"None","Ataque TP:Intervalo entre tentativas":600,"Aimbot:Distancia maxima":0,"Ataque TP:bind:Atalho: Ativar ataque TP":"None","Aimbot:Ativar Aimbot":true,"Ataque TP:Ativar ataque TP":false,"ESP:ESP Name":true,"Aparencia:Animacao do fundo":true,"Aimbot:Raio do FOV":110,"ESP:Espessura das linhas ESP":1,"ESP:bind:Atalho: Ignorar aliados no ESP":"None","ESP:Ignorar aliados no ESP":false,"Aparencia:Quantidade de particulas":32,"ESP:Identificar aliado e inimigo":true,"ESP:bind:Atalho: ESP Line":"None","ESP:ESP Vida":false,"Aimbot:bind:Atalho: Mostrar circulo FOV":"None","Aimbot:bind:Atalho: Ativar Aimbot":"None","Aimbot:bind:Atalho: Team check":"None","ESP:bind:Atalho: RGB nos elementos ESP":"None","Aparencia:Cursor LKZ habilitado V2":true,"Aparencia:Tamanho do cursor LKZ V2":30},"count":57}
+{"count":60,"revision":46,"schema":2,"values":{"ESP:Transparencia do preenchimento":45,"ESP:bind:Atalho: ESP Skeleton":"None","ESP:RGB nos elementos ESP":true,"ESP:bind:Atalho: Ativar ESP RGB":"None","ESP:ESP Distancia":false,"Aimbot:Forca da mira":50,"Ataque TP:Duracao do clique direito":1,"ESP:bind:Atalho: ESP Distancia":"None","Aparencia:bind:Atalho: Animação de abertura":"None","Aparencia:Cursor LKZ habilitado V2":true,"ESP:bind:Atalho: ESP Name":"None","Ataque TP:Distancia do alvo":4,"Iluminação:Intensidade do brilho":40,"Iluminação:bind:Atalho: Brilho extra":"None","ESP:Velocidade RGB":12,"Aparencia:Animação de abertura":true,"Ataque TP:Ignorar aliados no TP":true,"Aparencia:bind:Atalho: Animacao do fundo":"None","Ataque TP:bind:Atalho: Ignorar aliados no TP":"None","ESP:ESP Skeleton":true,"ESP:bind:Atalho: ESP Vida":"None","Aparencia:Poeira no fundo":true,"ESP:ESP Line":false,"Aimbot:Mostrar circulo FOV":false,"Aparencia:Velocidade da animacao":100,"Aimbot:Ativar Aimbot":true,"Iluminação:bind:Atalho: Sempre de dia":"None","Aimbot:bind:Segurar para mirar":"MouseButton2","ESP:bind:Atalho: Identificar aliado e inimigo":"None","ESP:Opacidade geral do ESP":100,"TP Jogadores:Distancia atras do jogador":5,"Ataque TP:Ativar ataque TP":false,"ESP:Ativar ESP RGB":true,"ESP:bind:Atalho: Ignorar aliados no ESP":"None","Aparencia:Escala do painel":100,"Aparencia:Usar mouse personalizado LKZ":true,"Iluminação:Brilho extra":false,"ESP:Espessura das linhas ESP":1,"Aimbot:Team check":true,"Aparencia:bind:Mostrar / ocultar janela":"Insert","Aimbot:bind:Atalho: Ativar Aimbot":"None","Ataque TP:Intervalo entre tentativas":600,"Aimbot:Distancia maxima":0,"Aparencia:Animacao do fundo":true,"Aparencia:bind:Atalho: Poeira no fundo":"None","Aparencia:Quantidade de particulas":24,"Aimbot:bind:Atalho: Mostrar circulo FOV":"None","ESP:ESP Name":true,"ESP:Identificar aliado e inimigo":true,"Aimbot:Raio do FOV":150,"Ataque TP:bind:Atalho: Ativar ataque TP":"None","Iluminação:Sempre de dia":false,"ESP:bind:Atalho: RGB nos elementos ESP":"None","ESP:Ignorar aliados no ESP":false,"Aparencia:bind:Atalho: Usar mouse personalizado LKZ":"None","Aimbot:bind:Atalho: Team check":"None","Aparencia:Tamanho do cursor LKZ V2":30,"ESP:bind:Atalho: ESP Line":"None","Aparencia:Tamanho do mouse LKZ":30,"ESP:ESP Vida":false}}
 ]====]
 -- Orcamento de tempo reservado a decoracao. Nao limita a camera nem a posicao dos elementos.
 local perf = {menu=1/30, rgb=1/30, seconds=0, frames=0, streak=0, level=0}
@@ -208,6 +208,22 @@ if validRecord(cached) then
         end
         revision = math.max(revision+1,cached.revision)
         dirty = true
+    end
+end
+-- Aplica o novo preset uma unica vez tambem em instalacoes que ja tinham perfil.
+-- Depois da migracao, as alteracoes feitas pelo usuario continuam sendo salvas normalmente.
+local presetMarker = "LKZ:PresetPadrao_2026_12_19_aplicado"
+if preferences[presetMarker] ~= true then
+    local preset = decode(portableProfile)
+    if preset and validRecord(preset) then
+        for key, value in pairs(preset.values) do
+            preferences[key] = value
+        end
+        preferences[presetMarker] = true
+        revision = revision + 1
+        dirty = true
+        edits = {}
+        writeShared(cacheKey,{schema=2, revision=revision, values=table.clone(preferences), dirty=true, edits={}})
     end
 end
 local function report()
@@ -2757,7 +2773,7 @@ Aim:AddToggle({Name = "Ativar Aimbot", Default = false, Callback = function(v)
     if circle then circle.Visible = state.aim and state.showFOV end
 end})
 aimInput = Aim:AddBind({Name = "Segurar para mirar", Default = "MouseButton2"})
-Aim:AddToggle({Name = "Team check", Default = false, Callback = function(v) state.teamCheck = v end})
+Aim:AddToggle({Name = "Team check", Default = true, Callback = function(v) state.teamCheck = v end})
 Aim:AddSlider({Name = "Distancia maxima", Min = 0, Max = 5000, Default = 0,
     Increment = 50, ValueName = "studs (0 = sem limite)", Callback = function(v) state.maxDistance = v end})
 Aim:AddToggle({Name = "Mostrar circulo FOV", Default = true, Callback = function(v)
