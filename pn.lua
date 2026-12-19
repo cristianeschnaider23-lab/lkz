@@ -436,6 +436,9 @@ do
     local cursorEnabled, cursorSize = true, 30
     local cursorGui, cursorImage = nil, nil
     local originalMouseIconEnabled = nil
+    local cursorAuraEnabled, lastAuraPosition, lastAuraTime = true, nil, 0
+    local activeAuraParticles = {}
+    local auraParticleLimit = 14
     local function refreshCustomCursor()
         -- O cursor e independente da janela: continua visivel durante o jogo
         -- mesmo quando o painel e ocultado pelo atalho Insert.
@@ -457,6 +460,7 @@ do
         cursorEnabled = false
         refreshCustomCursor()
         if cursorGui then cursorGui:Destroy() cursorGui = nil cursorImage = nil end
+        table.clear(activeAuraParticles)
         if originalMouseIconEnabled ~= nil then
             pcall(function() UIS.MouseIconEnabled = originalMouseIconEnabled end)
             originalMouseIconEnabled = nil
@@ -1125,12 +1129,63 @@ do
             ScaleType=Enum.ScaleType.Fit, Size=UDim2.fromOffset(cursorSize,cursorSize),
             Position=UDim2.fromOffset(0,0), AnchorPoint=Vector2.new(0,0),
             Active=false, Selectable=false, ZIndex=999}, cursorGui)
+        local function emitCursorAura(position)
+            if not cursorAuraEnabled or not cursorGui or not cursorGui.Enabled then return end
+            local now = os.clock()
+            if now - lastAuraTime < 0.045 then return end
+            lastAuraTime = now
+            local alive = 0
+            for i = #activeAuraParticles, 1, -1 do
+                local particle = activeAuraParticles[i]
+                if not particle or not particle.Parent then
+                    table.remove(activeAuraParticles, i)
+                else
+                    alive = alive + 1
+                end
+            end
+            if alive >= auraParticleLimit then return end
+            -- Duas particulas pequenas criam um rastro escuro discreto, sem cobrir a mira.
+            local count = math.min(2, auraParticleLimit - alive)
+            for i = 1, count do
+                local jitter = Vector2.new(math.random(-4,4), math.random(-4,4))
+                local diameter = math.random(5,8)
+                local particle = make("Frame", {
+                    Name="CursorAuraParticle", AnchorPoint=Vector2.new(0.5,0.5),
+                    Position=UDim2.fromOffset(position.X + jitter.X, position.Y + jitter.Y),
+                    Size=UDim2.fromOffset(diameter,diameter), BackgroundColor3=Color3.fromRGB(5,3,8),
+                    BackgroundTransparency=0.30, BorderSizePixel=0, ZIndex=997,
+                    Active=false, Selectable=false
+                }, cursorGui)
+                make("UICorner", {CornerRadius=UDim.new(1,0)}, particle)
+                table.insert(activeAuraParticles, particle)
+                local tween = game:GetService("TweenService"):Create(particle,
+                    TweenInfo.new(0.23, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+                        Position=UDim2.fromOffset(position.X + jitter.X * 1.8, position.Y + jitter.Y * 1.8 + 5),
+                        Size=UDim2.fromOffset(diameter + 7, diameter + 7),
+                        BackgroundTransparency=1
+                    })
+                tween:Play()
+                task.delay(0.26,function()
+                    for index,item in ipairs(activeAuraParticles) do
+                        if item == particle then table.remove(activeAuraParticles,index) break end
+                    end
+                    if particle and particle.Parent then particle:Destroy() end
+                end)
+            end
+        end
         on(game:GetService("RunService").RenderStepped,function()
             refreshCustomCursor()
             if cursorEnabled and cursorGui and cursorGui.Enabled and cursorImage then
                 local mouse=UIS:GetMouseLocation()
+                -- Rastro so nasce quando ha movimento, mantendo o cursor limpo quando parado.
+                if lastAuraPosition == nil or (mouse-lastAuraPosition).Magnitude >= 2 then
+                    emitCursorAura(mouse)
+                    lastAuraPosition = mouse
+                end
                 -- Compensa a margem transparente da arte para manter a ponta no clique.
                 cursorImage.Position=UDim2.fromOffset(mouse.X-cursorSize*0.13,mouse.Y-cursorSize*0.07)
+            else
+                lastAuraPosition = nil
             end
         end)
         window=make("Frame",{Name="Shell",Size=px(664,436),AnchorPoint=center,
@@ -1768,6 +1823,17 @@ do
                     if cursorImage then cursorImage.Size=UDim2.fromOffset(cursorSize,cursorSize) end
                 end})
             visual:AddParagraph("Mouse LKZ","O cursor personalizado permanece ativo durante o jogo, mesmo com o painel oculto. Desative a opcao acima para voltar ao cursor padrao do Roblox.")
+            visual:AddSection({Name="AURA DO MOUSE"})
+            visual:AddToggle({Name="Aura preta do mouse",Default=true,Callback=function(v)
+                cursorAuraEnabled=v==true
+                if not cursorAuraEnabled then
+                    for _,particle in ipairs(activeAuraParticles) do
+                        if particle and particle.Parent then particle:Destroy() end
+                    end
+                    table.clear(activeAuraParticles)
+                end
+            end})
+            visual:AddParagraph("Rastro suave","Uma aura preta discreta acompanha o movimento do cursor e desaparece rapidamente. O efeito e leve e nao cobre o centro da mira.")
             visual:AddToggle({Name = "Animacao do fundo", Default = true, Callback = function(v) animationEnabled = v end})
             visual:AddToggle({Name = "Poeira no fundo", Default = true, Callback = function(v) dustEnabled = v end})
             visual:AddSlider({Name = "Quantidade de particulas", Min = 0, Max = 32, Default = 24,
