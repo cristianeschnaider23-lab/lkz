@@ -454,7 +454,11 @@ do
     local originalMouseIconEnabled = nil
     local cursorAuraEnabled, lastAuraPosition, lastAuraTime = true, nil, 0
     local activeAuraParticles = {}
-    local auraParticleLimit = 14
+    -- Textura suave de fumaca (exemplo de particula documentado pelo Roblox).
+    local auraSmokeTexture = "rbxassetid://3845808160"
+    local auraParticleLimit = 20
+    local auraSpawnInterval = 0.032
+    local auraLifetime = 0.46
     local function refreshCustomCursor()
         -- O cursor e independente da janela: continua visivel durante o jogo
         -- mesmo quando o painel e ocultado pelo atalho Insert.
@@ -1145,45 +1149,72 @@ do
             ScaleType=Enum.ScaleType.Fit, Size=UDim2.fromOffset(cursorSize,cursorSize),
             Position=UDim2.fromOffset(0,0), AnchorPoint=Vector2.new(0,0),
             Active=false, Selectable=false, ZIndex=999}, cursorGui)
-        local function emitCursorAura(position)
+        local function emitCursorAura(position, movement)
             if not cursorAuraEnabled or not cursorGui or not cursorGui.Enabled then return end
             local now = os.clock()
-            if now - lastAuraTime < 0.045 then return end
+            if now - lastAuraTime < auraSpawnInterval then return end
             lastAuraTime = now
-            local alive = 0
+
+            -- Limite rigido: o efeito nunca acumula objetos sem controlo.
             for i = #activeAuraParticles, 1, -1 do
                 local particle = activeAuraParticles[i]
                 if not particle or not particle.Parent then
                     table.remove(activeAuraParticles, i)
-                else
-                    alive = alive + 1
                 end
             end
-            if alive >= auraParticleLimit then return end
-            -- Duas particulas pequenas criam um rastro escuro discreto, sem cobrir a mira.
-            local count = math.min(2, auraParticleLimit - alive)
-            for i = 1, count do
-                local jitter = Vector2.new(math.random(-4,4), math.random(-4,4))
-                local diameter = math.random(5,8)
-                local particle = make("Frame", {
-                    Name="CursorAuraParticle", AnchorPoint=Vector2.new(0.5,0.5),
-                    Position=UDim2.fromOffset(position.X + jitter.X, position.Y + jitter.Y),
-                    Size=UDim2.fromOffset(diameter,diameter), BackgroundColor3=Color3.fromRGB(5,3,8),
-                    BackgroundTransparency=0.30, BorderSizePixel=0, ZIndex=997,
-                    Active=false, Selectable=false
+            if #activeAuraParticles >= auraParticleLimit then return end
+
+            local direction = Vector2.new(0, -1)
+            if movement and movement.Magnitude > 0.01 then
+                direction = -movement.Unit
+            end
+            local side = Vector2.new(-direction.Y, direction.X)
+            local puffCount = (#activeAuraParticles % 4 == 0 and 2 or 1)
+            for puffIndex = 1, puffCount do
+                if #activeAuraParticles >= auraParticleLimit then break end
+
+                -- Variacao de escala, opacidade e deslocamento evita um rastro de bolinhas iguais.
+                local scale = math.random(13, 21)
+                local spread = math.random(-5, 5)
+                local sideOffset = side * spread
+                local startOffset = direction * math.random(-2, 5) + sideOffset
+                local drift = direction * math.random(8, 15) + side * math.random(-9, 9)
+                local start = position + startOffset
+                local finish = start + drift
+                local life = auraLifetime + math.random(-5, 7) / 100
+                local particle = make("ImageLabel", {
+                    Name="LKZ_BlackSmokePuff",
+                    BackgroundTransparency=1,
+                    BorderSizePixel=0,
+                    Image=auraSmokeTexture,
+                    ImageColor3=Color3.fromRGB(math.random(3, 13), math.random(3, 11), math.random(5, 16)),
+                    ImageTransparency=0.34 + math.random(0, 12) / 100,
+                    ScaleType=Enum.ScaleType.Fit,
+                    AnchorPoint=Vector2.new(0.5, 0.5),
+                    Position=UDim2.fromOffset(start.X, start.Y),
+                    Size=UDim2.fromOffset(scale, scale),
+                    Rotation=math.random(0, 359),
+                    ZIndex=996,
+                    Active=false,
+                    Selectable=false
                 }, cursorGui)
-                make("UICorner", {CornerRadius=UDim.new(1,0)}, particle)
                 table.insert(activeAuraParticles, particle)
+
+                local endScale = scale * (1.75 + math.random(0, 45) / 100)
                 local tween = game:GetService("TweenService"):Create(particle,
-                    TweenInfo.new(0.23, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-                        Position=UDim2.fromOffset(position.X + jitter.X * 1.8, position.Y + jitter.Y * 1.8 + 5),
-                        Size=UDim2.fromOffset(diameter + 7, diameter + 7),
-                        BackgroundTransparency=1
+                    TweenInfo.new(life, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+                        Position=UDim2.fromOffset(finish.X, finish.Y),
+                        Size=UDim2.fromOffset(endScale, endScale * (0.86 + math.random(0, 20) / 100)),
+                        ImageTransparency=1,
+                        Rotation=particle.Rotation + math.random(-45, 45)
                     })
                 tween:Play()
-                task.delay(0.26,function()
-                    for index,item in ipairs(activeAuraParticles) do
-                        if item == particle then table.remove(activeAuraParticles,index) break end
+                task.delay(life + 0.04, function()
+                    for index, item in ipairs(activeAuraParticles) do
+                        if item == particle then
+                            table.remove(activeAuraParticles, index)
+                            break
+                        end
                     end
                     if particle and particle.Parent then particle:Destroy() end
                 end)
@@ -1193,11 +1224,12 @@ do
             refreshCustomCursor()
             if cursorEnabled and cursorGui and cursorGui.Enabled and cursorImage then
                 local mouse=UIS:GetMouseLocation()
-                -- Rastro so nasce quando ha movimento, mantendo o cursor limpo quando parado.
-                if lastAuraPosition == nil or (mouse-lastAuraPosition).Magnitude >= 2 then
-                    emitCursorAura(mouse)
-                    lastAuraPosition = mouse
+                local movement = lastAuraPosition and (mouse - lastAuraPosition) or Vector2.zero
+                -- Emissao proporcional ao movimento; cursor fica limpo quando o jogador para.
+                if movement.Magnitude >= 1.5 then
+                    emitCursorAura(mouse, movement)
                 end
+                lastAuraPosition = mouse
                 -- Compensa a margem transparente da arte para manter a ponta no clique.
                 cursorImage.Position=UDim2.fromOffset(mouse.X-cursorSize*0.13,mouse.Y-cursorSize*0.07)
             else
@@ -1849,7 +1881,7 @@ do
                     table.clear(activeAuraParticles)
                 end
             end})
-            visual:AddParagraph("Rastro suave","Uma aura preta discreta acompanha o movimento do cursor e desaparece rapidamente. O efeito e leve e nao cobre o centro da mira.")
+            visual:AddParagraph("Fumaca negra","Nuvens de fumaca preta se soltam do cursor, se expandem e se desfazem suavemente em menos de meio segundo. O efeito acompanha apenas o movimento, fica atras do cursor e tem limite de particulas para preservar a fluidez.")
             visual:AddToggle({Name = "Animacao do fundo", Default = true, Callback = function(v) animationEnabled = v end})
             visual:AddToggle({Name = "Poeira no fundo", Default = true, Callback = function(v) dustEnabled = v end})
             visual:AddSlider({Name = "Quantidade de particulas", Min = 0, Max = 32, Default = 24,
