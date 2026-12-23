@@ -3556,11 +3556,16 @@ do
                 positionCaption.Text="POSIÇÃO  ‹  "..(positionNames[selectedPosition] or "ACIMA").."  ›"
 
                 local opacity=1-math.clamp(sharedState.espOpacity or 1,0,1)
-                namePreview.TextTransparency=opacity*.45
-                identifyPreview.TextTransparency=opacity*.45
-                distancePreview.TextTransparency=opacity*.45
-                healthValuePreview.TextTransparency=opacity*.45
-                frame.Visible=frame.Visible
+                namePreview.TextTransparency=opacity
+                identifyPreview.TextTransparency=opacity
+                distancePreview.TextTransparency=opacity
+                healthValuePreview.TextTransparency=opacity
+                healthBarPreview.BackgroundTransparency=opacity
+                healthFillPreview.BackgroundTransparency=opacity
+                tracerPreview.BackgroundTransparency=opacity
+                for _,line in ipairs(skeletonLines) do
+                    line.BackgroundTransparency=opacity
+                end
             end
 
             local function updatePosition()
@@ -5510,11 +5515,11 @@ do
         if side=="Left" then
             x=point.X-47
             v.bar.Size=UDim2.fromOffset(5,64)
-            v.hp.Position=UDim2.fromOffset(point.X-100,point.Y)
+            v.hp.Position=UDim2.fromOffset(point.X-115,point.Y)
         elseif side=="Right" then
             x=point.X+47
             v.bar.Size=UDim2.fromOffset(5,64)
-            v.hp.Position=UDim2.fromOffset(point.X+100,point.Y)
+            v.hp.Position=UDim2.fromOffset(point.X+115,point.Y)
         elseif side=="Top" then
             y=point.Y-41
             v.bar.Size=UDim2.fromOffset(64,5)
