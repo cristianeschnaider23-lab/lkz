@@ -3520,7 +3520,10 @@ do
                 if not frame or not frame.Parent then return end
 
                 namePreview.Visible=sharedState.names==true
-                identifyPreview.Visible=sharedState.identify==true
+                identifyPreview.Visible=sharedState.identify==true and (
+                    sharedState.esp==true or sharedState.skeleton==true or sharedState.tracer==true
+                    or sharedState.names==true or sharedState.health==true or sharedState.distance==true
+                )
                 distancePreview.Visible=sharedState.distance==true
                 healthBarPreview.Visible=sharedState.health==true
                 healthValuePreview.Visible=sharedState.health==true
@@ -3537,7 +3540,9 @@ do
                 for _,line in ipairs(skeletonLines) do
                     line.Visible=sharedState.skeleton==true
                     line.BackgroundColor3=skeletonColor
+                    line.Size=UDim2.fromOffset(line.Size.X.Offset,math.max(1,sharedState.lineThickness or 2))
                 end
+                tracerPreview.Size=UDim2.fromOffset(1,math.max(1,sharedState.lineThickness or 2))
 
                 placeDemoText(namePreview,sharedLayout.name or "Top",0,126)
                 placeDemoText(identifyPreview,sharedLayout.identify or "Top",1,100)
@@ -6466,6 +6471,7 @@ local function startPanel()
         ValueName = "px",
         Callback = function(v)
             state.lineThickness = v
+            pcall(refreshLayoutPreview)
         end
     })
 
