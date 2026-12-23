@@ -3,7 +3,7 @@
 -- Opcional para pastas isoladas: cole o JSON de Aparencia > Exportar perfil
 -- entre os delimitadores abaixo. Usado somente onde ainda nao existe perfil da conta.
 -- Versao desta compilacao: mantenha este numero igual ao version.txt em cada publicacao.
-local LKZ_BUILD_VERSION = "1.0.10"
+local LKZ_BUILD_VERSION = "1.0.11"
 local portableProfile = [====[
 {"count":60,"revision":46,"schema":2,"values":{"ESP:Transparencia do preenchimento":45,"ESP:bind:Atalho: ESP Skeleton":"None","ESP:RGB nos elementos ESP":true,"ESP:bind:Atalho: Ativar ESP RGB":"None","ESP:ESP Distancia":false,"Aimbot:Forca da mira":50,"Ataque TP:Duracao do clique direito":1,"ESP:bind:Atalho: ESP Distancia":"None","Aparencia:bind:Atalho: Animação de abertura":"None","Aparencia:Cursor LKZ habilitado V2":true,"ESP:bind:Atalho: ESP Name":"None","Ataque TP:Distancia do alvo":4,"Iluminação:Intensidade do brilho":40,"Iluminação:bind:Atalho: Brilho extra":"None","ESP:Velocidade RGB":12,"Aparencia:Animação de abertura":true,"Ataque TP:Ignorar aliados no TP":true,"Aparencia:bind:Atalho: Animacao do fundo":"None","Ataque TP:bind:Atalho: Ignorar aliados no TP":"None","ESP:ESP Skeleton":true,"ESP:bind:Atalho: ESP Vida":"None","Aparencia:Poeira no fundo":true,"ESP:ESP Line":false,"Aimbot:Mostrar circulo FOV":false,"Aparencia:Velocidade da animacao":100,"Aimbot:Ativar Aimbot":true,"Iluminação:bind:Atalho: Sempre de dia":"None","Aimbot:bind:Segurar para mirar":"MouseButton2","Aimbot:bind:Atalho: Identificar aliado e inimigo":"None","ESP:Opacidade geral do ESP":100,"TP Jogadores:Distancia atras do jogador":5,"Ataque TP:Ativar ataque TP":false,"ESP:Ativar ESP RGB":true,"ESP:bind:Atalho: Ignorar aliados no ESP":"None","Aparencia:Escala do painel":100,"Aparencia:Usar mouse personalizado LKZ":true,"Iluminação:Brilho extra":false,"ESP:Espessura das linhas ESP":1,"Aimbot:Team check":true,"Aparencia:bind:Mostrar / ocultar janela":"Insert","Aimbot:bind:Atalho: Ativar Aimbot":"None","Ataque TP:Intervalo entre tentativas":600,"Aimbot:Distancia maxima":0,"Aparencia:Animacao do fundo":true,"Aparencia:bind:Atalho: Poeira no fundo":"None","Aparencia:Quantidade de particulas":24,"Aimbot:bind:Atalho: Mostrar circulo FOV":"None","ESP:ESP Name":true,"ESP:Identificar aliado e inimigo":true,"Aimbot:Raio do FOV":150,"Ataque TP:bind:Atalho: Ativar ataque TP":"None","Iluminação:Sempre de dia":false,"ESP:bind:Atalho: RGB nos elementos ESP":"None","ESP:Ignorar aliados no ESP":false,"Aparencia:bind:Atalho: Usar mouse personalizado LKZ":"None","Aimbot:bind:Atalho: Team check":"None","Aparencia:Tamanho do cursor LKZ V2":30,"ESP:bind:Atalho: ESP Line":"None","Aparencia:Tamanho do mouse LKZ":30,"ESP:ESP Vida":false}}
 ]====]
@@ -5240,10 +5240,229 @@ do
             on(root.Destroying,flushProfile)
         end
 
+        -- LKZ COLOR THEMES: recolore apenas os tons vermelhos da interface.
+        -- Preto, branco, cinza e cores funcionais (ex.: verde de aliado/vida) permanecem intactos.
+        local panelThemeKey = "Aparencia:Paleta de cores"
+        local panelThemePresets = {
+            {name="Vermelho LKZ", hue=0.995},
+            {name="Roxo Neon", hue=0.765},
+            {name="Rosa Neon", hue=0.925},
+            {name="Magenta", hue=0.835},
+            {name="Verde Matrix", hue=0.365},
+            {name="Azul Eletrico", hue=0.615},
+            {name="Ciano Ice", hue=0.515},
+            {name="Turquesa", hue=0.465},
+            {name="Laranja Fusion", hue=0.075},
+            {name="Dourado Chrome", hue=0.125},
+            {name="Indigo", hue=0.685}
+        }
+
+        local panelThemeLookup = {}
+        for _,preset in ipairs(panelThemePresets) do
+            panelThemeLookup[preset.name]=preset
+        end
+
+        local savedPanelTheme=preferences[panelThemeKey]
+        local activePanelTheme=panelThemeLookup[savedPanelTheme] and savedPanelTheme or "Vermelho LKZ"
+        local panelThemeRegistry=setmetatable({}, {__mode="k"})
+        local panelThemeRootConnection=nil
+
+        local function mapPanelThemeColor(color,hue)
+            local originalHue,saturation,value=color:ToHSV()
+
+            -- Tons muito escuros ou pouco saturados são tratados como preto/cinza.
+            if saturation<.20 or value<.12 then return color end
+
+            -- Só recolore vermelho, vinho, coral e rosa-avermelhado.
+            if originalHue>.105 and originalHue<.91 then return color end
+
+            local offset=originalHue>.5 and originalHue-1 or originalHue
+            local targetHue=(hue+math.clamp(offset*.18,-.014,.014))%1
+            return Color3.fromHSV(targetHue,saturation,value)
+        end
+
+        local function mapPanelThemeValue(value,hue)
+            if typeof(value)=="Color3" then
+                return mapPanelThemeColor(value,hue)
+            end
+
+            if typeof(value)=="ColorSequence" then
+                local points={}
+                for i,keypoint in ipairs(value.Keypoints) do
+                    points[i]=ColorSequenceKeypoint.new(
+                        keypoint.Time,
+                        mapPanelThemeColor(keypoint.Value,hue)
+                    )
+                end
+                return ColorSequence.new(points)
+            end
+
+            return value
+        end
+
+        local function samePanelThemeValue(a,b)
+            local kind=typeof(a)
+            if kind~=typeof(b) then return false end
+            if kind=="Color3" then return a==b end
+
+            if kind=="ColorSequence" then
+                local first,second=a.Keypoints,b.Keypoints
+                if #first~=#second then return false end
+                for i=1,#first do
+                    if first[i].Time~=second[i].Time or first[i].Value~=second[i].Value then
+                        return false
+                    end
+                end
+                return true
+            end
+
+            return a==b
+        end
+
+        local function trackPanelThemeObject(object)
+            if panelThemeRegistry[object] then return end
+
+            local properties={}
+            if object:IsA("UIStroke") then
+                properties={"Color"}
+            elseif object:IsA("UIGradient") then
+                properties={"Color"}
+            elseif object:IsA("GuiObject") then
+                properties={
+                    "BackgroundColor3",
+                    "BorderColor3",
+                    "TextColor3",
+                    "TextStrokeColor3",
+                    "ImageColor3",
+                    "ScrollBarImageColor3",
+                    "PlaceholderColor3",
+                    "CursorColor3"
+                }
+            else
+                return
+            end
+
+            local records={}
+            panelThemeRegistry[object]=records
+
+            for _,property in ipairs(properties) do
+                local ok,original=pcall(function()
+                    return object[property]
+                end)
+
+                if ok and (typeof(original)=="Color3" or typeof(original)=="ColorSequence") then
+                    local record={original=original,lastApplied=nil}
+                    records[property]=record
+
+                    on(object:GetPropertyChangedSignal(property),function()
+                        local readOK,current=pcall(function()
+                            return object[property]
+                        end)
+                        if not readOK then return end
+
+                        -- Ignora o evento gerado pela própria aplicação do tema.
+                        if record.lastApplied~=nil and samePanelThemeValue(current,record.lastApplied) then
+                            return
+                        end
+
+                        -- Atualizações posteriores do painel continuam herdando o tema atual.
+                        record.original=current
+                        local palette=panelThemeLookup[activePanelTheme]
+                        local recolored=mapPanelThemeValue(current,palette.hue)
+
+                        if not samePanelThemeValue(current,recolored) then
+                            record.lastApplied=recolored
+                            pcall(function()
+                                object[property]=recolored
+                            end)
+                        else
+                            record.lastApplied=nil
+                        end
+                    end)
+                end
+            end
+
+            local palette=panelThemeLookup[activePanelTheme]
+            for property,record in pairs(records) do
+                local recolored=mapPanelThemeValue(record.original,palette.hue)
+                record.lastApplied=recolored
+                pcall(function()
+                    object[property]=recolored
+                end)
+            end
+        end
+
+        local function applyPanelTheme(name)
+            local palette=panelThemeLookup[name] or panelThemeLookup["Vermelho LKZ"]
+            activePanelTheme=palette.name
+
+            if not root then return false end
+
+            if not panelThemeRootConnection then
+                panelThemeRootConnection=on(root.DescendantAdded,trackPanelThemeObject)
+            end
+
+            trackPanelThemeObject(root)
+            for _,object in ipairs(root:GetDescendants()) do
+                trackPanelThemeObject(object)
+            end
+
+            -- Reaplica a partir das cores originais, sem acumular conversões.
+            for object,records in pairs(panelThemeRegistry) do
+                if object==root or (object.Parent and object:IsDescendantOf(root)) then
+                    for property,record in pairs(records) do
+                        local recolored=mapPanelThemeValue(record.original,palette.hue)
+                        record.lastApplied=recolored
+                        pcall(function()
+                            object[property]=recolored
+                        end)
+                    end
+                end
+            end
+
+            return true
+        end
+
+        local function setPanelTheme(name)
+            if not panelThemeLookup[name] then return false end
+            activePanelTheme=name
+            applyPanelTheme(name)
+            remember(panelThemeKey,name)
+
+            if ready and not importing then
+                OrionLib:MakeNotification({
+                    Content="Tema aplicado: "..name,
+                    Time=3
+                })
+            end
+
+            return true
+        end
+
+        configSetters[panelThemeKey]=function(value)
+            return setPanelTheme(value)
+        end
+
         self._initVisual = function()
             local visual = api:MakeTab({Name = "Aparencia"})
 
             visual:AddSection({Name = "PERSONALIZAR PAINEL"})
+
+            visual:AddSection({Name = "TEMAS DE CORES"})
+            visual:AddParagraph(
+                "Paletas LKZ",
+                "Escolha uma paleta para os detalhes vermelhos do painel, das abas, dos textos, dos gradientes e da janela R6. Preto, branco, cinza e cores funcionais ficam preservados. A escolha e salva no perfil da sua conta."
+            )
+
+            for _,preset in ipairs(panelThemePresets) do
+                local themeName=preset.name
+                visual:AddButton({
+                    Name="Tema • "..themeName,
+                    Callback=function()
+                        setPanelTheme(themeName)
+                    end
+                })
+            end
 
             visual:AddBind({
                 Name = "Mostrar / ocultar janela",
@@ -5438,6 +5657,9 @@ do
         if self._initVisual then
             self._initVisual()
         end
+
+        -- Restaura a paleta salva antes de mostrar o painel.
+        applyPanelTheme(activePanelTheme)
 
         window.Visible = true
         root.Enabled = true
