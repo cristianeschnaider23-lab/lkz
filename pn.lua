@@ -3109,6 +3109,7 @@ do
 
             local frameWidth, frameHeight = 306, 420
             local canvasWidth, canvasHeight = 290, 250
+            local previewWorkspace=game:GetService("Workspace")
             local currentElementIndex = 1
 
             local elements = {
@@ -3552,7 +3553,7 @@ do
                 elementCaption.Text="ELEMENTO  ‹  "..selected.name.."  ›"
                 positionCaption.Text="POSIÇÃO  ‹  "..(positionNames[selectedPosition] or "ACIMA").."  ›"
 
-                local opacity=1-(1-math.clamp(sharedState.espOpacity or 1,0,1))
+                local opacity=1-math.clamp(sharedState.espOpacity or 1,0,1)
                 namePreview.TextTransparency=opacity*.45
                 identifyPreview.TextTransparency=opacity*.45
                 distancePreview.TextTransparency=opacity*.45
@@ -3562,7 +3563,7 @@ do
 
             local function updatePosition()
                 if not frame or not frame.Parent or not window then return end
-                local camera=Workspace.CurrentCamera
+                local camera=previewWorkspace.CurrentCamera
                 local viewport=camera and camera.ViewportSize
                 if not viewport then return end
 
@@ -3618,16 +3619,15 @@ do
 
             activate(resetButton,function()
                 for _,entry in ipairs(elements) do
-                    applyPosition(entry.key,"Top")
+                    applyPosition(entry.key,entry.key=="tracer" and "Bottom" or "Top")
                 end
-                applyPosition("tracer","Bottom")
                 refresh()
             end)
 
             on(window:GetPropertyChangedSignal("AbsolutePosition"),updatePosition)
             on(window:GetPropertyChangedSignal("AbsoluteSize"),updatePosition)
-            if Workspace.CurrentCamera then
-                on(Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"),updatePosition)
+            if previewWorkspace.CurrentCamera then
+                on(previewWorkspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"),updatePosition)
             end
 
             r6PreviewUpdatePosition=updatePosition
