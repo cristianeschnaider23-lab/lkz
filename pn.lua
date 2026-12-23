@@ -3,7 +3,7 @@
 -- Opcional para pastas isoladas: cole o JSON de Aparencia > Exportar perfil
 -- entre os delimitadores abaixo. Usado somente onde ainda nao existe perfil da conta.
 -- Versao desta compilacao: mantenha este numero igual ao version.txt em cada publicacao.
-local LKZ_BUILD_VERSION = "1.0.8"
+local LKZ_BUILD_VERSION = "1.0.9"
 local portableProfile = [====[
 {"count":60,"revision":46,"schema":2,"values":{"ESP:Transparencia do preenchimento":45,"ESP:bind:Atalho: ESP Skeleton":"None","ESP:RGB nos elementos ESP":true,"ESP:bind:Atalho: Ativar ESP RGB":"None","ESP:ESP Distancia":false,"Aimbot:Forca da mira":50,"Ataque TP:Duracao do clique direito":1,"ESP:bind:Atalho: ESP Distancia":"None","Aparencia:bind:Atalho: Animação de abertura":"None","Aparencia:Cursor LKZ habilitado V2":true,"ESP:bind:Atalho: ESP Name":"None","Ataque TP:Distancia do alvo":4,"Iluminação:Intensidade do brilho":40,"Iluminação:bind:Atalho: Brilho extra":"None","ESP:Velocidade RGB":12,"Aparencia:Animação de abertura":true,"Ataque TP:Ignorar aliados no TP":true,"Aparencia:bind:Atalho: Animacao do fundo":"None","Ataque TP:bind:Atalho: Ignorar aliados no TP":"None","ESP:ESP Skeleton":true,"ESP:bind:Atalho: ESP Vida":"None","Aparencia:Poeira no fundo":true,"ESP:ESP Line":false,"Aimbot:Mostrar circulo FOV":false,"Aparencia:Velocidade da animacao":100,"Aimbot:Ativar Aimbot":true,"Iluminação:bind:Atalho: Sempre de dia":"None","Aimbot:bind:Segurar para mirar":"MouseButton2","Aimbot:bind:Atalho: Identificar aliado e inimigo":"None","ESP:Opacidade geral do ESP":100,"TP Jogadores:Distancia atras do jogador":5,"Ataque TP:Ativar ataque TP":false,"ESP:Ativar ESP RGB":true,"ESP:bind:Atalho: Ignorar aliados no ESP":"None","Aparencia:Escala do painel":100,"Aparencia:Usar mouse personalizado LKZ":true,"Iluminação:Brilho extra":false,"ESP:Espessura das linhas ESP":1,"Aimbot:Team check":true,"Aparencia:bind:Mostrar / ocultar janela":"Insert","Aimbot:bind:Atalho: Ativar Aimbot":"None","Ataque TP:Intervalo entre tentativas":600,"Aimbot:Distancia maxima":0,"Aparencia:Animacao do fundo":true,"Aparencia:bind:Atalho: Poeira no fundo":"None","Aparencia:Quantidade de particulas":24,"Aimbot:bind:Atalho: Mostrar circulo FOV":"None","ESP:ESP Name":true,"ESP:Identificar aliado e inimigo":true,"Aimbot:Raio do FOV":150,"Ataque TP:bind:Atalho: Ativar ataque TP":"None","Iluminação:Sempre de dia":false,"ESP:bind:Atalho: RGB nos elementos ESP":"None","ESP:Ignorar aliados no ESP":false,"Aparencia:bind:Atalho: Usar mouse personalizado LKZ":"None","Aimbot:bind:Atalho: Team check":"None","Aparencia:Tamanho do cursor LKZ V2":30,"ESP:bind:Atalho: ESP Line":"None","Aparencia:Tamanho do mouse LKZ":30,"ESP:ESP Vida":false}}
 ]====]
@@ -3348,18 +3348,13 @@ do
                 Name="R6PreviewCanvas",
                 Position=UDim2.fromOffset(8,42),
                 Size=UDim2.fromOffset(canvasWidth,canvasHeight),
-                BackgroundColor3=rgb(72,56,68),
-                BackgroundTransparency=.24,
+                BackgroundColor3=rgb(0,0,0),
+                BackgroundTransparency=0,
                 BorderSizePixel=0,
                 ClipsDescendants=true,
                 ZIndex=45
             },frame)
             round(canvas,10)
-            tint(canvas,90,{
-                {0,104,65,83},
-                {.5,72,56,76},
-                {1,99,48,75}
-            })
             local canvasEdge=edge(canvas,rgb(140,41,59),.34,1)
             tint(canvasEdge,0,{
                 {0,255,55,83},
@@ -3424,34 +3419,6 @@ do
                 {0,255,230,222},
                 {1,255,93,117}
             })
-
-            local previewScan=make("Frame",{
-                Name="PreviewScan",
-                Position=UDim2.fromOffset(7,8),
-                Size=UDim2.new(1,-14,0,2),
-                BackgroundColor3=rgb(255,105,123),
-                BackgroundTransparency=.08,
-                BorderSizePixel=0,
-                ZIndex=45
-            },canvas)
-            tint(previewScan,0,nil,{
-                {0,1},{.42,.62},{.5,.12},{.58,.62},{1,1}
-            })
-            addStudioMotion(studioTweenService:Create(
-                previewScan,
-                TweenInfo.new(4.6,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true),
-                {Position=UDim2.fromOffset(7,canvasHeight-10)}
-            ))
-
-            local cornerLine = make("Frame",{
-                Name="CanvasTopAccent",
-                Position=UDim2.fromOffset(12,1),
-                Size=UDim2.new(1,-24,0,1),
-                BackgroundColor3=rgb(255,74,91),
-                BackgroundTransparency=.32,
-                BorderSizePixel=0,
-                ZIndex=42
-            },canvas)
 
             local model = make("Frame",{
                 Name="R6Container",
