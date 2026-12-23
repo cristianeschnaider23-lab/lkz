@@ -5268,7 +5268,20 @@ do
         local activePanelTheme=panelThemeLookup[savedPanelTheme] and savedPanelTheme or "Vermelho LKZ"
         local savedPanelThemeSpeed=preferences[panelThemeSpeedKey]
         local panelThemeRGBSpeed=type(savedPanelThemeSpeed)=="number"
+            and savedPanelThemeSpeed==savedPanelThemeSpeed
+            and math.abs(savedPanelThemeSpeed)<math.huge
             and math.clamp(savedPanelThemeSpeed,10,200) or 100
+
+        -- Mantém os tipos no perfil para que exportação/importação aceite estes novos campos.
+        if not panelThemeLookup[preferences[panelThemeKey]] then
+            preferences[panelThemeKey]=activePanelTheme
+        end
+        if type(preferences[panelThemeSpeedKey])~="number"
+            or preferences[panelThemeSpeedKey]~=preferences[panelThemeSpeedKey]
+            or math.abs(preferences[panelThemeSpeedKey])==math.huge then
+            preferences[panelThemeSpeedKey]=panelThemeRGBSpeed
+        end
+
         local panelThemeCurrentHue=(os.clock()*.14)%1
         local panelThemeRGBBudget=0
         local panelThemeRegistry=setmetatable({}, {__mode="k"})
@@ -5479,9 +5492,10 @@ do
             panelThemeRGBBudget=panelThemeRGBBudget+dt
             local interval=perf.rgb or (1/30)
             if panelThemeRGBBudget<interval then return end
-            panelThemeRGBBudget=panelThemeRGBBudget%interval
 
-            panelThemeCurrentHue=(panelThemeCurrentHue+panelThemeRGBSpeed/100*.14*interval)%1
+            local elapsed=panelThemeRGBBudget
+            panelThemeRGBBudget=0
+            panelThemeCurrentHue=(panelThemeCurrentHue+panelThemeRGBSpeed/100*.14*elapsed)%1
             local hue=panelThemeCurrentHue
 
             for object,records in pairs(panelThemeRegistry) do
