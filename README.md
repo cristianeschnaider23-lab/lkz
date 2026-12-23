@@ -1,2 +1,2 @@
-# lkz
+# LKZ
 para fins experimentais
