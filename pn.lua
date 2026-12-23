@@ -3,7 +3,7 @@
 -- Opcional para pastas isoladas: cole o JSON de Aparencia > Exportar perfil
 -- entre os delimitadores abaixo. Usado somente onde ainda nao existe perfil da conta.
 -- Versao desta compilacao: mantenha este numero igual ao version.txt em cada publicacao.
-local LKZ_BUILD_VERSION = "1.0.6"
+local LKZ_BUILD_VERSION = "1.0.7"
 local portableProfile = [====[
 {"count":60,"revision":46,"schema":2,"values":{"ESP:Transparencia do preenchimento":45,"ESP:bind:Atalho: ESP Skeleton":"None","ESP:RGB nos elementos ESP":true,"ESP:bind:Atalho: Ativar ESP RGB":"None","ESP:ESP Distancia":false,"Aimbot:Forca da mira":50,"Ataque TP:Duracao do clique direito":1,"ESP:bind:Atalho: ESP Distancia":"None","Aparencia:bind:Atalho: Animação de abertura":"None","Aparencia:Cursor LKZ habilitado V2":true,"ESP:bind:Atalho: ESP Name":"None","Ataque TP:Distancia do alvo":4,"Iluminação:Intensidade do brilho":40,"Iluminação:bind:Atalho: Brilho extra":"None","ESP:Velocidade RGB":12,"Aparencia:Animação de abertura":true,"Ataque TP:Ignorar aliados no TP":true,"Aparencia:bind:Atalho: Animacao do fundo":"None","Ataque TP:bind:Atalho: Ignorar aliados no TP":"None","ESP:ESP Skeleton":true,"ESP:bind:Atalho: ESP Vida":"None","Aparencia:Poeira no fundo":true,"ESP:ESP Line":false,"Aimbot:Mostrar circulo FOV":false,"Aparencia:Velocidade da animacao":100,"Aimbot:Ativar Aimbot":true,"Iluminação:bind:Atalho: Sempre de dia":"None","Aimbot:bind:Segurar para mirar":"MouseButton2","Aimbot:bind:Atalho: Identificar aliado e inimigo":"None","ESP:Opacidade geral do ESP":100,"TP Jogadores:Distancia atras do jogador":5,"Ataque TP:Ativar ataque TP":false,"ESP:Ativar ESP RGB":true,"ESP:bind:Atalho: Ignorar aliados no ESP":"None","Aparencia:Escala do painel":100,"Aparencia:Usar mouse personalizado LKZ":true,"Iluminação:Brilho extra":false,"ESP:Espessura das linhas ESP":1,"Aimbot:Team check":true,"Aparencia:bind:Mostrar / ocultar janela":"Insert","Aimbot:bind:Atalho: Ativar Aimbot":"None","Ataque TP:Intervalo entre tentativas":600,"Aimbot:Distancia maxima":0,"Aparencia:Animacao do fundo":true,"Aparencia:bind:Atalho: Poeira no fundo":"None","Aparencia:Quantidade de particulas":24,"Aimbot:bind:Atalho: Mostrar circulo FOV":"None","ESP:ESP Name":true,"ESP:Identificar aliado e inimigo":true,"Aimbot:Raio do FOV":150,"Ataque TP:bind:Atalho: Ativar ataque TP":"None","Iluminação:Sempre de dia":false,"ESP:bind:Atalho: RGB nos elementos ESP":"None","ESP:Ignorar aliados no ESP":false,"Aparencia:bind:Atalho: Usar mouse personalizado LKZ":"None","Aimbot:bind:Atalho: Team check":"None","Aparencia:Tamanho do cursor LKZ V2":30,"ESP:bind:Atalho: ESP Line":"None","Aparencia:Tamanho do mouse LKZ":30,"ESP:ESP Vida":false}}
 ]====]
@@ -3100,7 +3100,7 @@ do
 
         -- LKZ R6 LAYOUT STUDIO: janela demonstrativa independente do painel principal.
         -- A prévia reflete os toggles ativos e os mesmos presets usados pelo ESP existente.
-        function OrionLib:CreateR6LayoutPreview(sharedState, sharedLayout, applyPosition)
+        function OrionLib:CreateR6LayoutPreview(sharedState, sharedLayout, applyPosition, sharedCustomLayout, applyCustomPosition)
             if not root or not window then return function() end end
 
             if r6PreviewFrame and r6PreviewFrame.Parent then
@@ -3110,6 +3110,8 @@ do
             local frameWidth, frameHeight = 306, 420
             local canvasWidth, canvasHeight = 290, 250
             local previewWorkspace=game:GetService("Workspace")
+            sharedCustomLayout=sharedCustomLayout or {}
+            local resetPositions={health="Left",name="Top",identify="Top",distance="Top",tracer="Bottom"}
             local currentElementIndex = 1
 
             local elements = {
@@ -3346,17 +3348,17 @@ do
                 Name="R6PreviewCanvas",
                 Position=UDim2.fromOffset(8,42),
                 Size=UDim2.fromOffset(canvasWidth,canvasHeight),
-                BackgroundColor3=rgb(9,8,13),
-                BackgroundTransparency=.12,
+                BackgroundColor3=rgb(48,37,45),
+                BackgroundTransparency=.035,
                 BorderSizePixel=0,
                 ClipsDescendants=true,
-                ZIndex=41
+                ZIndex=45
             },frame)
             round(canvas,10)
             tint(canvas,90,{
-                {0,31,13,23},
-                {.5,10,11,17},
-                {1,29,7,18}
+                {0,77,42,55},
+                {.5,42,35,48},
+                {1,72,29,46}
             })
             local canvasEdge=edge(canvas,rgb(140,41,59),.34,1)
             tint(canvasEdge,0,{
@@ -3458,7 +3460,7 @@ do
                 AnchorPoint=Vector2.new(.5,.5),
                 BackgroundTransparency=1,
                 BorderSizePixel=0,
-                ZIndex=43
+                ZIndex=48
             },canvas)
 
             local modelScale=make("UIScale",{Scale=.68},model)
@@ -3475,9 +3477,9 @@ do
                     Size=size,
                     Position=position,
                     BackgroundColor3=Color3.fromRGB(255,255,255),
-                    BackgroundTransparency=.55,
+                    BackgroundTransparency=.13,
                     BorderSizePixel=0,
-                    ZIndex=44
+                    ZIndex=49
                 },model)
 
                 local stroke = make("UIStroke",{
@@ -3514,8 +3516,8 @@ do
                 Font=Enum.Font.GothamBold,
                 TextSize=22,
                 TextColor3=Color3.fromRGB(255,255,255),
-                TextTransparency=.25,
-                ZIndex=47
+                TextTransparency=.08,
+                ZIndex=52
             },torso)
 
             local chestStroke = make("UIStroke",{
@@ -3565,8 +3567,8 @@ do
                     TextXAlignment=Enum.TextXAlignment.Center,
                     TextYAlignment=Enum.TextYAlignment.Center,
                     Visible=false,
-                    Active=false,
-                    ZIndex=49
+                    Active=true,
+                    ZIndex=56
                 },canvas)
             end
 
@@ -3582,17 +3584,18 @@ do
                 BackgroundColor3=rgb(25,25,30),
                 BorderSizePixel=0,
                 Visible=false,
-                ZIndex=48
+                Active=true,
+                ZIndex=55
             },canvas)
             round(healthBarPreview,3)
-            edge(healthBarPreview,rgb(0,0,0),.18,.7)
+            local healthOutline=edge(healthBarPreview,rgb(0,0,0),.12,1)
 
             local healthFillPreview = make("Frame",{
                 Name="PreviewHealthFill",
                 Size=UDim2.fromScale(.74,1),
                 BackgroundColor3=rgb(104,226,91),
                 BorderSizePixel=0,
-                ZIndex=49
+                ZIndex=56
             },healthBarPreview)
             round(healthFillPreview,3)
 
@@ -3604,8 +3607,27 @@ do
                 BackgroundTransparency=.12,
                 BorderSizePixel=0,
                 Visible=false,
-                ZIndex=42
+                ZIndex=52
             },canvas)
+
+            local tracerHandle=make("Frame",{
+                Name="TracerDragHandle",
+                Size=UDim2.fromOffset(11,11),
+                AnchorPoint=Vector2.new(.5,.5),
+                Position=UDim2.fromOffset(canvasWidth*.5,canvasHeight-3),
+                BackgroundColor3=rgb(255,75,105),
+                BorderSizePixel=0,
+                Active=true,
+                Visible=false,
+                ZIndex=58
+            },canvas)
+            round(tracerHandle,6)
+            local tracerHandleOutline=edge(tracerHandle,rgb(255,232,235),.08,1.1)
+            addStudioMotion(studioTweenService:Create(
+                tracerHandle,
+                TweenInfo.new(.85,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true),
+                {BackgroundTransparency=.35}
+            ))
 
             local skeletonLines = {}
             local function createSkeletonLine(a,b)
@@ -3620,7 +3642,7 @@ do
                     BackgroundTransparency=.06,
                     BorderSizePixel=0,
                     Visible=false,
-                    ZIndex=46
+                    ZIndex=53
                 },model)
                 round(line,2)
                 skeletonLines[#skeletonLines+1]=line
@@ -3656,11 +3678,16 @@ do
             positionCaption.TextSize=10
             positionCaption.Font=Enum.Font.GothamBold
 
+            elementButton.Visible=false
+            elementButton.Active=false
+            positionButton.Visible=false
+            positionButton.Active=false
+
             local resetButton,resetCaption,resetBorder,resetWash = button(
                 frame,
                 "RESTAURAR POSIÇÕES PADRÃO",
-                UDim2.fromOffset(286,25),
-                UDim2.fromOffset(10,369)
+                UDim2.fromOffset(286,28),
+                UDim2.fromOffset(10,306)
             )
             resetButton.ZIndex=50
             resetCaption.ZIndex=51
@@ -3728,9 +3755,22 @@ do
                 end)
             end
 
-            polishStudioButton(elementButton,elementCaption,elementBorder,elementWash)
-            polishStudioButton(positionButton,positionCaption,positionBorder,positionWash)
             polishStudioButton(resetButton,resetCaption,resetBorder,resetWash,255)
+
+            local dragInstruction=make("TextLabel",{
+                Name="DragInstruction",
+                Position=UDim2.fromOffset(10,344),
+                Size=UDim2.new(1,-20,0,30),
+                BackgroundTransparency=1,
+                BorderSizePixel=0,
+                Text="CLIQUE E ARRASTE OS ELEMENTOS NA PRÉVIA\nSOLTE PARA APLICAR AO ESP",
+                Font=Enum.Font.GothamBold,
+                TextSize=8,
+                TextColor3=rgb(255,168,182),
+                TextXAlignment=Enum.TextXAlignment.Center,
+                TextYAlignment=Enum.TextYAlignment.Center,
+                ZIndex=55
+            },frame)
 
             local footer = make("TextLabel",{
                 Name="PreviewFooter",
@@ -3738,7 +3778,7 @@ do
                 Size=UDim2.new(1,-20,0,13),
                 BackgroundTransparency=1,
                 BorderSizePixel=0,
-                Text="ALTERAÇÕES APLICADAS AO LAYOUT DO ESP",
+                Text="ARRASTE • POSIÇÃO LIVRE • PERFIL SALVO",
                 Font=Enum.Font.GothamMedium,
                 TextSize=8,
                 TextColor3=rgb(190,151,164),
@@ -3756,62 +3796,55 @@ do
                 {Offset=Vector2.new(1,0)}
             ))
 
-            local function placeDemoText(object,side,slot,width)
+            local function placeDemoText(object,key,slot,width)
                 local baseX,baseY=canvasWidth*.5,75
+                local custom=sharedCustomLayout[key]
                 local x,y=baseX,baseY
-                local verticalOffsets={[0]=9,[1]=25,[2]=66}
-                local verticalOffset=verticalOffsets[slot] or (22+slot*16)
-
-                if side=="Top" then
-                    y=baseY-verticalOffset
-                elseif side=="Bottom" then
-                    y=baseY+verticalOffset
-                elseif side=="Left" then
-                    x=baseX-(width*.5+12)
-                    y=baseY+(slot-1)*17
-                elseif side=="Right" then
-                    x=baseX+(width*.5+12)
-                    y=baseY+(slot-1)*17
+                if custom then
+                    x,y=baseX+custom.x,baseY+custom.y
+                else
+                    local side=sharedLayout[key] or "Top"
+                    local offsets={[0]=9,[1]=25,[2]=66}
+                    local offset=offsets[slot] or (22+slot*16)
+                    if side=="Top" then y=baseY-offset
+                    elseif side=="Bottom" then y=baseY+offset
+                    elseif side=="Left" then x=baseX-(width*.5+12); y=baseY+(slot-1)*17
+                    elseif side=="Right" then x=baseX+(width*.5+12); y=baseY+(slot-1)*17 end
                 end
-
                 object.Position=UDim2.fromOffset(x,y)
             end
 
             local function placeHealthDemo(side)
-                local x,y=canvasWidth*.5,75
+                local baseX,baseY=canvasWidth*.5,75
+                local custom=sharedCustomLayout.health
+                side=custom and custom.side or side or "Left"
                 local vertical=side=="Left" or side=="Right"
+                local x,y=baseX,baseY
 
-                if side=="Left" then
-                    -- A barra acompanha a altura do braço esquerdo na prévia R6.
-                    x=canvasWidth*.5-76
-                    y=145
-                    healthBarPreview.Size=UDim2.fromOffset(5,64)
-                    healthFillPreview.AnchorPoint=Vector2.new(0,1)
-                    healthFillPreview.Position=UDim2.new(0,0,1,0)
-                    healthFillPreview.Size=UDim2.new(1,0,.74,0)
-                    healthValuePreview.Position=UDim2.fromOffset(x,y-43)
+                if custom then
+                    x,y=baseX+custom.x,baseY+custom.y
+                elseif side=="Left" then
+                    x,y=baseX-76,baseY+80
                 elseif side=="Right" then
-                    x=canvasWidth*.5+76
-                    y=145
-                    healthBarPreview.Size=UDim2.fromOffset(5,64)
+                    x,y=baseX+76,baseY+80
+                elseif side=="Top" then
+                    y=baseY-41
+                else
+                    y=baseY+41
+                end
+
+                if vertical then
+                    healthBarPreview.Size=UDim2.fromOffset(8,170)
                     healthFillPreview.AnchorPoint=Vector2.new(0,1)
                     healthFillPreview.Position=UDim2.new(0,0,1,0)
                     healthFillPreview.Size=UDim2.new(1,0,.74,0)
-                    healthValuePreview.Position=UDim2.fromOffset(x,y-43)
-                elseif side=="Top" then
-                    y=75-41
-                    healthBarPreview.Size=UDim2.fromOffset(58,5)
-                    healthFillPreview.AnchorPoint=Vector2.new(0,0)
-                    healthFillPreview.Position=UDim2.new(0,0,0,0)
-                    healthFillPreview.Size=UDim2.new(.74,0,1,0)
-                    healthValuePreview.Position=UDim2.fromOffset(x,75-51)
+                    healthValuePreview.Position=UDim2.fromOffset(x,y-96)
                 else
-                    y=75+41
-                    healthBarPreview.Size=UDim2.fromOffset(58,5)
+                    healthBarPreview.Size=UDim2.fromOffset(64,6)
                     healthFillPreview.AnchorPoint=Vector2.new(0,0)
                     healthFillPreview.Position=UDim2.new(0,0,0,0)
                     healthFillPreview.Size=UDim2.new(.74,0,1,0)
-                    healthValuePreview.Position=UDim2.fromOffset(x,75+51)
+                    healthValuePreview.Position=UDim2.fromOffset(x,y+(side=="Top" and -11 or 11))
                 end
 
                 healthBarPreview.Position=UDim2.fromOffset(x,y)
@@ -3822,6 +3855,26 @@ do
                 object.Position=UDim2.fromOffset((a.X+b.X)*.5,(a.Y+b.Y)*.5)
                 object.Size=UDim2.fromOffset(math.max(1,delta.Magnitude),math.max(1,sharedState.lineThickness or 2))
                 object.Rotation=math.deg(math.atan2(delta.Y,delta.X))
+            end
+
+            local function getTracerAnchor()
+                local custom=sharedCustomLayout.tracer
+                if custom then
+                    return Vector2.new(math.clamp(custom.x,0,1)*canvasWidth,math.clamp(custom.y,0,1)*canvasHeight)
+                end
+                local side=sharedLayout.tracer or "Bottom"
+                if side=="Top" then return Vector2.new(canvasWidth*.5,3)
+                elseif side=="Left" then return Vector2.new(3,canvasHeight*.5)
+                elseif side=="Right" then return Vector2.new(canvasWidth-3,canvasHeight*.5) end
+                return Vector2.new(canvasWidth*.5,canvasHeight-3)
+            end
+
+            local function refreshTracerPreview(originOverride)
+                local origin=originOverride or getTracerAnchor()
+                local target=Vector2.new(canvasWidth*.5,75)
+                setPreviewLine(tracerPreview,origin,target)
+                tracerHandle.Position=UDim2.fromOffset(origin.X,origin.Y)
+                tracerHandle.Visible=true
             end
 
             local function refreshPreviewRGB()
@@ -3836,6 +3889,7 @@ do
                     line.BackgroundColor3=skeletonColor
                 end
                 tracerPreview.BackgroundColor3=sharedState.espRGB and previewHue or rgb(255,65,90)
+                tracerHandle.BackgroundColor3=sharedState.espRGB and previewHue or rgb(255,75,105)
             end
 
             local rgbBudget=0
@@ -3850,15 +3904,13 @@ do
             local function refresh()
                 if not frame or not frame.Parent then return end
 
-                namePreview.Visible=sharedState.names==true
-                identifyPreview.Visible=sharedState.identify==true and (
-                    sharedState.esp==true or sharedState.skeleton==true or sharedState.tracer==true
-                    or sharedState.names==true or sharedState.health==true or sharedState.distance==true
-                )
-                distancePreview.Visible=sharedState.distance==true
-                healthBarPreview.Visible=sharedState.health==true
-                healthValuePreview.Visible=sharedState.health==true
-                tracerPreview.Visible=sharedState.tracer==true
+                namePreview.Visible=true
+                identifyPreview.Visible=true
+                distancePreview.Visible=true
+                healthBarPreview.Visible=true
+                healthValuePreview.Visible=true
+                tracerPreview.Visible=true
+                tracerHandle.Visible=true
 
                 for _,line in ipairs(skeletonLines) do
                     line.Visible=sharedState.skeleton==true
@@ -3867,27 +3919,11 @@ do
                 refreshPreviewRGB()
                 tracerPreview.Size=UDim2.fromOffset(1,math.max(1,sharedState.lineThickness or 2))
 
-                placeDemoText(namePreview,sharedLayout.name or "Top",0,126)
-                placeDemoText(identifyPreview,sharedLayout.identify or "Top",1,100)
-                placeDemoText(distancePreview,sharedLayout.distance or "Top",2,110)
+                placeDemoText(namePreview,"name",0,126)
+                placeDemoText(identifyPreview,"identify",1,100)
+                placeDemoText(distancePreview,"distance",2,110)
                 placeHealthDemo(sharedLayout.health or "Left")
-
-                local tracerSide=sharedLayout.tracer or "Bottom"
-                local a,b
-                if tracerSide=="Top" then
-                    a=Vector2.new(canvasWidth*.5,3)
-                    b=Vector2.new(canvasWidth*.5,34)
-                elseif tracerSide=="Left" then
-                    a=Vector2.new(3,canvasHeight*.5)
-                    b=Vector2.new(67,canvasHeight*.5)
-                elseif tracerSide=="Right" then
-                    a=Vector2.new(canvasWidth-3,canvasHeight*.5)
-                    b=Vector2.new(canvasWidth-67,canvasHeight*.5)
-                else
-                    a=Vector2.new(canvasWidth*.5,canvasHeight-3)
-                    b=Vector2.new(canvasWidth*.5,canvasHeight-33)
-                end
-                setPreviewLine(tracerPreview,a,b)
+                refreshTracerPreview()
 
                 local selected=currentElement()
                 local selectedPosition=sharedLayout[selected.key] or "Top"
@@ -3975,6 +4011,17 @@ do
                 end
             end
 
+            local function studioPanelCorner(targetPosition)
+                local panelPosition=window.AbsolutePosition
+                local panelSize=window.AbsoluteSize
+                local opensToRight=targetPosition.X>=panelPosition.X+panelSize.X*.5
+                local x=opensToRight and (panelPosition.X+panelSize.X-18)
+                    or (panelPosition.X-frameWidth+18)
+                local y=panelPosition.Y+panelSize.Y-58
+                local clampedX,clampedY=clampStudioPosition(x,y)
+                return Vector2.new(clampedX,clampedY),opensToRight
+            end
+
             local function animateStudioVisibility(visible)
                 if visible==studioVisibilityTarget then
                     if visible then updatePosition() end
@@ -3993,19 +4040,17 @@ do
                     if not frame.Visible then
                         frame.Visible=true
                         frame.GroupTransparency=1
-                        local panelCenter=window.AbsolutePosition.X+window.AbsoluteSize.X*.5
-                        local direction=target.X>=panelCenter and 1 or -1
-                        frame.Position=UDim2.fromOffset(
-                            target.X-direction*18,
-                            target.Y+5
-                        )
-                        studioScale.Scale=.965
+                        local origin,opensToRight=studioPanelCorner(target)
+                        frame.Position=UDim2.fromOffset(origin.X,origin.Y)
+                        frame.Rotation=opensToRight and -2.4 or 2.4
+                        studioScale.Scale=.78
                     end
 
-                    local info=TweenInfo.new(.44,Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
+                    local info=TweenInfo.new(.62,Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
                     studioTransition=studioTweenService:Create(frame,info,{
                         GroupTransparency=0,
-                        Position=UDim2.fromOffset(target.X,target.Y)
+                        Position=UDim2.fromOffset(target.X,target.Y),
+                        Rotation=0
                     })
                     studioScaleTransition=studioTweenService:Create(studioScale,info,{Scale=1})
                 else
@@ -4016,14 +4061,14 @@ do
                     end
 
                     local current=frame.AbsolutePosition
-                    local panelCenter=window.AbsolutePosition.X+window.AbsoluteSize.X*.5
-                    local direction=current.X>=panelCenter and 1 or -1
-                    local info=TweenInfo.new(.22,Enum.EasingStyle.Quad,Enum.EasingDirection.In)
+                    local origin,opensToRight=studioPanelCorner(Vector2.new(current.X,current.Y))
+                    local info=TweenInfo.new(.42,Enum.EasingStyle.Quint,Enum.EasingDirection.In)
                     studioTransition=studioTweenService:Create(frame,info,{
                         GroupTransparency=1,
-                        Position=UDim2.fromOffset(current.X-direction*12,current.Y+5)
+                        Position=UDim2.fromOffset(origin.X,origin.Y),
+                        Rotation=opensToRight and -2.4 or 2.4
                     })
-                    studioScaleTransition=studioTweenService:Create(studioScale,info,{Scale=.985})
+                    studioScaleTransition=studioTweenService:Create(studioScale,info,{Scale=.78})
                 end
 
                 local activeTween=studioTransition
@@ -4052,31 +4097,126 @@ do
                 studioScaleTransition:Play()
             end
 
-            -- Arraste pelo cabeçalho. A posição fica memorizada em relação ao painel
+            local layoutDragging=nil
+
+            local function clampPreviewPoint(object,x,y)
+                local abs=object.AbsoluteSize
+                local halfX=math.max(4,(abs.X>0 and abs.X or object.Size.X.Offset)*.5)
+                local halfY=math.max(4,(abs.Y>0 and abs.Y or object.Size.Y.Offset)*.5)
+                return math.clamp(x,halfX+3,canvasWidth-halfX-3),
+                    math.clamp(y,halfY+3,canvasHeight-halfY-3)
+            end
+
+            local function attachLayoutDrag(object,key)
+                object.Active=true
+                local outline=edge(object,rgb(255,88,115),.78,.9)
+                local scale=make("UIScale",{Scale=1},object)
+
+                on(object.MouseEnter,function()
+                    if not layoutDragging then outline.Transparency=.22 end
+                end)
+                on(object.MouseLeave,function()
+                    if not layoutDragging then outline.Transparency=.78 end
+                end)
+                on(object.InputBegan,function(input)
+                    if input.UserInputType~=Enum.UserInputType.MouseButton1
+                        and input.UserInputType~=Enum.UserInputType.Touch then return end
+                    if not object.Visible or studioDragging or layoutDragging then return end
+
+                    layoutDragging={
+                        key=key,object=object,outline=outline,scale=scale,
+                        pointer=Vector2.new(input.Position.X,input.Position.Y),
+                        origin=Vector2.new(object.Position.X.Offset,object.Position.Y.Offset)
+                    }
+                    outline.Transparency=.04
+                    studioTweenService:Create(
+                        scale,
+                        TweenInfo.new(.12,Enum.EasingStyle.Back,Enum.EasingDirection.Out),
+                        {Scale=1.08}
+                    ):Play()
+                    dragInstruction.Text="ARRASTE "..string.upper(key).." • SOLTE PARA SALVAR"
+                end)
+            end
+
+            attachLayoutDrag(healthBarPreview,"health")
+            attachLayoutDrag(namePreview,"name")
+            attachLayoutDrag(identifyPreview,"identify")
+            attachLayoutDrag(distancePreview,"distance")
+            attachLayoutDrag(tracerHandle,"tracer")
+
+            local function updateLayoutDrag(input)
+                local drag=layoutDragging
+                if not drag then return end
+                if input.UserInputType~=Enum.UserInputType.MouseMovement
+                    and input.UserInputType~=Enum.UserInputType.Touch then return end
+
+                local delta=Vector2.new(input.Position.X,input.Position.Y)-drag.pointer
+                local x,y=clampPreviewPoint(drag.object,drag.origin.X+delta.X,drag.origin.Y+delta.Y)
+                drag.object.Position=UDim2.fromOffset(x,y)
+
+                if drag.key=="health" then
+                    local custom=sharedCustomLayout.health
+                    local side=custom and custom.side or sharedLayout.health or "Left"
+                    local vertical=side=="Left" or side=="Right"
+                    healthValuePreview.Position=UDim2.fromOffset(x,y-(vertical and 96 or 11))
+                elseif drag.key=="tracer" then
+                    refreshTracerPreview(Vector2.new(x,y))
+                end
+            end
+
+            local function finishLayoutDrag()
+                local drag=layoutDragging
+                if not drag then return end
+                layoutDragging=nil
+                local position=drag.object.Position
+
+                if type(applyCustomPosition)=="function" then
+                    if drag.key=="tracer" then
+                        applyCustomPosition("tracer",
+                            math.clamp(position.X.Offset/canvasWidth,0,1),
+                            math.clamp(position.Y.Offset/canvasHeight,0,1))
+                    else
+                        applyCustomPosition(drag.key,
+                            position.X.Offset-canvasWidth*.5,
+                            position.Y.Offset-75)
+                    end
+                end
+
+                drag.outline.Transparency=.48
+                studioTweenService:Create(
+                    drag.scale,
+                    TweenInfo.new(.2,Enum.EasingStyle.Back,Enum.EasingDirection.Out),
+                    {Scale=1}
+                ):Play()
+                dragInstruction.Text="POSIÇÃO SALVA NO ESP"
+            end
+
+            -- Arraste pelo cabeçalho. A posição fica memorizada em relação ao painel            -- Arraste pelo cabeçalho. A posição fica memorizada em relação ao painel
             -- para continuar acompanhando o painel principal quando ele for movido.
             on(header.InputBegan,function(input)
                 if input.UserInputType~=Enum.UserInputType.MouseButton1
-                    and input.UserInputType~=Enum.UserInputType.Touch then
-                    return
-                end
+                    and input.UserInputType~=Enum.UserInputType.Touch then return end
 
                 cancelStudioTransition()
                 studioVisibilityTarget=true
                 frame.GroupTransparency=0
                 studioScale.Scale=1
                 studioDragging=true
-                studioDragStart=input.Position
+                studioDragStart=Vector2.new(input.Position.X,input.Position.Y)
                 studioDragOrigin=Vector2.new(frame.AbsolutePosition.X,frame.AbsolutePosition.Y)
             end)
 
             on(UIS.InputChanged,function(input)
-                if not studioDragging or not studioDragStart or not studioDragOrigin then return end
-                if input.UserInputType~=Enum.UserInputType.MouseMovement
-                    and input.UserInputType~=Enum.UserInputType.Touch then
+                if layoutDragging then
+                    updateLayoutDrag(input)
                     return
                 end
+                if not studioDragging or not studioDragStart or not studioDragOrigin then return end
+                if input.UserInputType~=Enum.UserInputType.MouseMovement
+                    and input.UserInputType~=Enum.UserInputType.Touch then return end
 
-                local delta=input.Position-studioDragStart
+                local pointer=Vector2.new(input.Position.X,input.Position.Y)
+                local delta=pointer-studioDragStart
                 local x,y=clampStudioPosition(
                     studioDragOrigin.X+delta.X,
                     studioDragOrigin.Y+delta.Y
@@ -4085,11 +4225,11 @@ do
             end)
 
             on(UIS.InputEnded,function(input)
-                if not studioDragging then return end
                 if input.UserInputType~=Enum.UserInputType.MouseButton1
-                    and input.UserInputType~=Enum.UserInputType.Touch then
-                    return
-                end
+                    and input.UserInputType~=Enum.UserInputType.Touch then return end
+
+                if layoutDragging then finishLayoutDrag() end
+                if not studioDragging then return end
 
                 studioDragging=false
                 local current=frame.AbsolutePosition
@@ -4097,10 +4237,7 @@ do
                 frame.Position=UDim2.fromOffset(x,y)
 
                 local panelPosition=window.AbsolutePosition
-                studioUserOffset=Vector2.new(
-                    x-panelPosition.X,
-                    y-panelPosition.Y
-                )
+                studioUserOffset=Vector2.new(x-panelPosition.X,y-panelPosition.Y)
 
                 studioDragStart=nil
                 studioDragOrigin=nil
@@ -4143,9 +4280,10 @@ do
             end)
 
             activate(resetButton,function()
-                for _,entry in ipairs(elements) do
-                    applyPosition(entry.key,entry.key=="tracer" and "Bottom" or "Top")
+                for key,defaultPosition in pairs(resetPositions) do
+                    applyPosition(key,defaultPosition)
                 end
+                dragInstruction.Text="POSIÇÕES PADRÃO RESTAURADAS"
                 refresh()
             end)
 
@@ -5421,24 +5559,66 @@ local validLayoutPositions = {
     Left = true,
     Right = true
 }
-local espLayout = {}
+local espLayout={}
+local espLayoutCustom={}
+local layoutCustomPreferenceKeys={
+    health="ESP:Layout:Custom:Barra de vida",
+    name="ESP:Layout:Custom:Nome",
+    identify="ESP:Layout:Custom:Identificação",
+    distance="ESP:Layout:Custom:Distância",
+    tracer="ESP:Layout:Custom:Tracer"
+}
+
+local function parseCustomLayout(key,value)
+    if type(value)~="string" then return nil end
+    local xs,ys,side=value:match("^([%-]?[%d%.]+)|([%-]?[%d%.]+)|([%a]+)$")
+    local x,y=tonumber(xs),tonumber(ys)
+    if not x or not y or not validLayoutPositions[side] then return nil end
+    if key=="tracer" then
+        x,y=math.clamp(x,0,1),math.clamp(y,0,1)
+    else
+        x,y=math.clamp(x,-280,280),math.clamp(y,-280,280)
+    end
+    return {x=x,y=y,side=side,screen=key=="tracer"}
+end
 
 for key,defaultPosition in pairs(layoutDefaults) do
     local layoutKey=key
-    local preferenceKey = layoutPreferenceKeys[layoutKey]
-    local savedPosition = preferences[preferenceKey]
-
+    local preferenceKey=layoutPreferenceKeys[layoutKey]
+    local savedPosition=preferences[preferenceKey]
     if not validLayoutPositions[savedPosition] then
-        savedPosition = defaultPosition
-        preferences[preferenceKey] = savedPosition
+        savedPosition=defaultPosition
+        preferences[preferenceKey]=savedPosition
+    end
+    espLayout[layoutKey]=savedPosition
+
+    configSetters[preferenceKey]=function(value)
+        if not validLayoutPositions[value] then return false end
+        espLayout[layoutKey]=value
+        remember(preferenceKey,value)
+        pcall(refreshLayoutPreview)
+        return true
     end
 
-    espLayout[layoutKey] = savedPosition
+    local customPreferenceKey=layoutCustomPreferenceKeys[layoutKey]
+    local savedCustom=parseCustomLayout(layoutKey,preferences[customPreferenceKey])
+    if savedCustom then
+        espLayoutCustom[layoutKey]=savedCustom
+        espLayout[layoutKey]=savedCustom.side
+    end
 
-    configSetters[preferenceKey] = function(value)
-        if not validLayoutPositions[value] then return false end
-        espLayout[layoutKey] = value
-        remember(preferenceKey,value)
+    configSetters[customPreferenceKey]=function(value)
+        if value=="NONE" then
+            espLayoutCustom[layoutKey]=nil
+            remember(customPreferenceKey,"NONE",true)
+            pcall(refreshLayoutPreview)
+            return true
+        end
+        local custom=parseCustomLayout(layoutKey,value)
+        if not custom then return false end
+        espLayoutCustom[layoutKey]=custom
+        espLayout[layoutKey]=custom.side
+        remember(customPreferenceKey,value,true)
         pcall(refreshLayoutPreview)
         return true
     end
@@ -5446,13 +5626,38 @@ end
 
 local function setESPLayoutPosition(key,value)
     if not layoutDefaults[key] or not validLayoutPositions[value] then return false end
-    if espLayout[key] == value then
-        pcall(refreshLayoutPreview)
-        return true
+    espLayoutCustom[key]=nil
+    local customKey=layoutCustomPreferenceKeys[key]
+    if preferences[customKey]~="NONE" then remember(customKey,"NONE",true) end
+    espLayout[key]=value
+    remember(layoutPreferenceKeys[key],value,true)
+    pcall(refreshLayoutPreview)
+    return true
+end
+
+local function setESPCustomLayoutPosition(key,x,y)
+    if not layoutDefaults[key] or type(x)~="number" or type(y)~="number" then return false end
+
+    local side,encoded,custom
+    if key=="tracer" then
+        x,y=math.clamp(x,0,1),math.clamp(y,0,1)
+        if math.abs(x-.5)>math.abs(y-.5) then side=x<.5 and "Left" or "Right"
+        else side=y<.5 and "Top" or "Bottom" end
+        encoded=string.format("%.3f|%.3f|%s",x,y,side)
+        custom={x=x,y=y,side=side,screen=true}
+    else
+        x=math.floor(math.clamp(x,-280,280)+.5)
+        y=math.floor(math.clamp(y,-280,280)+.5)
+        if math.abs(x)>math.abs(y)*.75 then side=x<0 and "Left" or "Right"
+        else side=y<0 and "Top" or "Bottom" end
+        encoded=string.format("%d|%d|%s",x,y,side)
+        custom={x=x,y=y,side=side}
     end
 
-    espLayout[key] = value
-    remember(layoutPreferenceKeys[key],value,true)
+    espLayout[key]=side
+    espLayoutCustom[key]=custom
+    remember(layoutPreferenceKeys[key],side,true)
+    remember(layoutCustomPreferenceKeys[key],encoded,true)
     pcall(refreshLayoutPreview)
     return true
 end
@@ -6019,22 +6224,19 @@ do
         end
     end
 
-    local function placeLayoutLabel(object,point,side,slot,width,content,color)
+    local function placeLayoutLabel(object,point,side,slot,width,content,color,layoutKey)
         local x,y=point.X,point.Y
+        local custom=espLayoutCustom[layoutKey]
 
-        local verticalOffsets={[0]=9,[1]=25,[2]=66}
-        local verticalOffset=verticalOffsets[slot] or (22+slot*16)
-
-        if side=="Top" then
-            y=y-verticalOffset
-        elseif side=="Bottom" then
-            y=y+verticalOffset
-        elseif side=="Left" then
-            x=x-(width*.5+18)
-            y=y+(slot-1)*16
-        elseif side=="Right" then
-            x=x+(width*.5+18)
-            y=y+(slot-1)*16
+        if custom then
+            x,y=point.X+custom.x,point.Y+custom.y
+        else
+            local offsets={[0]=9,[1]=25,[2]=66}
+            local offset=offsets[slot] or (22+slot*16)
+            if side=="Top" then y=y-offset
+            elseif side=="Bottom" then y=y+offset
+            elseif side=="Left" then x=x-(width*.5+18); y=y+(slot-1)*16
+            elseif side=="Right" then x=x+(width*.5+18); y=y+(slot-1)*16 end
         end
 
         label(object,Vector2.new(x,y),0,content,color)
@@ -6045,21 +6247,33 @@ do
         local vertical=side=="Left" or side=="Right"
         local x,y=point.X,point.Y
 
-        if side=="Left" then
-            x=point.X-47
-            v.bar.Size=UDim2.fromOffset(5,64)
-            v.hp.Position=UDim2.fromOffset(point.X-115,point.Y)
+        local custom=espLayoutCustom.health
+        if custom then
+            x,y=point.X+custom.x,point.Y+custom.y
+            side=custom.side or side
+            vertical=side=="Left" or side=="Right"
+            if vertical then
+                v.bar.Size=UDim2.fromOffset(8,170)
+                v.hp.Position=UDim2.fromOffset(x,y-96)
+            else
+                v.bar.Size=UDim2.fromOffset(64,6)
+                v.hp.Position=UDim2.fromOffset(x,y+(side=="Top" and -11 or 11))
+            end
+        elseif side=="Left" then
+            x,y=point.X-76,point.Y+80
+            v.bar.Size=UDim2.fromOffset(8,170)
+            v.hp.Position=UDim2.fromOffset(x,y-96)
         elseif side=="Right" then
-            x=point.X+47
-            v.bar.Size=UDim2.fromOffset(5,64)
-            v.hp.Position=UDim2.fromOffset(point.X+115,point.Y)
+            x,y=point.X+76,point.Y+80
+            v.bar.Size=UDim2.fromOffset(8,170)
+            v.hp.Position=UDim2.fromOffset(x,y-96)
         elseif side=="Top" then
             y=point.Y-41
-            v.bar.Size=UDim2.fromOffset(64,5)
+            v.bar.Size=UDim2.fromOffset(64,6)
             v.hp.Position=UDim2.fromOffset(point.X,point.Y-51)
         else
             y=point.Y+41
-            v.bar.Size=UDim2.fromOffset(64,5)
+            v.bar.Size=UDim2.fromOffset(64,6)
             v.hp.Position=UDim2.fromOffset(point.X,point.Y+51)
         end
 
@@ -6112,13 +6326,13 @@ do
                 v.display,v.username=player.DisplayName,player.Name
                 v.title=v.display==v.username and v.username or (v.display.." (@"..v.username..")")
             end
-            placeLayoutLabel(v.name,point,espLayout.name or "Top",0,220,v.title,color)
+            placeLayoutLabel(v.name,point,espLayout.name or "Top",0,220,v.title,color,"name")
         else
             show(v.name,false)
         end
 
         if state.identify then
-            placeLayoutLabel(v.tag,point,espLayout.identify or "Top",1,130,tag.text,tag.color)
+            placeLayoutLabel(v.tag,point,espLayout.identify or "Top",1,130,tag.text,tag.color,"identify")
         else
             show(v.tag,false)
         end
@@ -6136,7 +6350,7 @@ do
                 v.lastDistance=distance
                 v.distanceText=tostring(distance).." studs"
             end
-            placeLayoutLabel(v.distance,point,espLayout.distance or "Top",2,150,v.distanceText,white)
+            placeLayoutLabel(v.distance,point,espLayout.distance or "Top",2,150,v.distanceText,white,"distance")
         else
             show(v.distance,false)
         end
@@ -6175,15 +6389,15 @@ do
 
         local tracerOrigin
         if size and state.tracer then
-            local side=espLayout.tracer or "Bottom"
-            if side=="Top" then
-                tracerOrigin=Vector2.new(size.X*.5,2)
-            elseif side=="Left" then
-                tracerOrigin=Vector2.new(2,size.Y*.5)
-            elseif side=="Right" then
-                tracerOrigin=Vector2.new(size.X-2,size.Y*.5)
+            local custom=espLayoutCustom.tracer
+            if custom then
+                tracerOrigin=Vector2.new(size.X*custom.x,size.Y*custom.y)
             else
-                tracerOrigin=Vector2.new(size.X*.5,size.Y-2)
+                local side=espLayout.tracer or "Bottom"
+                if side=="Top" then tracerOrigin=Vector2.new(size.X*.5,2)
+                elseif side=="Left" then tracerOrigin=Vector2.new(2,size.Y*.5)
+                elseif side=="Right" then tracerOrigin=Vector2.new(size.X-2,size.Y*.5)
+                else tracerOrigin=Vector2.new(size.X*.5,size.Y-2) end
             end
         end
 
@@ -6832,7 +7046,7 @@ local function startPanel()
         end
     })
 
-    refreshLayoutPreview = OrionLib:CreateR6LayoutPreview(state,espLayout,setESPLayoutPosition)
+    refreshLayoutPreview = OrionLib:CreateR6LayoutPreview(state,espLayout,setESPLayoutPosition,espLayoutCustom,setESPCustomLayoutPosition)
 
     local Home = Window:MakeTab({Name = "Inicio"})
 
@@ -6859,7 +7073,7 @@ local function startPanel()
 
     ESP:AddParagraph(
         "Editor visual R6",
-        "Use a janela LKZ R6 à direita do painel. Selecione um elemento e alterne sua posição entre acima, abaixo, esquerda e direita. A prévia acompanha os recursos ativados e os mesmos presets são aplicados aos elementos do ESP. As posições ficam salvas no perfil da conta."
+        "Use a janela LKZ R6 ao lado do painel. Clique diretamente na barra, no nome, na identificação ou na distância e arraste para qualquer ponto da prévia. Solte para aplicar a posição ao ESP; o perfil salva os ajustes. O tracer também pode ser movido pela alça vermelha."
     )
 
     ESP:AddParagraph(
@@ -7493,10 +7707,10 @@ local function lkzCheckForUpdate()
     end
 end
 
--- Primeira checagem rápida; depois consulta version.txt a cada 5 segundos.
-local LKZ_UPDATE_INTERVAL = 5
+-- Primeira checagem rápida; depois consulta version.txt a cada 1 segundo.
+local LKZ_UPDATE_INTERVAL = 1
 task.spawn(function()
-    task.wait(1)
+    task.wait(.2)
 
     while not closed and env.LKZ_AutoUpdaterSession==LKZ_UPDATE_SESSION do
         local started=os.clock()
