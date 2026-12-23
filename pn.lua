@@ -3,7 +3,7 @@
 -- Opcional para pastas isoladas: cole o JSON de Aparencia > Exportar perfil
 -- entre os delimitadores abaixo. Usado somente onde ainda nao existe perfil da conta.
 -- Versao desta compilacao: mantenha este numero igual ao version.txt em cada publicacao.
-local LKZ_BUILD_VERSION = "1.0.11"
+local LKZ_BUILD_VERSION = "1.0.12"
 local portableProfile = [====[
 {"count":60,"revision":46,"schema":2,"values":{"ESP:Transparencia do preenchimento":45,"ESP:bind:Atalho: ESP Skeleton":"None","ESP:RGB nos elementos ESP":true,"ESP:bind:Atalho: Ativar ESP RGB":"None","ESP:ESP Distancia":false,"Aimbot:Forca da mira":50,"Ataque TP:Duracao do clique direito":1,"ESP:bind:Atalho: ESP Distancia":"None","Aparencia:bind:Atalho: Animação de abertura":"None","Aparencia:Cursor LKZ habilitado V2":true,"ESP:bind:Atalho: ESP Name":"None","Ataque TP:Distancia do alvo":4,"Iluminação:Intensidade do brilho":40,"Iluminação:bind:Atalho: Brilho extra":"None","ESP:Velocidade RGB":12,"Aparencia:Animação de abertura":true,"Ataque TP:Ignorar aliados no TP":true,"Aparencia:bind:Atalho: Animacao do fundo":"None","Ataque TP:bind:Atalho: Ignorar aliados no TP":"None","ESP:ESP Skeleton":true,"ESP:bind:Atalho: ESP Vida":"None","Aparencia:Poeira no fundo":true,"ESP:ESP Line":false,"Aimbot:Mostrar circulo FOV":false,"Aparencia:Velocidade da animacao":100,"Aimbot:Ativar Aimbot":true,"Iluminação:bind:Atalho: Sempre de dia":"None","Aimbot:bind:Segurar para mirar":"MouseButton2","Aimbot:bind:Atalho: Identificar aliado e inimigo":"None","ESP:Opacidade geral do ESP":100,"TP Jogadores:Distancia atras do jogador":5,"Ataque TP:Ativar ataque TP":false,"ESP:Ativar ESP RGB":true,"ESP:bind:Atalho: Ignorar aliados no ESP":"None","Aparencia:Escala do painel":100,"Aparencia:Usar mouse personalizado LKZ":true,"Iluminação:Brilho extra":false,"ESP:Espessura das linhas ESP":1,"Aimbot:Team check":true,"Aparencia:bind:Mostrar / ocultar janela":"Insert","Aimbot:bind:Atalho: Ativar Aimbot":"None","Ataque TP:Intervalo entre tentativas":600,"Aimbot:Distancia maxima":0,"Aparencia:Animacao do fundo":true,"Aparencia:bind:Atalho: Poeira no fundo":"None","Aparencia:Quantidade de particulas":24,"Aimbot:bind:Atalho: Mostrar circulo FOV":"None","ESP:ESP Name":true,"ESP:Identificar aliado e inimigo":true,"Aimbot:Raio do FOV":150,"Ataque TP:bind:Atalho: Ativar ataque TP":"None","Iluminação:Sempre de dia":false,"ESP:bind:Atalho: RGB nos elementos ESP":"None","ESP:Ignorar aliados no ESP":false,"Aparencia:bind:Atalho: Usar mouse personalizado LKZ":"None","Aimbot:bind:Atalho: Team check":"None","Aparencia:Tamanho do cursor LKZ V2":30,"ESP:bind:Atalho: ESP Line":"None","Aparencia:Tamanho do mouse LKZ":30,"ESP:ESP Vida":false}}
 ]====]
@@ -5243,6 +5243,7 @@ do
         -- LKZ COLOR THEMES: recolore apenas os tons vermelhos da interface.
         -- Preto, branco, cinza e cores funcionais (ex.: verde de aliado/vida) permanecem intactos.
         local panelThemeKey = "Aparencia:Paleta de cores"
+        local panelThemeSpeedKey = "Aparencia:Velocidade RGB do painel"
         local panelThemePresets = {
             {name="Vermelho LKZ", hue=0.995},
             {name="Roxo Neon", hue=0.765},
@@ -5254,7 +5255,8 @@ do
             {name="Turquesa", hue=0.465},
             {name="Laranja Fusion", hue=0.075},
             {name="Dourado Chrome", hue=0.125},
-            {name="Indigo", hue=0.685}
+            {name="Indigo", hue=0.685},
+            {name="RGB Dinâmico", hue=0.995, rgb=true}
         }
 
         local panelThemeLookup = {}
@@ -5264,8 +5266,22 @@ do
 
         local savedPanelTheme=preferences[panelThemeKey]
         local activePanelTheme=panelThemeLookup[savedPanelTheme] and savedPanelTheme or "Vermelho LKZ"
+        local savedPanelThemeSpeed=preferences[panelThemeSpeedKey]
+        local panelThemeRGBSpeed=type(savedPanelThemeSpeed)=="number"
+            and math.clamp(savedPanelThemeSpeed,10,200) or 100
+        local panelThemeCurrentHue=(os.clock()*.14)%1
+        local panelThemeRGBBudget=0
         local panelThemeRegistry=setmetatable({}, {__mode="k"})
         local panelThemeRootConnection=nil
+
+        local function getPanelThemeHue()
+            if activePanelTheme=="RGB Dinâmico" then
+                return panelThemeCurrentHue
+            end
+
+            local palette=panelThemeLookup[activePanelTheme] or panelThemeLookup["Vermelho LKZ"]
+            return palette.hue
+        end
 
         local function mapPanelThemeColor(color,hue)
             local originalHue,saturation,value=color:ToHSV()
@@ -5367,8 +5383,7 @@ do
 
                         -- Atualizações posteriores do painel continuam herdando o tema atual.
                         record.original=current
-                        local palette=panelThemeLookup[activePanelTheme]
-                        local recolored=mapPanelThemeValue(current,palette.hue)
+                        local recolored=mapPanelThemeValue(current,getPanelThemeHue())
 
                         if not samePanelThemeValue(current,recolored) then
                             record.lastApplied=recolored
@@ -5382,9 +5397,8 @@ do
                 end
             end
 
-            local palette=panelThemeLookup[activePanelTheme]
             for property,record in pairs(records) do
-                local recolored=mapPanelThemeValue(record.original,palette.hue)
+                local recolored=mapPanelThemeValue(record.original,getPanelThemeHue())
                 record.lastApplied=recolored
                 pcall(function()
                     object[property]=recolored
@@ -5395,6 +5409,10 @@ do
         local function applyPanelTheme(name)
             local palette=panelThemeLookup[name] or panelThemeLookup["Vermelho LKZ"]
             activePanelTheme=palette.name
+
+            if activePanelTheme=="RGB Dinâmico" then
+                panelThemeCurrentHue=(os.clock()*panelThemeRGBSpeed/100*.14)%1
+            end
 
             if not root then return false end
 
@@ -5411,7 +5429,7 @@ do
             for object,records in pairs(panelThemeRegistry) do
                 if object==root or (object.Parent and object:IsDescendantOf(root)) then
                     for property,record in pairs(records) do
-                        local recolored=mapPanelThemeValue(record.original,palette.hue)
+                        local recolored=mapPanelThemeValue(record.original,getPanelThemeHue())
                         record.lastApplied=recolored
                         pcall(function()
                             object[property]=recolored
@@ -5443,6 +5461,48 @@ do
             return setPanelTheme(value)
         end
 
+        local function setPanelThemeSpeed(value)
+            if type(value)~="number" or value~=value then return false end
+            panelThemeRGBSpeed=math.clamp(math.floor(value+.5),10,200)
+            remember(panelThemeSpeedKey,panelThemeRGBSpeed)
+            return true
+        end
+
+        configSetters[panelThemeSpeedKey]=setPanelThemeSpeed
+
+        -- O ciclo só anima enquanto a paleta RGB está selecionada e o painel está aberto.
+        on(game:GetService("RunService").Heartbeat,function(dt)
+            if activePanelTheme~="RGB Dinâmico" or closed or not root or not panelShown then
+                return
+            end
+
+            panelThemeRGBBudget=panelThemeRGBBudget+dt
+            local interval=perf.rgb or (1/30)
+            if panelThemeRGBBudget<interval then return end
+            panelThemeRGBBudget=panelThemeRGBBudget%interval
+
+            panelThemeCurrentHue=(panelThemeCurrentHue+panelThemeRGBSpeed/100*.14*interval)%1
+            local hue=panelThemeCurrentHue
+
+            for object,records in pairs(panelThemeRegistry) do
+                if object==root or (object.Parent and object:IsDescendantOf(root)) then
+                    for property,record in pairs(records) do
+                        local recolored=mapPanelThemeValue(record.original,hue)
+                        local readOK,current=pcall(function()
+                            return object[property]
+                        end)
+
+                        if readOK and not samePanelThemeValue(current,recolored) then
+                            record.lastApplied=recolored
+                            pcall(function()
+                                object[property]=recolored
+                            end)
+                        end
+                    end
+                end
+            end
+        end)
+
         self._initVisual = function()
             local visual = api:MakeTab({Name = "Aparencia"})
 
@@ -5451,7 +5511,7 @@ do
             visual:AddSection({Name = "TEMAS DE CORES"})
             visual:AddParagraph(
                 "Paletas LKZ",
-                "Escolha uma paleta para os detalhes vermelhos do painel, das abas, dos textos, dos gradientes e da janela R6. Preto, branco, cinza e cores funcionais ficam preservados. A escolha e salva no perfil da sua conta."
+                "Escolha uma paleta para os detalhes vermelhos do painel, das abas, dos textos, dos gradientes e da janela R6. Preto, branco, cinza e cores funcionais ficam preservados. A escolha e salva no perfil da sua conta. RGB Dinâmico percorre todas as cores."
             )
 
             for _,preset in ipairs(panelThemePresets) do
@@ -5463,6 +5523,16 @@ do
                     end
                 })
             end
+
+            visual:AddSlider({
+                Name="Velocidade RGB do painel",
+                Min=10,
+                Max=200,
+                Default=panelThemeRGBSpeed,
+                Increment=5,
+                ValueName="%",
+                Callback=setPanelThemeSpeed
+            })
 
             visual:AddBind({
                 Name = "Mostrar / ocultar janela",
@@ -7181,6 +7251,13 @@ function controller.Destroy()
     pcall(finishConfig)
 
     closed = true
+
+    -- Invalida a sessão de atualização ao fechar pelo X ou Encerrar painel.
+    -- Uma nova execução poderá assumir uma sessão limpa imediatamente.
+    if env.LKZ_AutoUpdaterSession==LKZ_UPDATE_SESSION then
+        env.LKZ_AutoUpdaterSession=nil
+    end
+
     state.aim = false
 
     pcall(refreshESP)
@@ -7725,9 +7802,9 @@ end)
 
 
 -- ============================================================
--- LKZ AUTO UPDATER V1
--- Consulta apenas version.txt a cada 30 segundos.
--- pn.lua só é baixado quando a versão publicada é diferente.
+-- LKZ AUTO UPDATER V2
+-- Consulta version.txt com cache-buster único a cada 0,75 segundo.
+-- O pn.lua só é baixado quando há uma versão semântica mais nova.
 -- ============================================================
 
 local lkzUpdateBusy = false
@@ -7743,9 +7820,46 @@ local function lkzValidVersion(value)
 end
 
 local function lkzHttpGet(url)
-    local cacheBuster=tostring(math.floor(os.clock()*1000))
-    local requestUrl=url.."?lkz="..cacheBuster
-    local ok, result=pcall(function()
+    -- GUID novo em cada leitura impede que o executor reutilize version.txt antigo.
+    local nonce=HttpService:GenerateGUID(false)
+    local separator=url:find("?",1,true) and "&" or "?"
+    local requestUrl=url..separator.."lkz_nocache="..nonce.."&lkz_time="..tostring(os.time())
+
+    local requestFunction=nil
+    if type(env.request)=="function" then
+        requestFunction=env.request
+    elseif type(env.http_request)=="function" then
+        requestFunction=env.http_request
+    elseif type(env.syn)=="table" and type(env.syn.request)=="function" then
+        requestFunction=env.syn.request
+    elseif type(env.fluxus)=="table" and type(env.fluxus.request)=="function" then
+        requestFunction=env.fluxus.request
+    end
+
+    if requestFunction then
+        local requestOK,response=pcall(requestFunction,{
+            Url=requestUrl,
+            Method="GET",
+            Headers={
+                ["Cache-Control"]="no-cache, no-store, max-age=0",
+                ["Pragma"]="no-cache"
+            }
+        })
+
+        if requestOK then
+            if type(response)=="table" and type(response.Body)=="string"
+                and response.Body~="" then
+                local statusCode=tonumber(response.StatusCode)
+                if not statusCode or (statusCode>=200 and statusCode<300) then
+                    return response.Body
+                end
+            elseif type(response)=="string" and response~="" then
+                return response
+            end
+        end
+    end
+
+    local ok,result=pcall(function()
         return game:HttpGet(requestUrl)
     end)
 
@@ -7754,6 +7868,24 @@ local function lkzHttpGet(url)
     end
 
     return result
+end
+
+local function lkzVersionIsNewer(candidate,current)
+    local function parts(value)
+        local a,b,c=value:match("^(%d+)%.(%d+)%.(%d+)$")
+        return {tonumber(a),tonumber(b),tonumber(c)}
+    end
+
+    local a,b=parts(candidate),parts(current)
+    if not a[1] or not b[1] then return false end
+
+    for i=1,3 do
+        if a[i]~=b[i] then
+            return a[i]>b[i]
+        end
+    end
+
+    return false
 end
 
 local function lkzSetUpdateStatus(statusName, version)
@@ -7783,8 +7915,8 @@ local function lkzCheckForUpdate()
             return
         end
 
-        if latestVersion==LKZ_BUILD_VERSION then
-            lkzSetUpdateStatus("ATUALIZADO",latestVersion)
+        if not lkzVersionIsNewer(latestVersion,LKZ_BUILD_VERSION) then
+            lkzSetUpdateStatus("ATUALIZADO",LKZ_BUILD_VERSION)
             return
         end
 
@@ -7835,7 +7967,7 @@ local function lkzCheckForUpdate()
             notice:SetMessage("Download validado. Reiniciando o painel...")
         end
 
-        task.wait(.85)
+        task.wait(.12)
 
         if closed or env.LKZ_AutoUpdaterSession~=LKZ_UPDATE_SESSION then
             if notice and notice.Destroy then notice:Destroy() end
@@ -7874,10 +8006,10 @@ local function lkzCheckForUpdate()
     end
 end
 
--- Primeira checagem rápida; depois consulta version.txt a cada 1 segundo.
-local LKZ_UPDATE_INTERVAL = 1
+-- Primeira checagem quase imediata; depois consulta sem cache a cada 0,75 segundo.
+local LKZ_UPDATE_INTERVAL = .75
 task.spawn(function()
-    task.wait(.2)
+    task.wait(.05)
 
     while not closed and env.LKZ_AutoUpdaterSession==LKZ_UPDATE_SESSION do
         local started=os.clock()
