@@ -3229,14 +3229,14 @@ do
             local model = make("Frame",{
                 Name="R6Container",
                 Size=UDim2.fromOffset(200,250),
-                Position=UDim2.fromOffset(canvasWidth*.5,132),
+                Position=UDim2.fromOffset(canvasWidth*.5,160),
                 AnchorPoint=Vector2.new(.5,.5),
                 BackgroundTransparency=1,
                 BorderSizePixel=0,
                 ZIndex=43
             },canvas)
 
-            make("UIScale",{Scale=.78},model)
+            make("UIScale",{Scale=.68},model)
 
             local function createBodyPart(name,size,position,isHead)
                 local partFrame = make("Frame",{
@@ -3450,13 +3450,15 @@ do
             },frame)
 
             local function placeDemoText(object,side,slot,width)
-                local baseX,baseY=canvasWidth*.5,58
+                local baseX,baseY=canvasWidth*.5,75
                 local x,y=baseX,baseY
+                local verticalOffsets={[0]=9,[1]=25,[2]=66}
+                local verticalOffset=verticalOffsets[slot] or (22+slot*16)
 
                 if side=="Top" then
-                    y=baseY-20-slot*16
+                    y=baseY-verticalOffset
                 elseif side=="Bottom" then
-                    y=baseY+22+slot*16
+                    y=baseY+verticalOffset
                 elseif side=="Left" then
                     x=baseX-(width*.5+12)
                     y=baseY+(slot-1)*17
@@ -3469,7 +3471,7 @@ do
             end
 
             local function placeHealthDemo(side)
-                local x,y=canvasWidth*.5,58
+                local x,y=canvasWidth*.5,75
                 local vertical=side=="Left" or side=="Right"
 
                 if side=="Left" then
@@ -3487,19 +3489,19 @@ do
                     healthFillPreview.Size=UDim2.new(1,0,.74,0)
                     healthValuePreview.Position=UDim2.fromOffset(x+48,y)
                 elseif side=="Top" then
-                    y=10
+                    y=75-41
                     healthBarPreview.Size=UDim2.fromOffset(58,5)
                     healthFillPreview.AnchorPoint=Vector2.new(0,0)
                     healthFillPreview.Position=UDim2.new(0,0,0,0)
                     healthFillPreview.Size=UDim2.new(.74,0,1,0)
-                    healthValuePreview.Position=UDim2.fromOffset(x,25)
+                    healthValuePreview.Position=UDim2.fromOffset(x,75-51)
                 else
-                    y=canvasHeight-11
+                    y=75+41
                     healthBarPreview.Size=UDim2.fromOffset(58,5)
                     healthFillPreview.AnchorPoint=Vector2.new(0,0)
                     healthFillPreview.Position=UDim2.new(0,0,0,0)
                     healthFillPreview.Size=UDim2.new(.74,0,1,0)
-                    healthValuePreview.Position=UDim2.fromOffset(x,canvasHeight-26)
+                    healthValuePreview.Position=UDim2.fromOffset(x,75+51)
                 end
 
                 healthBarPreview.Position=UDim2.fromOffset(x,y)
@@ -4894,7 +4896,8 @@ local validLayoutPositions = {
 local espLayout = {}
 
 for key,defaultPosition in pairs(layoutDefaults) do
-    local preferenceKey = layoutPreferenceKeys[key]
+    local layoutKey=key
+    local preferenceKey = layoutPreferenceKeys[layoutKey]
     local savedPosition = preferences[preferenceKey]
 
     if not validLayoutPositions[savedPosition] then
@@ -4902,11 +4905,11 @@ for key,defaultPosition in pairs(layoutDefaults) do
         preferences[preferenceKey] = savedPosition
     end
 
-    espLayout[key] = savedPosition
+    espLayout[layoutKey] = savedPosition
 
     configSetters[preferenceKey] = function(value)
         if not validLayoutPositions[value] then return false end
-        espLayout[key] = value
+        espLayout[layoutKey] = value
         remember(preferenceKey,value)
         pcall(refreshLayoutPreview)
         return true
@@ -5481,10 +5484,13 @@ do
     local function placeLayoutLabel(object,point,side,slot,width,content,color)
         local x,y=point.X,point.Y
 
+        local verticalOffsets={[0]=9,[1]=25,[2]=66}
+        local verticalOffset=verticalOffsets[slot] or (22+slot*16)
+
         if side=="Top" then
-            y=y-22-slot*16
+            y=y-verticalOffset
         elseif side=="Bottom" then
-            y=y+22+slot*16
+            y=y+verticalOffset
         elseif side=="Left" then
             x=x-(width*.5+18)
             y=y+(slot-1)*16
@@ -5510,13 +5516,13 @@ do
             v.bar.Size=UDim2.fromOffset(5,64)
             v.hp.Position=UDim2.fromOffset(point.X+100,point.Y)
         elseif side=="Top" then
-            y=point.Y-47
+            y=point.Y-41
             v.bar.Size=UDim2.fromOffset(64,5)
-            v.hp.Position=UDim2.fromOffset(point.X,point.Y-61)
+            v.hp.Position=UDim2.fromOffset(point.X,point.Y-51)
         else
-            y=point.Y+47
+            y=point.Y+41
             v.bar.Size=UDim2.fromOffset(64,5)
-            v.hp.Position=UDim2.fromOffset(point.X,point.Y+61)
+            v.hp.Position=UDim2.fromOffset(point.X,point.Y+51)
         end
 
         v.bar.Position=UDim2.fromOffset(x,y)
