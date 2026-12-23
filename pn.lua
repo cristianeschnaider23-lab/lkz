@@ -3,7 +3,7 @@
 -- Opcional para pastas isoladas: cole o JSON de Aparencia > Exportar perfil
 -- entre os delimitadores abaixo. Usado somente onde ainda nao existe perfil da conta.
 -- Versao desta compilacao: mantenha este numero igual ao version.txt em cada publicacao.
-local LKZ_BUILD_VERSION = "1.0.5"
+local LKZ_BUILD_VERSION = "1.0.6"
 local portableProfile = [====[
 {"count":60,"revision":46,"schema":2,"values":{"ESP:Transparencia do preenchimento":45,"ESP:bind:Atalho: ESP Skeleton":"None","ESP:RGB nos elementos ESP":true,"ESP:bind:Atalho: Ativar ESP RGB":"None","ESP:ESP Distancia":false,"Aimbot:Forca da mira":50,"Ataque TP:Duracao do clique direito":1,"ESP:bind:Atalho: ESP Distancia":"None","Aparencia:bind:Atalho: Animação de abertura":"None","Aparencia:Cursor LKZ habilitado V2":true,"ESP:bind:Atalho: ESP Name":"None","Ataque TP:Distancia do alvo":4,"Iluminação:Intensidade do brilho":40,"Iluminação:bind:Atalho: Brilho extra":"None","ESP:Velocidade RGB":12,"Aparencia:Animação de abertura":true,"Ataque TP:Ignorar aliados no TP":true,"Aparencia:bind:Atalho: Animacao do fundo":"None","Ataque TP:bind:Atalho: Ignorar aliados no TP":"None","ESP:ESP Skeleton":true,"ESP:bind:Atalho: ESP Vida":"None","Aparencia:Poeira no fundo":true,"ESP:ESP Line":false,"Aimbot:Mostrar circulo FOV":false,"Aparencia:Velocidade da animacao":100,"Aimbot:Ativar Aimbot":true,"Iluminação:bind:Atalho: Sempre de dia":"None","Aimbot:bind:Segurar para mirar":"MouseButton2","Aimbot:bind:Atalho: Identificar aliado e inimigo":"None","ESP:Opacidade geral do ESP":100,"TP Jogadores:Distancia atras do jogador":5,"Ataque TP:Ativar ataque TP":false,"ESP:Ativar ESP RGB":true,"ESP:bind:Atalho: Ignorar aliados no ESP":"None","Aparencia:Escala do painel":100,"Aparencia:Usar mouse personalizado LKZ":true,"Iluminação:Brilho extra":false,"ESP:Espessura das linhas ESP":1,"Aimbot:Team check":true,"Aparencia:bind:Mostrar / ocultar janela":"Insert","Aimbot:bind:Atalho: Ativar Aimbot":"None","Ataque TP:Intervalo entre tentativas":600,"Aimbot:Distancia maxima":0,"Aparencia:Animacao do fundo":true,"Aparencia:bind:Atalho: Poeira no fundo":"None","Aparencia:Quantidade de particulas":24,"Aimbot:bind:Atalho: Mostrar circulo FOV":"None","ESP:ESP Name":true,"ESP:Identificar aliado e inimigo":true,"Aimbot:Raio do FOV":150,"Ataque TP:bind:Atalho: Ativar ataque TP":"None","Iluminação:Sempre de dia":false,"ESP:bind:Atalho: RGB nos elementos ESP":"None","ESP:Ignorar aliados no ESP":false,"Aparencia:bind:Atalho: Usar mouse personalizado LKZ":"None","Aimbot:bind:Atalho: Team check":"None","Aparencia:Tamanho do cursor LKZ V2":30,"ESP:bind:Atalho: ESP Line":"None","Aparencia:Tamanho do mouse LKZ":30,"ESP:ESP Vida":false}}
 ]====]
@@ -3131,6 +3131,25 @@ do
                 return elements[currentElementIndex]
             end
 
+            local studioTweenService=game:GetService("TweenService")
+            local studioMotionTweens={}
+            local function addStudioMotion(tween)
+                table.insert(studioMotionTweens,tween)
+                return tween
+            end
+
+            local function setStudioMotion(active)
+                for _,tween in ipairs(studioMotionTweens) do
+                    if active then
+                        if tween.PlaybackState~=Enum.PlaybackState.Playing then
+                            pcall(function() tween:Play() end)
+                        end
+                    else
+                        pcall(function() tween:Pause() end)
+                    end
+                end
+            end
+
             local frame = make("CanvasGroup",{
                 Name="LKZ_R6_LayoutStudio",
                 AnchorPoint=Vector2.new(0,0),
@@ -3151,6 +3170,11 @@ do
             -- A janela independente usa a mesma base cromática e o mesmo fluxo animado do painel.
             local studioScale=make("UIScale",{Scale=.965},frame)
             local studioFrameEdge=edge(frame,rgb(255,96,95),0,1.4)
+            local studioFramePulse=addStudioMotion(studioTweenService:Create(
+                studioFrameEdge,
+                TweenInfo.new(2.1,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true),
+                {Transparency=.34,Thickness=1.85}
+            ))
             local studioRim=tint(studioFrameEdge,26,{
                 {0,255,96,95},
                 {.17,184,18,40},
@@ -3167,6 +3191,11 @@ do
                 {.88,84,3,19},
                 {1,131,5,22}
             })
+            local studioBaseShimmer=addStudioMotion(studioTweenService:Create(
+                studioBase,
+                TweenInfo.new(7,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true),
+                {Offset=Vector2.new(.18,.05)}
+            ))
 
             local studioBackdrop=make("Frame",{
                 Name="AnimatedBackdrop",
@@ -3239,6 +3268,16 @@ do
                 ZIndex=43
             },header)
 
+            local headerAccent=slab(header,"HeaderAccent",12,33,270,1,rgb(255,62,82),.08,44)
+            local headerAccentGradient=tint(headerAccent,0,nil,{
+                {0,1},{.42,.72},{.5,.08},{.58,.72},{1,1}
+            })
+            addStudioMotion(studioTweenService:Create(
+                headerAccentGradient,
+                TweenInfo.new(2.7,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true),
+                {Offset=Vector2.new(1,0)}
+            ))
+
             local dragHint=make("TextLabel",{
                 Name="DragHint",
                 Position=UDim2.new(1,-57,0,5),
@@ -3268,6 +3307,16 @@ do
                 {.79,255,90,75},
                 {1,127,0,21}
             })
+            local dragHintGradient=tint(dragHint,0,{
+                {0,255,104,126},
+                {.5,255,225,214},
+                {1,255,67,91}
+            })
+            addStudioMotion(studioTweenService:Create(
+                dragHintGradient,
+                TweenInfo.new(2.4,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true),
+                {Offset=Vector2.new(.85,0)}
+            ))
 
             local function studioShine(t)
                 studioTitleShine.Offset=Vector2.new(
@@ -3309,7 +3358,88 @@ do
                 {.5,10,11,17},
                 {1,29,7,18}
             })
-            edge(canvas,rgb(140,41,59),.55,.8)
+            local canvasEdge=edge(canvas,rgb(140,41,59),.34,1)
+            tint(canvasEdge,0,{
+                {0,255,55,83},
+                {.5,255,205,187},
+                {1,154,10,37}
+            })
+            addStudioMotion(studioTweenService:Create(
+                canvasEdge,
+                TweenInfo.new(1.8,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true),
+                {Transparency=.72,Thickness=1.7}
+            ))
+
+            local liveBadge=make("Frame",{
+                Name="LivePreviewBadge",
+                Position=UDim2.new(1,-78,0,7),
+                Size=UDim2.fromOffset(69,17),
+                BackgroundColor3=rgb(33,8,17),
+                BackgroundTransparency=.08,
+                BorderSizePixel=0,
+                ZIndex=53
+            },canvas)
+            round(liveBadge,6)
+            local liveBadgeEdge=edge(liveBadge,rgb(255,66,91),.35,.8)
+            tint(liveBadge,0,{
+                {0,66,8,23},
+                {.5,28,8,18},
+                {1,66,8,23}
+            })
+            local liveDot=make("Frame",{
+                Name="LiveIndicator",
+                Position=UDim2.fromOffset(7,6),
+                Size=UDim2.fromOffset(5,5),
+                BackgroundColor3=rgb(255,67,92),
+                BorderSizePixel=0,
+                ZIndex=54
+            },liveBadge)
+            round(liveDot,4)
+            addStudioMotion(studioTweenService:Create(
+                liveDot,
+                TweenInfo.new(.8,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true),
+                {BackgroundTransparency=.72}
+            ))
+            addStudioMotion(studioTweenService:Create(
+                liveBadgeEdge,
+                TweenInfo.new(1.5,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true),
+                {Transparency=.78}
+            ))
+            local liveText=make("TextLabel",{
+                Name="LiveText",
+                Position=UDim2.fromOffset(17,1),
+                Size=UDim2.fromOffset(48,15),
+                BackgroundTransparency=1,
+                BorderSizePixel=0,
+                Font=Enum.Font.GothamBold,
+                Text="PREVIEW",
+                TextSize=7,
+                TextColor3=rgb(255,201,211),
+                TextXAlignment=Enum.TextXAlignment.Left,
+                ZIndex=54
+            },liveBadge)
+            tint(liveText,0,{
+                {0,255,230,222},
+                {1,255,93,117}
+            })
+
+            local previewScan=make("Frame",{
+                Name="PreviewScan",
+                Position=UDim2.fromOffset(7,8),
+                Size=UDim2.new(1,-14,0,2),
+                BackgroundColor3=rgb(255,105,123),
+                BackgroundTransparency=.08,
+                BorderSizePixel=0,
+                ZIndex=45
+            },canvas)
+            tint(previewScan,0,nil,{
+                {0,1},{.42,.62},{.5,.12},{.58,.62},{1,1}
+            })
+            addStudioMotion(studioTweenService:Create(
+                previewScan,
+                TweenInfo.new(4.6,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true),
+                {Position=UDim2.fromOffset(7,canvasHeight-10)}
+            ))
 
             local cornerLine = make("Frame",{
                 Name="CanvasTopAccent",
@@ -3331,7 +3461,12 @@ do
                 ZIndex=43
             },canvas)
 
-            make("UIScale",{Scale=.68},model)
+            local modelScale=make("UIScale",{Scale=.68},model)
+            addStudioMotion(studioTweenService:Create(
+                model,
+                TweenInfo.new(2.5,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true),
+                {Position=UDim2.fromOffset(canvasWidth*.5,157)}
+            ))
 
             local bodyStrokes={}
             local function createBodyPart(name,size,position,isHead)
@@ -3499,7 +3634,7 @@ do
             createSkeletonLine(Vector2.new(75,154),Vector2.new(75,226))
             createSkeletonLine(Vector2.new(125,154),Vector2.new(125,226))
 
-            local elementButton,elementCaption = button(
+            local elementButton,elementCaption,elementBorder,elementWash = button(
                 frame,
                 "ELEMENTO  ‹  BARRA DE VIDA  ›",
                 UDim2.fromOffset(286,29),
@@ -3510,7 +3645,7 @@ do
             elementCaption.TextSize=10
             elementCaption.Font=Enum.Font.GothamBold
 
-            local positionButton,positionCaption = button(
+            local positionButton,positionCaption,positionBorder,positionWash = button(
                 frame,
                 "POSIÇÃO  ‹  ACIMA  ›",
                 UDim2.fromOffset(286,29),
@@ -3521,7 +3656,7 @@ do
             positionCaption.TextSize=10
             positionCaption.Font=Enum.Font.GothamBold
 
-            local resetButton,resetCaption = button(
+            local resetButton,resetCaption,resetBorder,resetWash = button(
                 frame,
                 "RESTAURAR POSIÇÕES PADRÃO",
                 UDim2.fromOffset(286,25),
@@ -3531,6 +3666,71 @@ do
             resetCaption.ZIndex=51
             resetCaption.TextSize=9
             resetCaption.Font=Enum.Font.GothamBold
+
+            local function polishStudioButton(control,caption,border,wash,accent)
+                control.AutoButtonColor=false
+                local scale=make("UIScale",{Scale=1},control)
+                local textGradient=tint(caption,0,{
+                    {0,255,238,231},
+                    {.48,255,96,119},
+                    {1,255,174,176}
+                })
+                addStudioMotion(studioTweenService:Create(
+                    textGradient,
+                    TweenInfo.new(3.1,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true),
+                    {Offset=Vector2.new(.72,0)}
+                ))
+
+                local scaleTween,borderTween,washTween
+                local hovered=false
+
+                local function transition(active)
+                    hovered=active
+                    if scaleTween then pcall(function() scaleTween:Cancel() end) end
+                    if borderTween then pcall(function() borderTween:Cancel() end) end
+                    if washTween then pcall(function() washTween:Cancel() end) end
+
+                    local duration=active and .16 or .2
+                    local easing=active and Enum.EasingStyle.Quart or Enum.EasingStyle.Sine
+                    scaleTween=studioTweenService:Create(
+                        scale,
+                        TweenInfo.new(duration,easing,Enum.EasingDirection.Out),
+                        {Scale=active and 1.025 or 1}
+                    )
+                    borderTween=studioTweenService:Create(
+                        border,
+                        TweenInfo.new(duration,easing,Enum.EasingDirection.Out),
+                        {Transparency=active and .12 or .58,Thickness=active and 1.35 or 1}
+                    )
+                    washTween=studioTweenService:Create(
+                        wash,
+                        TweenInfo.new(duration,easing,Enum.EasingDirection.Out),
+                        {Offset=active and Vector2.new(.24,0) or Vector2.new(0,0)}
+                    )
+                    scaleTween:Play()
+                    borderTween:Play()
+                    washTween:Play()
+                end
+
+                on(control.MouseEnter,function() transition(true) end)
+                on(control.MouseLeave,function() transition(false) end)
+                on(control.MouseButton1Down,function()
+                    if scaleTween then pcall(function() scaleTween:Cancel() end) end
+                    scaleTween=studioTweenService:Create(
+                        scale,
+                        TweenInfo.new(.07,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),
+                        {Scale=.975}
+                    )
+                    scaleTween:Play()
+                end)
+                on(control.MouseButton1Up,function()
+                    transition(hovered)
+                end)
+            end
+
+            polishStudioButton(elementButton,elementCaption,elementBorder,elementWash)
+            polishStudioButton(positionButton,positionCaption,positionBorder,positionWash)
+            polishStudioButton(resetButton,resetCaption,resetBorder,resetWash,255)
 
             local footer = make("TextLabel",{
                 Name="PreviewFooter",
@@ -3545,6 +3745,16 @@ do
                 TextXAlignment=Enum.TextXAlignment.Center,
                 ZIndex=50
             },frame)
+
+            local footerLine=slab(frame,"FooterAccent",18,394,270,1,rgb(255,74,91),.22,49)
+            local footerGradient=tint(footerLine,0,nil,{
+                {0,1},{.44,.22},{.5,0},{.56,.22},{1,1}
+            })
+            addStudioMotion(studioTweenService:Create(
+                footerGradient,
+                TweenInfo.new(2.8,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true),
+                {Offset=Vector2.new(1,0)}
+            ))
 
             local function placeDemoText(object,side,slot,width)
                 local baseX,baseY=canvasWidth*.5,75
@@ -3614,6 +3824,29 @@ do
                 object.Rotation=math.deg(math.atan2(delta.Y,delta.X))
             end
 
+            local function refreshPreviewRGB()
+                local previewHue=Color3.fromHSV((os.clock()*(sharedState.speed or .2))%1,1,1)
+                local outlineColor=sharedState.esp and previewHue or rgb(0,0,0)
+                local skeletonColor=sharedState.espRGB and previewHue or rgb(255,55,78)
+
+                for _,stroke in ipairs(bodyStrokes) do
+                    stroke.Color=outlineColor
+                end
+                for _,line in ipairs(skeletonLines) do
+                    line.BackgroundColor3=skeletonColor
+                end
+                tracerPreview.BackgroundColor3=sharedState.espRGB and previewHue or rgb(255,65,90)
+            end
+
+            local rgbBudget=0
+            on(game:GetService("RunService").Heartbeat,function(dt)
+                if not frame.Visible then return end
+                rgbBudget=rgbBudget+dt
+                if rgbBudget<1/30 then return end
+                rgbBudget=rgbBudget%(1/30)
+                refreshPreviewRGB()
+            end)
+
             local function refresh()
                 if not frame or not frame.Parent then return end
 
@@ -3627,19 +3860,11 @@ do
                 healthValuePreview.Visible=sharedState.health==true
                 tracerPreview.Visible=sharedState.tracer==true
 
-                local previewHue=Color3.fromHSV((os.clock()*(sharedState.speed or .2))%1,1,1)
-                local outlineColor=sharedState.esp and previewHue or rgb(0,0,0)
-                local skeletonColor=sharedState.espRGB and previewHue or rgb(255,55,78)
-
-                for _,stroke in ipairs(bodyStrokes) do
-                    stroke.Color=outlineColor
-                end
-
                 for _,line in ipairs(skeletonLines) do
                     line.Visible=sharedState.skeleton==true
-                    line.BackgroundColor3=skeletonColor
                     line.Size=UDim2.fromOffset(line.Size.X.Offset,math.max(1,sharedState.lineThickness or 2))
                 end
+                refreshPreviewRGB()
                 tracerPreview.Size=UDim2.fromOffset(1,math.max(1,sharedState.lineThickness or 2))
 
                 placeDemoText(namePreview,sharedLayout.name or "Top",0,126)
@@ -3690,8 +3915,6 @@ do
             local studioTransition=nil
             local studioScaleTransition=nil
             local studioTransitionConnection=nil
-            local studioTweenService=game:GetService("TweenService")
-
             local function clampStudioPosition(x,y)
                 local camera=previewWorkspace.CurrentCamera
                 local viewport=camera and camera.ViewportSize
@@ -3765,6 +3988,7 @@ do
                     local target=updatePosition()
                     if not target then return end
 
+                    setStudioMotion(true)
                     studioBackdrop.Visible=true
                     if not frame.Visible then
                         frame.Visible=true
@@ -3787,6 +4011,7 @@ do
                 else
                     if not frame.Visible then
                         studioBackdrop.Visible=false
+                        setStudioMotion(false)
                         return
                     end
 
@@ -3818,6 +4043,7 @@ do
                         else
                             frame.Visible=false
                             studioBackdrop.Visible=false
+                            setStudioMotion(false)
                         end
                     end
                 end)
@@ -7267,9 +7493,10 @@ local function lkzCheckForUpdate()
     end
 end
 
--- Primeira checagem após o painel terminar de carregar; depois, intervalo de 30 segundos.
+-- Primeira checagem rápida; depois consulta version.txt a cada 5 segundos.
+local LKZ_UPDATE_INTERVAL = 5
 task.spawn(function()
-    task.wait(3)
+    task.wait(1)
 
     while not closed and env.LKZ_AutoUpdaterSession==LKZ_UPDATE_SESSION do
         local started=os.clock()
@@ -7278,7 +7505,7 @@ task.spawn(function()
             lkzCheckForUpdate()
         end
 
-        local remaining=math.max(1,30-(os.clock()-started))
+        local remaining=math.max(.25,LKZ_UPDATE_INTERVAL-(os.clock()-started))
         task.wait(remaining)
     end
 end)
