@@ -3,7 +3,7 @@
 -- Opcional para pastas isoladas: cole o JSON de Aparencia > Exportar perfil
 -- entre os delimitadores abaixo. Usado somente onde ainda nao existe perfil da conta.
 -- Versao desta compilacao: mantenha este numero igual ao version.txt em cada publicacao.
-local LKZ_BUILD_VERSION = "1.0.14"
+local LKZ_BUILD_VERSION = "1.0.15"
 local portableProfile = [====[
 {"count":60,"revision":46,"schema":2,"values":{"ESP:Transparencia do preenchimento":45,"ESP:bind:Atalho: ESP Skeleton":"None","ESP:RGB nos elementos ESP":true,"ESP:bind:Atalho: Ativar ESP RGB":"None","ESP:ESP Distancia":false,"Aimbot:Forca da mira":50,"Ataque TP:Duracao do clique direito":1,"ESP:bind:Atalho: ESP Distancia":"None","Aparencia:bind:Atalho: Animação de abertura":"None","Aparencia:Cursor LKZ habilitado V2":true,"ESP:bind:Atalho: ESP Name":"None","Ataque TP:Distancia do alvo":4,"Iluminação:Intensidade do brilho":40,"Iluminação:bind:Atalho: Brilho extra":"None","ESP:Velocidade RGB":12,"Aparencia:Animação de abertura":true,"Ataque TP:Ignorar aliados no TP":true,"Aparencia:bind:Atalho: Animacao do fundo":"None","Ataque TP:bind:Atalho: Ignorar aliados no TP":"None","ESP:ESP Skeleton":true,"ESP:bind:Atalho: ESP Vida":"None","Aparencia:Poeira no fundo":true,"ESP:ESP Line":false,"Aimbot:Mostrar circulo FOV":false,"Aparencia:Velocidade da animacao":100,"Aimbot:Ativar Aimbot":true,"Iluminação:bind:Atalho: Sempre de dia":"None","Aimbot:bind:Segurar para mirar":"MouseButton2","Aimbot:bind:Atalho: Identificar aliado e inimigo":"None","ESP:Opacidade geral do ESP":100,"TP Jogadores:Distancia atras do jogador":5,"Ataque TP:Ativar ataque TP":false,"ESP:Ativar ESP RGB":true,"ESP:bind:Atalho: Ignorar aliados no ESP":"None","Aparencia:Escala do painel":100,"Aparencia:Usar mouse personalizado LKZ":true,"Iluminação:Brilho extra":false,"ESP:Espessura das linhas ESP":1,"Aimbot:Team check":true,"Aparencia:bind:Mostrar / ocultar janela":"Insert","Aimbot:bind:Atalho: Ativar Aimbot":"None","Ataque TP:Intervalo entre tentativas":600,"Aimbot:Distancia maxima":0,"Aparencia:Animacao do fundo":true,"Aparencia:bind:Atalho: Poeira no fundo":"None","Aparencia:Quantidade de particulas":24,"Aimbot:bind:Atalho: Mostrar circulo FOV":"None","ESP:ESP Name":true,"ESP:Identificar aliado e inimigo":true,"Aimbot:Raio do FOV":150,"Ataque TP:bind:Atalho: Ativar ataque TP":"None","Iluminação:Sempre de dia":false,"ESP:bind:Atalho: RGB nos elementos ESP":"None","ESP:Ignorar aliados no ESP":false,"Aparencia:bind:Atalho: Usar mouse personalizado LKZ":"None","Aimbot:bind:Atalho: Team check":"None","Aparencia:Tamanho do cursor LKZ V2":30,"ESP:bind:Atalho: ESP Line":"None","Aparencia:Tamanho do mouse LKZ":30,"ESP:ESP Vida":false}}
 ]====]
@@ -754,25 +754,64 @@ do
     local panelRenderStepName = "LKZ_PanelMouseUnlock_" .. accountId
     local panelRenderBound = false
 
-    -- Cursor LKZ independente: nao altera a janela nem os elementos existentes.
-    local cursorAsset = "rbxassetid://125726984272506"
+    -- Cursor LKZ vetorial: desenhado em tempo real, sem PNG/asset externo.
     local cursorEnabled, cursorSize = true, 30
-    local cursorGui, cursorImage = nil, nil
+    local cursorGui, cursorImage, cursorScale = nil, nil, nil
     local originalMouseIconEnabled = nil
     local cursorAuraEnabled, lastAuraPosition, lastAuraTime = true, nil, 0
     local activeAuraParticles = {}
+    local cursorAccentObjects, cursorGlowObjects = {}, {}
+    local cursorLastThemeUpdate = 0
+    local cursorLastThemeHue = nil
 
-    -- Textura suave de fumaca (exemplo de particula documentado pelo Roblox).
-    local auraSmokeTexture = "rbxassetid://3845808160"
-    local auraParticleLimit = 20
-    local auraSpawnInterval = 0.032
-    local auraLifetime = 0.46
+    -- Chama procedural em camadas, com limite para preservar o desempenho.
+    local auraParticleLimit = 24
+    local auraSpawnInterval = 0.022
+    local auraLifetime = 0.54
 
-    -- LKZ ADD-ON: reduz o custo da aura para aliviar a atualizacao do cursor.
-    -- O efeito permanece ativo, mas trabalha com menos particulas simultaneas.
-    auraParticleLimit = 10
-    auraSpawnInterval = 0.055
-    auraLifetime = 0.36
+    local cursorThemeHues = {
+        ["Vermelho LKZ"]=0.995,["Roxo Neon"]=0.765,["Rosa Neon"]=0.925,
+        ["Magenta"]=0.835,["Verde Matrix"]=0.365,["Azul Eletrico"]=0.615,
+        ["Ciano Ice"]=0.515,["Turquesa"]=0.465,["Laranja Fusion"]=0.075,
+        ["Dourado Chrome"]=0.125,["Indigo"]=0.685
+    }
+
+    local function getCursorThemeColor()
+        local theme=tostring(preferences["Aparencia:Paleta de cores"] or "Vermelho LKZ")
+        local hue
+        if theme=="RGB Dinâmico" then
+            local speed=tonumber(preferences["Aparencia:Velocidade RGB do painel"]) or 100
+            hue=(os.clock()*math.clamp(speed,10,200)/100*.14)%1
+        else
+            hue=cursorThemeHues[theme] or cursorThemeHues["Vermelho LKZ"]
+        end
+        return Color3.fromHSV(hue,.92,1),hue
+    end
+
+    local function updateCursorTheme(force)
+        if not cursorImage or not cursorImage.Parent then return end
+        local now=os.clock()
+        if not force and now-cursorLastThemeUpdate<1/30 then return end
+        cursorLastThemeUpdate=now
+
+        local accent,hue=getCursorThemeColor()
+        if not force and cursorLastThemeHue and math.abs(hue-cursorLastThemeHue)<.002 then return end
+        cursorLastThemeHue=hue
+
+        for _,object in ipairs(cursorAccentObjects) do
+            if object and object.Parent then object.BackgroundColor3=accent end
+        end
+        for _,object in ipairs(cursorGlowObjects) do
+            if object and object.Parent then object.BackgroundColor3=accent end
+        end
+    end
+
+    local function clearCursorAura()
+        for _,particle in ipairs(activeAuraParticles) do
+            if particle and particle.Parent then particle:Destroy() end
+        end
+        table.clear(activeAuraParticles)
+    end
 
     local function refreshCustomCursor()
         -- Respeita o modo de mouse do jogo: em FPS, LockCenter/LockCurrentPosition
@@ -872,7 +911,7 @@ do
             cursorImage = nil
         end
 
-        table.clear(activeAuraParticles)
+        clearCursorAura()
 
         if originalMouseIconEnabled ~= nil then
             pcall(function()
@@ -2241,114 +2280,250 @@ do
             cursorGui.DisplayOrder = 2147483647
         end)
 
-        cursorImage = make("ImageLabel",{
-            Name="CursorImage",
-            BackgroundTransparency=1,
-            BorderSizePixel=0,
-            Image=cursorAsset,
-            ImageTransparency=0,
-            ScaleType=Enum.ScaleType.Fit,
-            Size=UDim2.fromOffset(cursorSize,cursorSize),
-            Position=UDim2.fromOffset(0,0),
-            AnchorPoint=Vector2.new(0,0),
-            Active=false,
-            Selectable=false,
-            ZIndex=999
-        }, cursorGui)
+        local function cursorSegment(parent,name,a,b,thickness,color,zIndex,transparency)
+            local delta=b-a
+            local segment=make("Frame",{
+                Name=name,
+                AnchorPoint=Vector2.new(.5,.5),
+                Position=UDim2.fromOffset((a.X+b.X)*.5,(a.Y+b.Y)*.5),
+                Size=UDim2.fromOffset(delta.Magnitude+1,thickness),
+                Rotation=math.deg(math.atan2(delta.Y,delta.X)),
+                BackgroundColor3=color,
+                BackgroundTransparency=transparency or 0,
+                BorderSizePixel=0,
+                ZIndex=zIndex,
+                Active=false,
+                Selectable=false
+            },parent)
+            round(segment,math.max(1,thickness*.5))
+            return segment
+        end
 
-        local function emitCursorAura(position, movement)
+        local function makeCursorArtwork(parent)
+            local rootFrame=make("Frame",{
+                Name="LKZ_ChromeCursor",
+                BackgroundTransparency=1,
+                BorderSizePixel=0,
+                Size=UDim2.fromOffset(30,34),
+                Position=UDim2.fromOffset(0,0),
+                AnchorPoint=Vector2.new(0,0),
+                Active=false,
+                Selectable=false,
+                ZIndex=999
+            },parent)
+
+            local scale=make("UIScale",{Scale=cursorSize/30},rootFrame)
+            local accent=getCursorThemeColor()
+            local path={
+                Vector2.new(1,1),Vector2.new(4,27),Vector2.new(10.5,20),
+                Vector2.new(16,31),Vector2.new(21,28),Vector2.new(15,17),
+                Vector2.new(27,16),Vector2.new(1,1)
+            }
+
+            for i=1,#path-1 do
+                local glow=cursorSegment(rootFrame,"ChromeGlow",path[i],path[i+1],6,accent,999,.68)
+                cursorGlowObjects[#cursorGlowObjects+1]=glow
+            end
+
+            for i=1,#path-1 do
+                cursorSegment(rootFrame,"ObsidianEdge",path[i],path[i+1],4.4,Color3.fromRGB(2,3,7),1000,0)
+            end
+
+            local inner={
+                Vector2.new(3,5),Vector2.new(5.5,23.5),Vector2.new(10.8,17.7),
+                Vector2.new(16.7,27.5),Vector2.new(18.3,26.3),Vector2.new(12.4,15.1),
+                Vector2.new(23.2,14.8),Vector2.new(3,5)
+            }
+            for i=1,#inner-1 do
+                local line=cursorSegment(rootFrame,"ChromaticRim",inner[i],inner[i+1],1.9,accent,1001,0)
+                cursorAccentObjects[#cursorAccentObjects+1]=line
+            end
+
+            cursorSegment(rootFrame,"SilverReflection",Vector2.new(4,6),Vector2.new(8,17),1.25,Color3.fromRGB(245,249,255),1002,.08)
+
+            local rivet=make("Frame",{
+                Name="ChromeRivet",
+                AnchorPoint=Vector2.new(.5,.5),
+                Position=UDim2.fromOffset(4.2,4.6),
+                Size=UDim2.fromOffset(3.2,3.2),
+                BackgroundColor3=Color3.fromRGB(255,255,255),
+                BorderSizePixel=0,
+                ZIndex=1003
+            },rootFrame)
+            round(rivet,4)
+            edge(rivet,Color3.fromRGB(1,3,8),.05,1)
+
+            local pulse=make("Frame",{
+                Name="CursorPulse",
+                AnchorPoint=Vector2.new(.5,.5),
+                Position=UDim2.fromOffset(18.5,6.5),
+                Size=UDim2.fromOffset(3.2,3.2),
+                BackgroundColor3=accent,
+                BorderSizePixel=0,
+                ZIndex=1002
+            },rootFrame)
+            round(pulse,4)
+            cursorAccentObjects[#cursorAccentObjects+1]=pulse
+
+            local pulseStroke=edge(pulse,Color3.fromRGB(255,255,255),.2,.7)
+            game:GetService("TweenService"):Create(
+                pulseStroke,
+                TweenInfo.new(.75,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true),
+                {Transparency=.82}
+            ):Play()
+
+            return rootFrame,scale
+        end
+
+        cursorImage,cursorScale=makeCursorArtwork(cursorGui)
+        updateCursorTheme(true)
+
+        local function emitCursorAura(position,movement)
             if not cursorAuraEnabled or not cursorGui or not cursorGui.Enabled then return end
 
-            local now = os.clock()
-            if now - lastAuraTime < auraSpawnInterval then return end
+            local now=os.clock()
+            if now-lastAuraTime<auraSpawnInterval then return end
+            lastAuraTime=now
 
-            lastAuraTime = now
-
-            -- Limite rigido: o efeito nunca acumula objetos sem controlo.
-            for i = #activeAuraParticles, 1, -1 do
-                local particle = activeAuraParticles[i]
-
+            for i=#activeAuraParticles,1,-1 do
+                local particle=activeAuraParticles[i]
                 if not particle or not particle.Parent then
-                    table.remove(activeAuraParticles, i)
+                    table.remove(activeAuraParticles,i)
                 end
             end
 
-            if #activeAuraParticles >= auraParticleLimit then return end
+            if #activeAuraParticles>=auraParticleLimit then return end
 
-            local direction = Vector2.new(0, -1)
-
-            if movement and movement.Magnitude > 0.01 then
-                direction = -movement.Unit
+            local direction=Vector2.new(0,-1)
+            if movement and movement.Magnitude>.01 then
+                direction=-movement.Unit
+                direction=(direction+Vector2.new(0,-.38)).Unit
             end
+            local side=Vector2.new(-direction.Y,direction.X)
+            local puffCount=(#activeAuraParticles%3==0 and 2 or 1)
+            local themeColor=getCursorThemeColor()
+            local tweenService=game:GetService("TweenService")
 
-            local side = Vector2.new(-direction.Y, direction.X)
-            local puffCount = (#activeAuraParticles % 4 == 0 and 2 or 1)
+            for puffIndex=1,puffCount do
+                if #activeAuraParticles>=auraParticleLimit then break end
 
-            for puffIndex = 1, puffCount do
-                if #activeAuraParticles >= auraParticleLimit then break end
+                local width=math.random(9,15)
+                local height=math.random(20,31)
+                local spread=math.random(-7,7)
+                local startOffset=direction*math.random(-3,5)+side*spread
+                local start=position+startOffset
+                local drift=direction*math.random(14,25)+Vector2.new(math.random(-7,7),-math.random(5,13))
+                local finish=start+drift
+                local life=auraLifetime+math.random(-8,10)/100
+                local rotation=math.random(-24,24)
 
-                -- Variacao de escala, opacidade e deslocamento evita um rastro de bolinhas iguais.
-                local scale = math.random(13, 21)
-                local spread = math.random(-5, 5)
-                local sideOffset = side * spread
-                local startOffset = direction * math.random(-2, 5) + sideOffset
-                local drift = direction * math.random(8, 15) + side * math.random(-9, 9)
-                local start = position + startOffset
-                local finish = start + drift
-                local life = auraLifetime + math.random(-5, 7) / 100
-
-                local particle = make("ImageLabel",{
-                    Name="LKZ_BlackSmokePuff",
-                    BackgroundTransparency=1,
+                local flame=make("Frame",{
+                    Name="LKZ_ObsidianFlame",
+                    AnchorPoint=Vector2.new(.5,.5),
+                    Position=UDim2.fromOffset(start.X,start.Y),
+                    Size=UDim2.fromOffset(width,height),
+                    Rotation=rotation,
+                    BackgroundColor3=Color3.fromRGB(3,4,9),
+                    BackgroundTransparency=.16,
                     BorderSizePixel=0,
-                    Image=auraSmokeTexture,
-                    ImageColor3=Color3.fromRGB(
-                        math.random(3, 13),
-                        math.random(3, 11),
-                        math.random(5, 16)
-                    ),
-                    ImageTransparency=0.34 + math.random(0, 12) / 100,
-                    ScaleType=Enum.ScaleType.Fit,
-                    AnchorPoint=Vector2.new(0.5, 0.5),
-                    Position=UDim2.fromOffset(start.X, start.Y),
-                    Size=UDim2.fromOffset(scale, scale),
-                    Rotation=math.random(0, 359),
-                    ZIndex=996,
+                    ZIndex=994,
                     Active=false,
                     Selectable=false
-                }, cursorGui)
+                },cursorGui)
+                round(flame,math.floor(width*.48))
+                local outerStroke=edge(flame,themeColor,.12,1.35)
+                tint(flame,90,{
+                    {0,9,10,18},
+                    {.42,27,29,43},
+                    {.76,4,5,12},
+                    {1,1,2,7}
+                },{
+                    {0,.05},{.24,.08},{.72,.30},{1,1}
+                })
 
-                table.insert(activeAuraParticles, particle)
+                local ember=make("Frame",{
+                    Name="ThemeFlame",
+                    AnchorPoint=Vector2.new(.5,.5),
+                    Position=UDim2.new(.5,0,.48,0),
+                    Size=UDim2.new(.52,0,.68,0),
+                    BackgroundColor3=themeColor,
+                    BackgroundTransparency=.12,
+                    BorderSizePixel=0,
+                    ZIndex=995
+                },flame)
+                round(ember,10)
+                tint(ember,90,{
+                    {0,255,255,255},
+                    {.25,255,220,174},
+                    {.62,255,90,112},
+                    {1,28,5,31}
+                },{
+                    {0,1},{.14,.22},{.72,.56},{1,1}
+                })
 
-                local endScale = scale * (1.75 + math.random(0, 45) / 100)
+                local hotCore=make("Frame",{
+                    Name="HotCore",
+                    AnchorPoint=Vector2.new(.5,.5),
+                    Position=UDim2.new(.5,0,.56,0),
+                    Size=UDim2.new(.20,0,.39,0),
+                    BackgroundColor3=Color3.fromRGB(255,204,132),
+                    BackgroundTransparency=.08,
+                    BorderSizePixel=0,
+                    ZIndex=996
+                },flame)
+                round(hotCore,8)
+                tint(hotCore,90,nil,{
+                    {0,1},{.18,.10},{.8,.42},{1,1}
+                })
 
-                local tween = game:GetService("TweenService"):Create(
-                    particle,
-                    TweenInfo.new(life, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-                    {
-                        Position=UDim2.fromOffset(finish.X, finish.Y),
-                        Size=UDim2.fromOffset(
-                            endScale,
-                            endScale * (0.86 + math.random(0, 20) / 100)
-                        ),
-                        ImageTransparency=1,
-                        Rotation=particle.Rotation + math.random(-45, 45)
-                    }
-                )
+                local spark=make("Frame",{
+                    Name="FireSpark",
+                    AnchorPoint=Vector2.new(.5,.5),
+                    Position=UDim2.new(.5,math.random(-3,3),.12,0),
+                    Size=UDim2.fromOffset(2,math.random(4,7)),
+                    Rotation=math.random(-35,35),
+                    BackgroundColor3=Color3.fromRGB(255,232,190),
+                    BorderSizePixel=0,
+                    ZIndex=997
+                },flame)
+                round(spark,4)
 
-                tween:Play()
+                table.insert(activeAuraParticles,flame)
 
-                task.delay(life + 0.04, function()
-                    for index, item in ipairs(activeAuraParticles) do
-                        if item == particle then
-                            table.remove(activeAuraParticles, index)
+                local endWidth=width*(1.15+math.random(0,30)/100)
+                local endHeight=height*(1.25+math.random(0,38)/100)
+                local info=TweenInfo.new(life,Enum.EasingStyle.Quad,Enum.EasingDirection.Out)
+                tweenService:Create(flame,info,{
+                    Position=UDim2.fromOffset(finish.X,finish.Y),
+                    Size=UDim2.fromOffset(endWidth,endHeight),
+                    Rotation=rotation+math.random(-32,32),
+                    BackgroundTransparency=1
+                }):Play()
+                tweenService:Create(outerStroke,info,{Transparency=1}):Play()
+                tweenService:Create(ember,info,{
+                    Position=UDim2.new(.5,math.random(-2,2),.24,-3),
+                    Size=UDim2.new(.72,0,.88,0),
+                    BackgroundTransparency=1
+                }):Play()
+                tweenService:Create(hotCore,info,{
+                    Position=UDim2.new(.5,0,.30,-4),
+                    Size=UDim2.new(.32,0,.52,0),
+                    BackgroundTransparency=1
+                }):Play()
+                tweenService:Create(spark,info,{
+                    Position=UDim2.new(.5,math.random(-5,5),-.14,-8),
+                    BackgroundTransparency=1,
+                    Rotation=spark.Rotation+math.random(-50,50)
+                }):Play()
+
+                task.delay(life+.05,function()
+                    for index,item in ipairs(activeAuraParticles) do
+                        if item==flame then
+                            table.remove(activeAuraParticles,index)
                             break
                         end
                     end
-
-                    if particle and particle.Parent then
-                        particle:Destroy()
-                    end
+                    if flame and flame.Parent then flame:Destroy() end
                 end)
             end
         end
@@ -2361,17 +2536,15 @@ do
                 local movement = lastAuraPosition and (mouse - lastAuraPosition) or Vector2.zero
 
                 -- Emissao proporcional ao movimento; cursor fica limpo quando o jogador para.
-                if movement.Magnitude >= 1.5 then
-                    emitCursorAura(mouse, movement)
+                updateCursorTheme(false)
+
+                if movement.Magnitude >= .75 then
+                    emitCursorAura(mouse,movement)
                 end
 
-                lastAuraPosition = mouse
-
-                -- Compensa a margem transparente da arte para manter a ponta no clique.
-                cursorImage.Position=UDim2.fromOffset(
-                    mouse.X-cursorSize*0.13,
-                    mouse.Y-cursorSize*0.07
-                )
+                lastAuraPosition=mouse
+                -- A ponta do cursor vetorial coincide exatamente com a posição real do mouse.
+                cursorImage.Position=UDim2.fromOffset(mouse.X,mouse.Y)
             else
                 lastAuraPosition = nil
             end
@@ -2400,10 +2573,8 @@ do
                     if cursorEnabled and cursorGui and cursorGui.Enabled and cursorImage then
                         local mouse = UIS:GetMouseLocation()
 
-                        cursorImage.Position = UDim2.fromOffset(
-                            mouse.X-cursorSize*0.13,
-                            mouse.Y-cursorSize*0.07
-                        )
+                        updateCursorTheme(false)
+                        cursorImage.Position=UDim2.fromOffset(mouse.X,mouse.Y)
                     end
                 end
             )
@@ -4783,6 +4954,8 @@ do
 
                 if s.Name == "Usar mouse personalizado LKZ" then
                     key = "Aparencia:Cursor LKZ habilitado V2"
+                elseif s.Name == "Aura de fogo LKZ" then
+                    key = "Aparencia:Aura preta do mouse"
                 end
 
                 local saved = preferences[key]
@@ -5742,8 +5915,8 @@ do
                 Callback=function(v)
                     cursorSize=v
 
-                    if cursorImage then
-                        cursorImage.Size=UDim2.fromOffset(cursorSize,cursorSize)
+                    if cursorScale then
+                        cursorScale.Scale=cursorSize/30
                     end
                 end
             })
@@ -5756,26 +5929,19 @@ do
             visual:AddSection({Name="AURA DO MOUSE"})
 
             visual:AddToggle({
-                Name="Aura preta do mouse",
+                Name="Aura de fogo LKZ",
                 Default=true,
                 Callback=function(v)
                     cursorAuraEnabled=v==true
-
                     if not cursorAuraEnabled then
-                        for _,particle in ipairs(activeAuraParticles) do
-                            if particle and particle.Parent then
-                                particle:Destroy()
-                            end
-                        end
-
-                        table.clear(activeAuraParticles)
+                        clearCursorAura()
                     end
                 end
             })
 
             visual:AddParagraph(
-                "Fumaca negra",
-                "Nuvens de fumaca preta se soltam do cursor, se expandem e se desfazem suavemente em menos de meio segundo. O efeito acompanha apenas o movimento, fica atras do cursor e tem limite de particulas para preservar a fluidez."
+                "Chama Obsidiana",
+                "Uma trilha de fogo escuro com núcleo quente, bordas cromáticas na cor do tema e pequenas faíscas. A chama acompanha o movimento do cursor, desaparece quando você para e respeita o limite de partículas."
             )
 
             visual:AddToggle({
