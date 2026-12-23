@@ -3,7 +3,7 @@
 -- Opcional para pastas isoladas: cole o JSON de Aparencia > Exportar perfil
 -- entre os delimitadores abaixo. Usado somente onde ainda nao existe perfil da conta.
 -- Versao desta compilacao: mantenha este numero igual ao version.txt em cada publicacao.
-local LKZ_BUILD_VERSION = "1.0.9"
+local LKZ_BUILD_VERSION = "1.0.10"
 local portableProfile = [====[
 {"count":60,"revision":46,"schema":2,"values":{"ESP:Transparencia do preenchimento":45,"ESP:bind:Atalho: ESP Skeleton":"None","ESP:RGB nos elementos ESP":true,"ESP:bind:Atalho: Ativar ESP RGB":"None","ESP:ESP Distancia":false,"Aimbot:Forca da mira":50,"Ataque TP:Duracao do clique direito":1,"ESP:bind:Atalho: ESP Distancia":"None","Aparencia:bind:Atalho: Animação de abertura":"None","Aparencia:Cursor LKZ habilitado V2":true,"ESP:bind:Atalho: ESP Name":"None","Ataque TP:Distancia do alvo":4,"Iluminação:Intensidade do brilho":40,"Iluminação:bind:Atalho: Brilho extra":"None","ESP:Velocidade RGB":12,"Aparencia:Animação de abertura":true,"Ataque TP:Ignorar aliados no TP":true,"Aparencia:bind:Atalho: Animacao do fundo":"None","Ataque TP:bind:Atalho: Ignorar aliados no TP":"None","ESP:ESP Skeleton":true,"ESP:bind:Atalho: ESP Vida":"None","Aparencia:Poeira no fundo":true,"ESP:ESP Line":false,"Aimbot:Mostrar circulo FOV":false,"Aparencia:Velocidade da animacao":100,"Aimbot:Ativar Aimbot":true,"Iluminação:bind:Atalho: Sempre de dia":"None","Aimbot:bind:Segurar para mirar":"MouseButton2","Aimbot:bind:Atalho: Identificar aliado e inimigo":"None","ESP:Opacidade geral do ESP":100,"TP Jogadores:Distancia atras do jogador":5,"Ataque TP:Ativar ataque TP":false,"ESP:Ativar ESP RGB":true,"ESP:bind:Atalho: Ignorar aliados no ESP":"None","Aparencia:Escala do painel":100,"Aparencia:Usar mouse personalizado LKZ":true,"Iluminação:Brilho extra":false,"ESP:Espessura das linhas ESP":1,"Aimbot:Team check":true,"Aparencia:bind:Mostrar / ocultar janela":"Insert","Aimbot:bind:Atalho: Ativar Aimbot":"None","Ataque TP:Intervalo entre tentativas":600,"Aimbot:Distancia maxima":0,"Aparencia:Animacao do fundo":true,"Aparencia:bind:Atalho: Poeira no fundo":"None","Aparencia:Quantidade de particulas":24,"Aimbot:bind:Atalho: Mostrar circulo FOV":"None","ESP:ESP Name":true,"ESP:Identificar aliado e inimigo":true,"Aimbot:Raio do FOV":150,"Ataque TP:bind:Atalho: Ativar ataque TP":"None","Iluminação:Sempre de dia":false,"ESP:bind:Atalho: RGB nos elementos ESP":"None","ESP:Ignorar aliados no ESP":false,"Aparencia:bind:Atalho: Usar mouse personalizado LKZ":"None","Aimbot:bind:Atalho: Team check":"None","Aparencia:Tamanho do cursor LKZ V2":30,"ESP:bind:Atalho: ESP Line":"None","Aparencia:Tamanho do mouse LKZ":30,"ESP:ESP Vida":false}}
 ]====]
@@ -3157,8 +3157,8 @@ do
                 AnchorPoint=Vector2.new(0,0),
                 Position=UDim2.fromOffset(0,0),
                 Size=UDim2.fromOffset(frameWidth,frameHeight),
-                BackgroundColor3=rgb(18,7,13),
-                BackgroundTransparency=.025,
+                BackgroundColor3=rgb(0,0,0),
+                BackgroundTransparency=0,
                 BorderSizePixel=0,
                 GroupTransparency=1,
                 Visible=false,
@@ -3185,20 +3185,6 @@ do
                 {.83,214,23,44},
                 {1,255,105,93}
             })
-            local studioBase=tint(frame,35,{
-                {0,85,5,21},
-                {.19,30,6,14},
-                {.43,10,8,14},
-                {.64,19,6,14},
-                {.88,84,3,19},
-                {1,131,5,22}
-            })
-            local studioBaseShimmer=addStudioMotion(studioTweenService:Create(
-                studioBase,
-                TweenInfo.new(7,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true),
-                {Offset=Vector2.new(.18,.05)}
-            ))
-
             local studioBackdrop=make("Frame",{
                 Name="AnimatedBackdrop",
                 Position=UDim2.fromScale(0,0),
@@ -3327,22 +3313,7 @@ do
                 )
             end
 
-            local okStudioFlow,errStudioFlow=pcall(
-                flow,
-                studioBackdrop,
-                studioBase,
-                studioRim,
-                studioShine,
-                studioRunner
-            )
-            if not okStudioFlow then issue("fundo R6",errStudioFlow) end
-
-            -- As ondas ficam no nível inferior; nenhuma fita pode cobrir o cartão ou o R6.
-            for _,object in ipairs(studioBackdrop:GetDescendants()) do
-                if object:IsA("GuiObject") then
-                    object.ZIndex=1
-                end
-            end
+            -- A prévia R6 usa fundo sólido; não renderiza fitas, ondas ou reflexos diagonais.
 
             local canvas = make("Frame",{
                 Name="R6PreviewCanvas",
@@ -3841,7 +3812,6 @@ do
                 local target=Vector2.new(canvasWidth*.5,75)
                 setPreviewLine(tracerPreview,origin,target)
                 tracerHandle.Position=UDim2.fromOffset(origin.X,origin.Y)
-                tracerHandle.Visible=true
             end
 
             local function refreshPreviewRGB()
@@ -3871,13 +3841,19 @@ do
             local function refresh()
                 if not frame or not frame.Parent then return end
 
-                namePreview.Visible=true
-                identifyPreview.Visible=true
-                distancePreview.Visible=true
-                healthBarPreview.Visible=true
-                healthValuePreview.Visible=true
-                tracerPreview.Visible=true
-                tracerHandle.Visible=true
+                local nameEnabled=sharedState.names==true
+                local identifyEnabled=sharedState.identify==true
+                local distanceEnabled=sharedState.distance==true
+                local healthEnabled=sharedState.health==true
+                local tracerEnabled=sharedState.tracer==true
+
+                namePreview.Visible=nameEnabled
+                identifyPreview.Visible=identifyEnabled
+                distancePreview.Visible=distanceEnabled
+                healthBarPreview.Visible=healthEnabled
+                healthValuePreview.Visible=healthEnabled
+                tracerPreview.Visible=tracerEnabled
+                tracerHandle.Visible=tracerEnabled
 
                 for _,line in ipairs(skeletonLines) do
                     line.Visible=sharedState.skeleton==true
@@ -3890,7 +3866,9 @@ do
                 placeDemoText(identifyPreview,"identify",1,100)
                 placeDemoText(distancePreview,"distance",2,110)
                 placeHealthDemo(sharedLayout.health or "Left")
-                refreshTracerPreview()
+                if tracerEnabled then
+                    refreshTracerPreview()
+                end
 
                 local selected=currentElement()
                 local selectedPosition=sharedLayout[selected.key] or "Top"
@@ -4009,7 +3987,7 @@ do
                         frame.GroupTransparency=1
                         local origin,opensToRight=studioPanelCorner(target)
                         frame.Position=UDim2.fromOffset(origin.X,origin.Y)
-                        frame.Rotation=opensToRight and -2.4 or 2.4
+                        frame.Rotation=0
                         studioScale.Scale=.78
                     end
 
@@ -4033,7 +4011,7 @@ do
                     studioTransition=studioTweenService:Create(frame,info,{
                         GroupTransparency=1,
                         Position=UDim2.fromOffset(origin.X,origin.Y),
-                        Rotation=opensToRight and -2.4 or 2.4
+                        Rotation=0
                     })
                     studioScaleTransition=studioTweenService:Create(studioScale,info,{Scale=.78})
                 end
