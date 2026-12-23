@@ -3,7 +3,7 @@
 -- Opcional para pastas isoladas: cole o JSON de Aparencia > Exportar perfil
 -- entre os delimitadores abaixo. Usado somente onde ainda nao existe perfil da conta.
 -- Versao desta compilacao: mantenha este numero igual ao version.txt em cada publicacao.
-local LKZ_BUILD_VERSION = "1.0.13"
+local LKZ_BUILD_VERSION = "1.0.14"
 local portableProfile = [====[
 {"count":60,"revision":46,"schema":2,"values":{"ESP:Transparencia do preenchimento":45,"ESP:bind:Atalho: ESP Skeleton":"None","ESP:RGB nos elementos ESP":true,"ESP:bind:Atalho: Ativar ESP RGB":"None","ESP:ESP Distancia":false,"Aimbot:Forca da mira":50,"Ataque TP:Duracao do clique direito":1,"ESP:bind:Atalho: ESP Distancia":"None","Aparencia:bind:Atalho: Animação de abertura":"None","Aparencia:Cursor LKZ habilitado V2":true,"ESP:bind:Atalho: ESP Name":"None","Ataque TP:Distancia do alvo":4,"Iluminação:Intensidade do brilho":40,"Iluminação:bind:Atalho: Brilho extra":"None","ESP:Velocidade RGB":12,"Aparencia:Animação de abertura":true,"Ataque TP:Ignorar aliados no TP":true,"Aparencia:bind:Atalho: Animacao do fundo":"None","Ataque TP:bind:Atalho: Ignorar aliados no TP":"None","ESP:ESP Skeleton":true,"ESP:bind:Atalho: ESP Vida":"None","Aparencia:Poeira no fundo":true,"ESP:ESP Line":false,"Aimbot:Mostrar circulo FOV":false,"Aparencia:Velocidade da animacao":100,"Aimbot:Ativar Aimbot":true,"Iluminação:bind:Atalho: Sempre de dia":"None","Aimbot:bind:Segurar para mirar":"MouseButton2","Aimbot:bind:Atalho: Identificar aliado e inimigo":"None","ESP:Opacidade geral do ESP":100,"TP Jogadores:Distancia atras do jogador":5,"Ataque TP:Ativar ataque TP":false,"ESP:Ativar ESP RGB":true,"ESP:bind:Atalho: Ignorar aliados no ESP":"None","Aparencia:Escala do painel":100,"Aparencia:Usar mouse personalizado LKZ":true,"Iluminação:Brilho extra":false,"ESP:Espessura das linhas ESP":1,"Aimbot:Team check":true,"Aparencia:bind:Mostrar / ocultar janela":"Insert","Aimbot:bind:Atalho: Ativar Aimbot":"None","Ataque TP:Intervalo entre tentativas":600,"Aimbot:Distancia maxima":0,"Aparencia:Animacao do fundo":true,"Aparencia:bind:Atalho: Poeira no fundo":"None","Aparencia:Quantidade de particulas":24,"Aimbot:bind:Atalho: Mostrar circulo FOV":"None","ESP:ESP Name":true,"ESP:Identificar aliado e inimigo":true,"Aimbot:Raio do FOV":150,"Ataque TP:bind:Atalho: Ativar ataque TP":"None","Iluminação:Sempre de dia":false,"ESP:bind:Atalho: RGB nos elementos ESP":"None","ESP:Ignorar aliados no ESP":false,"Aparencia:bind:Atalho: Usar mouse personalizado LKZ":"None","Aimbot:bind:Atalho: Team check":"None","Aparencia:Tamanho do cursor LKZ V2":30,"ESP:bind:Atalho: ESP Line":"None","Aparencia:Tamanho do mouse LKZ":30,"ESP:ESP Vida":false}}
 ]====]
@@ -69,6 +69,14 @@ if type(getgenv) == "function" then
     local ok, result = pcall(getgenv)
     if ok and type(result) == "table" then env = result end
 end
+
+-- Alguns executores expõem as APIs de arquivo somente em getgenv().
+local fileRead = type(readfile)=="function" and readfile
+    or (type(env.readfile)=="function" and env.readfile or nil)
+local fileWrite = type(writefile)=="function" and writefile
+    or (type(env.writefile)=="function" and env.writefile or nil)
+local fileExists = type(isfile)=="function" and isfile
+    or (type(env.isfile)=="function" and env.isfile or nil)
 
 -- LKZ AUTO UPDATER: cada instancia assume um token; a instancia anterior encerra seu verificador.
 local LKZ_UPDATE_SESSION = {}
@@ -193,9 +201,9 @@ local function decode(raw)
 end
 
 local function readJSON(path)
-    if type(readfile) ~= "function" then return nil, "unavailable" end
+    if type(fileRead) ~= "function" then return nil, "unavailable" end
 
-    local ok, raw = pcall(readfile, path)
+    local ok, raw = pcall(fileRead, path)
 
     if ok and type(raw) == "string" and raw ~= "" then
         local record = decode(raw)
@@ -203,8 +211,8 @@ local function readJSON(path)
         return nil, "broken"
     end
 
-    if type(isfile) == "function" then
-        local checked, exists = pcall(isfile, path)
+    if type(fileExists) == "function" then
+        local checked, exists = pcall(fileExists, path)
         if not checked or exists then return nil, "blocked" end
     elseif ok and raw == "" then
         return nil, "broken"
@@ -237,9 +245,9 @@ local function newest(files)
 end
 
 local function migrationOwner()
-    if type(readfile) ~= "function" then return nil, false end
+    if type(fileRead) ~= "function" then return nil, false end
 
-    local ok, raw = pcall(readfile, migrationPath)
+    local ok, raw = pcall(fileRead, migrationPath)
 
     if ok and type(raw) == "string" and raw ~= "" then
         local marker = decode(raw)
@@ -251,8 +259,8 @@ local function migrationOwner()
         return nil, false
     end
 
-    if type(isfile) == "function" then
-        local checked, exists = pcall(isfile, migrationPath)
+    if type(fileExists) == "function" then
+        local checked, exists = pcall(fileExists, migrationPath)
         if checked and not exists then return nil, true end
     end
 
@@ -267,10 +275,10 @@ local function claimLegacyProfile()
     if not best or uncertain then return nil end
 
     if owner == nil then
-        if type(writefile) ~= "function" then return nil end
+        if type(fileWrite) ~= "function" then return nil end
 
         local payload = HttpService:JSONEncode({schema = 1, owner = accountId})
-        local wrote = pcall(writefile, migrationPath, payload)
+        local wrote = pcall(fileWrite, migrationPath, payload)
         local confirmed = migrationOwner()
 
         if not wrote or confirmed ~= accountId then return nil end
@@ -292,9 +300,9 @@ local function localProfile()
     local owner, readable = migrationOwner()
 
     if readable and (owner == nil or owner == accountId) and validValues(legacy) and next(legacy) then
-        if owner == nil and type(writefile) == "function" then
+        if owner == nil and type(fileWrite) == "function" then
             local payload = HttpService:JSONEncode({schema = 1, owner = accountId})
-            local wrote = pcall(writefile, migrationPath, payload)
+            local wrote = pcall(fileWrite, migrationPath, payload)
             local confirmed = migrationOwner()
 
             if wrote and confirmed == accountId then
@@ -365,7 +373,7 @@ if preferences[presetMarker] ~= true then
 end
 
 local function report()
-    if type(readfile) ~= "function" or type(writefile) ~= "function" then
+    if type(fileRead) ~= "function" or type(fileWrite) ~= "function" then
         setStatus("ARMAZENAMENTO LOCAL INDISPONÍVEL | Exporte seu perfil para guardar os ajustes.","Exportar","error")
     elseif uncertain then
         setStatus("LEITURA PENDENTE | Arquivo protegido. Vou tentar novamente.","Verificar","error")
@@ -438,7 +446,7 @@ local function recover(record, source)
 end
 
 local function writeVerified(path, payload, expected)
-    local ok = pcall(writefile,path,payload)
+    local ok = pcall(fileWrite,path,payload)
     if not ok then return false end
 
     local result = readJSON(path)
@@ -505,13 +513,13 @@ local function saveNow(force)
     if saving then queued=true return false end
     if not dirty and not force then return true end
 
-    if type(writefile)=="function" and type(readfile)~="function" then
+    if type(fileWrite)=="function" and type(fileRead)~="function" then
         local data=snapshot()
         local payload=HttpService:JSONEncode(data)
         local wrote=false
 
         for _,path in ipairs(paths) do
-            local ok=pcall(writefile,path,payload)
+            local ok=pcall(fileWrite,path,payload)
             if ok then
                 wrote=true
                 break
@@ -530,7 +538,7 @@ local function saveNow(force)
         updateCache()
         report()
         return false
-    elseif type(readfile)~="function" or type(writefile)~="function" then
+    elseif type(fileRead)~="function" or type(fileWrite)~="function" then
         updateCache()
         report()
         return false
@@ -5592,6 +5600,53 @@ do
             return applyPanelTheme(activePanelTheme)
         end
 
+        local function safeAppearanceSlider(visual,settings)
+            local addMethod=visual and visual.AddSlider
+
+            if type(addMethod)=="function" then
+                local ok,result=pcall(addMethod,visual,settings)
+                if ok then return result end
+                issue("slider Aparência "..tostring(settings.Name),result)
+            end
+
+            -- Fallback simples: a falha de um slider nunca pode impedir o painel de abrir.
+            local key="Aparencia:"..tostring(settings.Name)
+            local minimum=tonumber(settings.Min) or 0
+            local maximum=tonumber(settings.Max) or 100
+            local step=tonumber(settings.Increment) or 1
+            local value=preferences[key]
+            if type(value)~="number" or value~=value or math.abs(value)==math.huge then
+                value=tonumber(settings.Default) or minimum
+            end
+            value=math.clamp(value,minimum,maximum)
+
+            local function advance()
+                value=value+step
+                if value>maximum then value=minimum end
+
+                if type(settings.Callback)=="function" then
+                    local ok,err=pcall(settings.Callback,value)
+                    if not ok then issue("fallback "..tostring(settings.Name),err) end
+                end
+
+                remember(key,value)
+                OrionLib:MakeNotification({
+                    Content=tostring(settings.Name)..": "..tostring(value).." "..tostring(settings.ValueName or ""),
+                    Time=2
+                })
+            end
+
+            if visual and type(visual.AddButton)=="function" then
+                local ok,err=pcall(function()
+                    visual:AddButton({
+                        Name=tostring(settings.Name)..": "..tostring(value).." (clique para alterar)",
+                        Callback=advance
+                    })
+                end)
+                if not ok then issue("fallback slider "..tostring(settings.Name),err) end
+            end
+        end
+
         self._initVisual = function()
             local visual = api:MakeTab({Name = "Aparencia"})
 
@@ -5613,7 +5668,7 @@ do
                 })
             end
 
-            visual:AddSlider({
+            safeAppearanceSlider(visual,{
                 Name="Velocidade RGB do painel",
                 Min=10,
                 Max=200,
@@ -5677,7 +5732,7 @@ do
                 end
             })
 
-            visual:AddSlider({
+            safeAppearanceSlider(visual,{
                 Name="Tamanho do mouse LKZ",
                 Min=24,
                 Max=96,
@@ -5739,7 +5794,7 @@ do
                 end
             })
 
-            visual:AddSlider({
+            safeAppearanceSlider(visual,{
                 Name = "Quantidade de particulas",
                 Min = 0,
                 Max = 32,
@@ -5751,7 +5806,7 @@ do
                 end
             })
 
-            visual:AddSlider({
+            safeAppearanceSlider(visual,{
                 Name = "Velocidade da animacao",
                 Min = 10,
                 Max = 200,
@@ -5763,7 +5818,7 @@ do
                 end
             })
 
-            visual:AddSlider({
+            safeAppearanceSlider(visual,{
                 Name = "Escala do painel",
                 Min = 70,
                 Max = 120,
@@ -5814,7 +5869,10 @@ do
 
     function OrionLib:Init()
         if self._initVisual then
-            self._initVisual()
+            local visualOK,visualError=pcall(self._initVisual)
+            if not visualOK then
+                issue("Aparência",visualError)
+            end
         end
 
         -- Restaura a paleta salva sem permitir que uma falha visual bloqueie a interface.
