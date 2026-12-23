@@ -3,7 +3,7 @@
 -- Opcional para pastas isoladas: cole o JSON de Aparencia > Exportar perfil
 -- entre os delimitadores abaixo. Usado somente onde ainda nao existe perfil da conta.
 -- Versao desta compilacao: mantenha este numero igual ao version.txt em cada publicacao.
-local LKZ_BUILD_VERSION = "1.0.12"
+local LKZ_BUILD_VERSION = "1.0.13"
 local portableProfile = [====[
 {"count":60,"revision":46,"schema":2,"values":{"ESP:Transparencia do preenchimento":45,"ESP:bind:Atalho: ESP Skeleton":"None","ESP:RGB nos elementos ESP":true,"ESP:bind:Atalho: Ativar ESP RGB":"None","ESP:ESP Distancia":false,"Aimbot:Forca da mira":50,"Ataque TP:Duracao do clique direito":1,"ESP:bind:Atalho: ESP Distancia":"None","Aparencia:bind:Atalho: Animação de abertura":"None","Aparencia:Cursor LKZ habilitado V2":true,"ESP:bind:Atalho: ESP Name":"None","Ataque TP:Distancia do alvo":4,"Iluminação:Intensidade do brilho":40,"Iluminação:bind:Atalho: Brilho extra":"None","ESP:Velocidade RGB":12,"Aparencia:Animação de abertura":true,"Ataque TP:Ignorar aliados no TP":true,"Aparencia:bind:Atalho: Animacao do fundo":"None","Ataque TP:bind:Atalho: Ignorar aliados no TP":"None","ESP:ESP Skeleton":true,"ESP:bind:Atalho: ESP Vida":"None","Aparencia:Poeira no fundo":true,"ESP:ESP Line":false,"Aimbot:Mostrar circulo FOV":false,"Aparencia:Velocidade da animacao":100,"Aimbot:Ativar Aimbot":true,"Iluminação:bind:Atalho: Sempre de dia":"None","Aimbot:bind:Segurar para mirar":"MouseButton2","Aimbot:bind:Atalho: Identificar aliado e inimigo":"None","ESP:Opacidade geral do ESP":100,"TP Jogadores:Distancia atras do jogador":5,"Ataque TP:Ativar ataque TP":false,"ESP:Ativar ESP RGB":true,"ESP:bind:Atalho: Ignorar aliados no ESP":"None","Aparencia:Escala do painel":100,"Aparencia:Usar mouse personalizado LKZ":true,"Iluminação:Brilho extra":false,"ESP:Espessura das linhas ESP":1,"Aimbot:Team check":true,"Aparencia:bind:Mostrar / ocultar janela":"Insert","Aimbot:bind:Atalho: Ativar Aimbot":"None","Ataque TP:Intervalo entre tentativas":600,"Aimbot:Distancia maxima":0,"Aparencia:Animacao do fundo":true,"Aparencia:bind:Atalho: Poeira no fundo":"None","Aparencia:Quantidade de particulas":24,"Aimbot:bind:Atalho: Mostrar circulo FOV":"None","ESP:ESP Name":true,"ESP:Identificar aliado e inimigo":true,"Aimbot:Raio do FOV":150,"Ataque TP:bind:Atalho: Ativar ataque TP":"None","Iluminação:Sempre de dia":false,"ESP:bind:Atalho: RGB nos elementos ESP":"None","ESP:Ignorar aliados no ESP":false,"Aparencia:bind:Atalho: Usar mouse personalizado LKZ":"None","Aimbot:bind:Atalho: Team check":"None","Aparencia:Tamanho do cursor LKZ V2":30,"ESP:bind:Atalho: ESP Line":"None","Aparencia:Tamanho do mouse LKZ":30,"ESP:ESP Vida":false}}
 ]====]
@@ -505,7 +505,32 @@ local function saveNow(force)
     if saving then queued=true return false end
     if not dirty and not force then return true end
 
-    if type(readfile)~="function" or type(writefile)~="function" then
+    if type(writefile)=="function" and type(readfile)~="function" then
+        local data=snapshot()
+        local payload=HttpService:JSONEncode(data)
+        local wrote=false
+
+        for _,path in ipairs(paths) do
+            local ok=pcall(writefile,path,payload)
+            if ok then
+                wrote=true
+                break
+            end
+        end
+
+        if wrote then
+            selected,origin=data,paths[1]
+            dirty=false
+            edits={}
+            setStatus("CONTA SALVA | Escrita concluída, verificação de leitura indisponível.","Salvo","ok")
+            updateCache()
+            return true
+        end
+
+        updateCache()
+        report()
+        return false
+    elseif type(readfile)~="function" or type(writefile)~="function" then
         updateCache()
         report()
         return false
@@ -611,13 +636,39 @@ local function remember(key, value, deferWrite, gesture)
 end
 
 local function flushProfile()
-    if ready and not closed and dirty then saveNow() end
+    if not ready then
+        updateCache()
+        return false
+    end
+
+    if closed then return not dirty end
+    if dirty then
+        local ok,result=pcall(saveNow,true)
+        if not ok then
+            issue("perfil",result)
+            updateCache()
+            return false
+        end
+        return result==true
+    end
+
+    return true
 end
 
 local function finishConfig()
-    if closed then return end
-    flushProfile()
+    if closed then return not dirty end
+
+    -- Última gravação síncrona antes de destruir a interface e as conexões.
+    local ok,result=pcall(flushProfile)
+    if not ok then
+        issue("perfil ao fechar",result)
+        updateCache()
+    end
+
+    -- Mantém a cópia em memória mesmo se o armazenamento do executor falhar.
+    if dirty then updateCache() end
     closed=true
+    return ok and result~=false
 end
 
 local function importConfig(raw)
@@ -5229,11 +5280,27 @@ do
 
         on(UIS.WindowFocusReleased,flushProfile)
         on(player.OnTeleport,flushProfile)
+        on(player.AncestryChanged,function(_,parent)
+            if parent==nil then
+                flushProfile()
+            end
+        end)
 
         on(Players.PlayerRemoving,function(leaving)
             if leaving==player then
                 flushProfile()
             end
+        end)
+
+        -- BindToClose pode não existir em contexto cliente; quando disponível, força a última gravação.
+        pcall(function()
+            game:BindToClose(function()
+                if ready and not closed then
+                    flushProfile()
+                else
+                    updateCache()
+                end
+            end)
         end)
 
         if root.Destroying then
@@ -5456,8 +5523,11 @@ do
 
         local function setPanelTheme(name)
             if not panelThemeLookup[name] then return false end
-            activePanelTheme=name
-            applyPanelTheme(name)
+            local ok,err=pcall(applyPanelTheme,name)
+            if not ok then
+                issue("tema",err)
+                return false
+            end
             remember(panelThemeKey,name)
 
             if ready and not importing then
@@ -5516,6 +5586,11 @@ do
                 end
             end
         end)
+
+        -- Expõe a restauração do tema salvo para OrionLib:Init, que vive fora deste escopo.
+        self._applySavedPanelTheme=function()
+            return applyPanelTheme(activePanelTheme)
+        end
 
         self._initVisual = function()
             local visual = api:MakeTab({Name = "Aparencia"})
@@ -5742,8 +5817,13 @@ do
             self._initVisual()
         end
 
-        -- Restaura a paleta salva antes de mostrar o painel.
-        applyPanelTheme(activePanelTheme)
+        -- Restaura a paleta salva sem permitir que uma falha visual bloqueie a interface.
+        if self._applySavedPanelTheme then
+            local themeOK,themeError=pcall(self._applySavedPanelTheme)
+            if not themeOK then
+                issue("tema ao iniciar",themeError)
+            end
+        end
 
         window.Visible = true
         root.Enabled = true
@@ -7809,8 +7889,16 @@ task.delay(1, retryProfile)
 -- Tenta novamente quando uma gravacao anterior falhou ou ficou pendente.
 task.spawn(function()
     while not closed do
-        task.wait(5)
-        retryProfile()
+        task.wait(.5)
+        if dirty and ready then
+            local ok,result=pcall(saveNow,true)
+            if not ok then
+                issue("autosave",result)
+                updateCache()
+            end
+        else
+            retryProfile()
+        end
     end
 end)
 
