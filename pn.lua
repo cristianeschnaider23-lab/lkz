@@ -3238,6 +3238,7 @@ do
 
             make("UIScale",{Scale=.68},model)
 
+            local bodyStrokes={}
             local function createBodyPart(name,size,position,isHead)
                 local partFrame = make("Frame",{
                     Name=name,
@@ -3254,6 +3255,7 @@ do
                     Thickness=2.5,
                     ApplyStrokeMode=Enum.ApplyStrokeMode.Border
                 },partFrame)
+                bodyStrokes[#bodyStrokes+1]=stroke
 
                 if isHead then
                     make("UICorner",{
@@ -3524,8 +3526,17 @@ do
                 healthValuePreview.Visible=sharedState.health==true
                 tracerPreview.Visible=sharedState.tracer==true
 
+                local previewHue=Color3.fromHSV((os.clock()*(sharedState.speed or .2))%1,1,1)
+                local outlineColor=sharedState.esp and previewHue or rgb(0,0,0)
+                local skeletonColor=sharedState.espRGB and previewHue or rgb(255,55,78)
+
+                for _,stroke in ipairs(bodyStrokes) do
+                    stroke.Color=outlineColor
+                end
+
                 for _,line in ipairs(skeletonLines) do
                     line.Visible=sharedState.skeleton==true
+                    line.BackgroundColor3=skeletonColor
                 end
 
                 placeDemoText(namePreview,sharedLayout.name or "Top",0,126)
@@ -4929,7 +4940,7 @@ local function setESPLayoutPosition(key,value)
     end
 
     espLayout[key] = value
-    remember(layoutPreferenceKeys[key],value)
+    remember(layoutPreferenceKeys[key],value,true)
     pcall(refreshLayoutPreview)
     return true
 end
@@ -6367,6 +6378,7 @@ local function startPanel()
         ValueName = "%",
         Callback = function(v)
             state.speed = v / 100
+            pcall(refreshLayoutPreview)
         end
     })
 
@@ -6441,6 +6453,7 @@ local function startPanel()
         Default = true,
         Callback = function(v)
             state.espRGB = v
+            pcall(refreshLayoutPreview)
         end
     })
 
