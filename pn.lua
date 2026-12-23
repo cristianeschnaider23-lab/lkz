@@ -3,7 +3,7 @@
 -- Opcional para pastas isoladas: cole o JSON de Aparencia > Exportar perfil
 -- entre os delimitadores abaixo. Usado somente onde ainda nao existe perfil da conta.
 -- Versao desta compilacao: mantenha este numero igual ao version.txt em cada publicacao.
-local LKZ_BUILD_VERSION = "1.0.1"
+local LKZ_BUILD_VERSION = "1.0.2"
 local portableProfile = [====[
 {"count":60,"revision":46,"schema":2,"values":{"ESP:Transparencia do preenchimento":45,"ESP:bind:Atalho: ESP Skeleton":"None","ESP:RGB nos elementos ESP":true,"ESP:bind:Atalho: Ativar ESP RGB":"None","ESP:ESP Distancia":false,"Aimbot:Forca da mira":50,"Ataque TP:Duracao do clique direito":1,"ESP:bind:Atalho: ESP Distancia":"None","Aparencia:bind:Atalho: Animação de abertura":"None","Aparencia:Cursor LKZ habilitado V2":true,"ESP:bind:Atalho: ESP Name":"None","Ataque TP:Distancia do alvo":4,"Iluminação:Intensidade do brilho":40,"Iluminação:bind:Atalho: Brilho extra":"None","ESP:Velocidade RGB":12,"Aparencia:Animação de abertura":true,"Ataque TP:Ignorar aliados no TP":true,"Aparencia:bind:Atalho: Animacao do fundo":"None","Ataque TP:bind:Atalho: Ignorar aliados no TP":"None","ESP:ESP Skeleton":true,"ESP:bind:Atalho: ESP Vida":"None","Aparencia:Poeira no fundo":true,"ESP:ESP Line":false,"Aimbot:Mostrar circulo FOV":false,"Aparencia:Velocidade da animacao":100,"Aimbot:Ativar Aimbot":true,"Iluminação:bind:Atalho: Sempre de dia":"None","Aimbot:bind:Segurar para mirar":"MouseButton2","Aimbot:bind:Atalho: Identificar aliado e inimigo":"None","ESP:Opacidade geral do ESP":100,"TP Jogadores:Distancia atras do jogador":5,"Ataque TP:Ativar ataque TP":false,"ESP:Ativar ESP RGB":true,"ESP:bind:Atalho: Ignorar aliados no ESP":"None","Aparencia:Escala do painel":100,"Aparencia:Usar mouse personalizado LKZ":true,"Iluminação:Brilho extra":false,"ESP:Espessura das linhas ESP":1,"Aimbot:Team check":true,"Aparencia:bind:Mostrar / ocultar janela":"Insert","Aimbot:bind:Atalho: Ativar Aimbot":"None","Ataque TP:Intervalo entre tentativas":600,"Aimbot:Distancia maxima":0,"Aparencia:Animacao do fundo":true,"Aparencia:bind:Atalho: Poeira no fundo":"None","Aparencia:Quantidade de particulas":24,"Aimbot:bind:Atalho: Mostrar circulo FOV":"None","ESP:ESP Name":true,"ESP:Identificar aliado e inimigo":true,"Aimbot:Raio do FOV":150,"Ataque TP:bind:Atalho: Ativar ataque TP":"None","Iluminação:Sempre de dia":false,"ESP:bind:Atalho: RGB nos elementos ESP":"None","ESP:Ignorar aliados no ESP":false,"Aparencia:bind:Atalho: Usar mouse personalizado LKZ":"None","Aimbot:bind:Atalho: Team check":"None","Aparencia:Tamanho do cursor LKZ V2":30,"ESP:bind:Atalho: ESP Line":"None","Aparencia:Tamanho do mouse LKZ":30,"ESP:ESP Vida":false}}
 ]====]
@@ -673,6 +673,10 @@ do
     local UIS = game:GetService("UserInputService")
     local player = Players.LocalPlayer
     local root, window, content, navigation
+    local r6PreviewFrame = nil
+    local r6PreviewRefreshVisibility = function() end
+    local r6PreviewUpdatePosition = function() end
+    local selectedTabName = nil
     local listeners, tabs = {}, {}
     local animationEnabled, animationSpeed = true, 1
     local dustEnabled, dustAmount = true, 24
@@ -2461,6 +2465,8 @@ do
                 end
             end
 
+            pcall(r6PreviewRefreshVisibility)
+
             if panelTween then
                 pcall(function()
                     panelTween:Cancel()
@@ -2869,6 +2875,7 @@ do
             if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
                 local delta = UIS:GetMouseLocation() - startMouse
                 window.Position = startPosition + UDim2.fromOffset(delta.X,delta.Y)
+                pcall(r6PreviewUpdatePosition)
             end
         end)
 
@@ -2980,7 +2987,10 @@ do
                 local chosen=item.page==page
                 item.page.Visible=chosen
                 item.paint(chosen)
+                if chosen then selectedTabName=item.name end
             end
+
+            pcall(r6PreviewRefreshVisibility)
         end
 
         local function dismiss()
@@ -3087,6 +3097,548 @@ do
             undoChange()
         end)
 
+
+        -- LKZ R6 LAYOUT STUDIO: janela demonstrativa independente do painel principal.
+        -- A prévia reflete os toggles ativos e os mesmos presets usados pelo ESP existente.
+        function OrionLib:CreateR6LayoutPreview(sharedState, sharedLayout, applyPosition)
+            if not root or not window then return function() end end
+
+            if r6PreviewFrame and r6PreviewFrame.Parent then
+                r6PreviewFrame:Destroy()
+            end
+
+            local frameWidth, frameHeight = 306, 420
+            local canvasWidth, canvasHeight = 290, 250
+            local currentElementIndex = 1
+
+            local elements = {
+                {key="health", name="BARRA DE VIDA"},
+                {key="name", name="NOME"},
+                {key="identify", name="IDENTIFICAÇÃO"},
+                {key="distance", name="DISTÂNCIA"},
+                {key="tracer", name="TRACER"}
+            }
+
+            local positionNames = {
+                Top="ACIMA",
+                Bottom="ABAIXO",
+                Left="ESQUERDA",
+                Right="DIREITA"
+            }
+
+            local currentElement = function()
+                return elements[currentElementIndex]
+            end
+
+            local frame = make("Frame",{
+                Name="LKZ_R6_LayoutStudio",
+                AnchorPoint=Vector2.new(0,0),
+                Position=UDim2.fromOffset(0,0),
+                Size=UDim2.fromOffset(frameWidth,frameHeight),
+                BackgroundColor3=rgb(18,7,13),
+                BackgroundTransparency=.025,
+                BorderSizePixel=0,
+                Visible=false,
+                Active=false,
+                ZIndex=40
+            },root)
+
+            r6PreviewFrame = frame
+            round(frame,14)
+            tint(frame,28,{
+                {0,53,7,22},
+                {.42,14,8,14},
+                {.78,25,7,15},
+                {1,76,5,20}
+            })
+            edge(frame,rgb(255,64,88),.18,1.25)
+
+            local header = make("Frame",{
+                Name="Header",
+                Position=UDim2.fromOffset(1,1),
+                Size=UDim2.new(1,-2,0,35),
+                BackgroundColor3=rgb(35,9,18),
+                BackgroundTransparency=.08,
+                BorderSizePixel=0,
+                ZIndex=41
+            },frame)
+            round(header,12)
+            tint(header,0,{
+                {0,80,8,26},
+                {.5,32,8,18},
+                {1,17,9,16}
+            })
+
+            local titleLabel = make("TextLabel",{
+                Name="Title",
+                Position=UDim2.fromOffset(12,5),
+                Size=UDim2.new(1,-24,0,15),
+                BackgroundTransparency=1,
+                BorderSizePixel=0,
+                Font=Enum.Font.GothamBlack,
+                Text="LKZ  /  R6 LAYOUT STUDIO",
+                TextSize=11,
+                TextColor3=rgb(255,225,231),
+                TextXAlignment=Enum.TextXAlignment.Left,
+                ZIndex=43
+            },header)
+
+            local subtitle = make("TextLabel",{
+                Name="Subtitle",
+                Position=UDim2.fromOffset(12,20),
+                Size=UDim2.new(1,-24,0,11),
+                BackgroundTransparency=1,
+                BorderSizePixel=0,
+                Font=Enum.Font.GothamMedium,
+                Text="PRÉVIA VISUAL • POSIÇÕES COMPARTILHADAS",
+                TextSize=8,
+                TextColor3=rgb(225,130,148),
+                TextXAlignment=Enum.TextXAlignment.Left,
+                ZIndex=43
+            },header)
+
+            local canvas = make("Frame",{
+                Name="R6PreviewCanvas",
+                Position=UDim2.fromOffset(8,42),
+                Size=UDim2.fromOffset(canvasWidth,canvasHeight),
+                BackgroundColor3=rgb(9,8,13),
+                BackgroundTransparency=.12,
+                BorderSizePixel=0,
+                ClipsDescendants=true,
+                ZIndex=41
+            },frame)
+            round(canvas,10)
+            tint(canvas,90,{
+                {0,31,13,23},
+                {.5,10,11,17},
+                {1,29,7,18}
+            })
+            edge(canvas,rgb(140,41,59),.55,.8)
+
+            local cornerLine = make("Frame",{
+                Name="CanvasTopAccent",
+                Position=UDim2.fromOffset(12,1),
+                Size=UDim2.new(1,-24,0,1),
+                BackgroundColor3=rgb(255,74,91),
+                BackgroundTransparency=.32,
+                BorderSizePixel=0,
+                ZIndex=42
+            },canvas)
+
+            local model = make("Frame",{
+                Name="R6Container",
+                Size=UDim2.fromOffset(200,250),
+                Position=UDim2.fromOffset(canvasWidth*.5,132),
+                AnchorPoint=Vector2.new(.5,.5),
+                BackgroundTransparency=1,
+                BorderSizePixel=0,
+                ZIndex=43
+            },canvas)
+
+            make("UIScale",{Scale=.78},model)
+
+            local function createBodyPart(name,size,position,isHead)
+                local partFrame = make("Frame",{
+                    Name=name,
+                    Size=size,
+                    Position=position,
+                    BackgroundColor3=Color3.fromRGB(255,255,255),
+                    BackgroundTransparency=.55,
+                    BorderSizePixel=0,
+                    ZIndex=44
+                },model)
+
+                local stroke = make("UIStroke",{
+                    Color=Color3.fromRGB(0,0,0),
+                    Thickness=2.5,
+                    ApplyStrokeMode=Enum.ApplyStrokeMode.Border
+                },partFrame)
+
+                if isHead then
+                    make("UICorner",{
+                        CornerRadius=UDim.new(.28,0)
+                    },partFrame)
+                end
+
+                return partFrame
+            end
+
+            local head = createBodyPart("Head",UDim2.fromOffset(58,52),UDim2.fromOffset(71,0),true)
+            local torso = createBodyPart("Torso",UDim2.fromOffset(100,98),UDim2.fromOffset(50,54),false)
+            local leftArm = createBodyPart("LeftArm",UDim2.fromOffset(48,98),UDim2.fromOffset(0,54),false)
+            local rightArm = createBodyPart("RightArm",UDim2.fromOffset(48,98),UDim2.fromOffset(152,54),false)
+            local leftLeg = createBodyPart("LeftLeg",UDim2.fromOffset(49,96),UDim2.fromOffset(50,154),false)
+            local rightLeg = createBodyPart("RightLeg",UDim2.fromOffset(49,96),UDim2.fromOffset(101,154),false)
+
+            local chestTag = make("TextLabel",{
+                Name="RedBlackChromeTag",
+                Size=UDim2.fromScale(.85,.4),
+                Position=UDim2.fromScale(.5,.5),
+                AnchorPoint=Vector2.new(.5,.5),
+                BackgroundTransparency=1,
+                BorderSizePixel=0,
+                Text="lkz",
+                Font=Enum.Font.GothamBold,
+                TextSize=22,
+                TextColor3=Color3.fromRGB(255,255,255),
+                TextTransparency=.25,
+                ZIndex=47
+            },torso)
+
+            local chestStroke = make("UIStroke",{
+                Color=Color3.fromRGB(255,30,50),
+                Thickness=1.2,
+                Transparency=.55
+            },chestTag)
+
+            local chromeGradient = make("UIGradient",{
+                Rotation=25,
+                Color=ColorSequence.new({
+                    ColorSequenceKeypoint.new(0,Color3.fromRGB(15,15,18)),
+                    ColorSequenceKeypoint.new(.32,Color3.fromRGB(140,10,20)),
+                    ColorSequenceKeypoint.new(.5,Color3.fromRGB(255,55,75)),
+                    ColorSequenceKeypoint.new(.68,Color3.fromRGB(140,10,20)),
+                    ColorSequenceKeypoint.new(1,Color3.fromRGB(15,15,18))
+                }),
+                Offset=Vector2.new(-1,0)
+            },chestTag)
+
+            local TweenService = game:GetService("TweenService")
+            local sweepTween = TweenService:Create(
+                chromeGradient,
+                TweenInfo.new(3.2,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,false,1.2),
+                {Offset=Vector2.new(1,0)}
+            )
+
+            local glowTween = TweenService:Create(
+                chestStroke,
+                TweenInfo.new(2.2,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true),
+                {Transparency=.82}
+            )
+
+            local function demoText(name,textValue,width,height,color,size)
+                return make("TextLabel",{
+                    Name=name,
+                    Size=UDim2.fromOffset(width,height),
+                    AnchorPoint=Vector2.new(.5,.5),
+                    BackgroundTransparency=1,
+                    BorderSizePixel=0,
+                    Text=textValue,
+                    TextColor3=color or rgb(255,245,247),
+                    TextStrokeColor3=rgb(0,0,0),
+                    TextStrokeTransparency=.35,
+                    Font=Enum.Font.GothamBold,
+                    TextSize=size or 10,
+                    TextXAlignment=Enum.TextXAlignment.Center,
+                    TextYAlignment=Enum.TextYAlignment.Center,
+                    Visible=false,
+                    Active=false,
+                    ZIndex=49
+                },canvas)
+            end
+
+            local namePreview = demoText("PreviewName","Jogador Exemplo",126,15,rgb(255,245,247),10)
+            local identifyPreview = demoText("PreviewIdentify","INIMIGO",100,14,rgb(255,85,93),9)
+            local distancePreview = demoText("PreviewDistance","125 studs",110,14,rgb(235,226,232),9)
+            local healthValuePreview = demoText("PreviewHealthValue","74 / 100 HP",86,14,rgb(255,255,255),9)
+
+            local healthBarPreview = make("Frame",{
+                Name="PreviewHealthBar",
+                Size=UDim2.fromOffset(58,5),
+                AnchorPoint=Vector2.new(.5,.5),
+                BackgroundColor3=rgb(25,25,30),
+                BorderSizePixel=0,
+                Visible=false,
+                ZIndex=48
+            },canvas)
+            round(healthBarPreview,3)
+            edge(healthBarPreview,rgb(0,0,0),.18,.7)
+
+            local healthFillPreview = make("Frame",{
+                Name="PreviewHealthFill",
+                Size=UDim2.fromScale(.74,1),
+                BackgroundColor3=rgb(104,226,91),
+                BorderSizePixel=0,
+                ZIndex=49
+            },healthBarPreview)
+            round(healthFillPreview,3)
+
+            local tracerPreview = make("Frame",{
+                Name="PreviewTracer",
+                Size=UDim2.fromOffset(1,1),
+                AnchorPoint=Vector2.new(.5,.5),
+                BackgroundColor3=rgb(255,65,90),
+                BackgroundTransparency=.12,
+                BorderSizePixel=0,
+                Visible=false,
+                ZIndex=42
+            },canvas)
+
+            local skeletonLines = {}
+            local function createSkeletonLine(a,b)
+                local delta=b-a
+                local line=make("Frame",{
+                    Name="R6SkeletonLine",
+                    AnchorPoint=Vector2.new(.5,.5),
+                    Position=UDim2.fromOffset((a.X+b.X)*.5,(a.Y+b.Y)*.5),
+                    Size=UDim2.fromOffset(delta.Magnitude,2),
+                    Rotation=math.deg(math.atan2(delta.Y,delta.X)),
+                    BackgroundColor3=rgb(255,55,78),
+                    BackgroundTransparency=.06,
+                    BorderSizePixel=0,
+                    Visible=false,
+                    ZIndex=47
+                },model)
+                round(line,2)
+                skeletonLines[#skeletonLines+1]=line
+            end
+
+            createSkeletonLine(Vector2.new(100,49),Vector2.new(100,103))
+            createSkeletonLine(Vector2.new(100,103),Vector2.new(24,103))
+            createSkeletonLine(Vector2.new(100,103),Vector2.new(176,103))
+            createSkeletonLine(Vector2.new(100,103),Vector2.new(75,154))
+            createSkeletonLine(Vector2.new(100,103),Vector2.new(125,154))
+            createSkeletonLine(Vector2.new(75,154),Vector2.new(75,226))
+            createSkeletonLine(Vector2.new(125,154),Vector2.new(125,226))
+
+            local elementButton,elementCaption = button(
+                frame,
+                "ELEMENTO  ‹  BARRA DE VIDA  ›",
+                UDim2.fromOffset(286,29),
+                UDim2.fromOffset(10,300)
+            )
+            elementButton.ZIndex=50
+            elementCaption.ZIndex=51
+            elementCaption.TextSize=10
+            elementCaption.Font=Enum.Font.GothamBold
+
+            local positionButton,positionCaption = button(
+                frame,
+                "POSIÇÃO  ‹  ACIMA  ›",
+                UDim2.fromOffset(286,29),
+                UDim2.fromOffset(10,334)
+            )
+            positionButton.ZIndex=50
+            positionCaption.ZIndex=51
+            positionCaption.TextSize=10
+            positionCaption.Font=Enum.Font.GothamBold
+
+            local resetButton,resetCaption = button(
+                frame,
+                "RESTAURAR POSIÇÕES PADRÃO",
+                UDim2.fromOffset(286,25),
+                UDim2.fromOffset(10,369)
+            )
+            resetButton.ZIndex=50
+            resetCaption.ZIndex=51
+            resetCaption.TextSize=9
+            resetCaption.Font=Enum.Font.GothamBold
+
+            local footer = make("TextLabel",{
+                Name="PreviewFooter",
+                Position=UDim2.fromOffset(10,397),
+                Size=UDim2.new(1,-20,0,13),
+                BackgroundTransparency=1,
+                BorderSizePixel=0,
+                Text="ALTERAÇÕES APLICADAS AO LAYOUT DO ESP",
+                Font=Enum.Font.GothamMedium,
+                TextSize=8,
+                TextColor3=rgb(190,151,164),
+                TextXAlignment=Enum.TextXAlignment.Center,
+                ZIndex=50
+            },frame)
+
+            local function placeDemoText(object,side,slot,width)
+                local baseX,baseY=canvasWidth*.5,58
+                local x,y=baseX,baseY
+
+                if side=="Top" then
+                    y=baseY-20-slot*16
+                elseif side=="Bottom" then
+                    y=baseY+22+slot*16
+                elseif side=="Left" then
+                    x=baseX-(width*.5+12)
+                    y=baseY+(slot-1)*17
+                elseif side=="Right" then
+                    x=baseX+(width*.5+12)
+                    y=baseY+(slot-1)*17
+                end
+
+                object.Position=UDim2.fromOffset(x,y)
+            end
+
+            local function placeHealthDemo(side)
+                local x,y=canvasWidth*.5,58
+                local vertical=side=="Left" or side=="Right"
+
+                if side=="Left" then
+                    x=canvasWidth*.5-53
+                    healthBarPreview.Size=UDim2.fromOffset(5,58)
+                    healthFillPreview.AnchorPoint=Vector2.new(0,1)
+                    healthFillPreview.Position=UDim2.new(0,0,1,0)
+                    healthFillPreview.Size=UDim2.new(1,0,.74,0)
+                    healthValuePreview.Position=UDim2.fromOffset(x-48,y)
+                elseif side=="Right" then
+                    x=canvasWidth*.5+53
+                    healthBarPreview.Size=UDim2.fromOffset(5,58)
+                    healthFillPreview.AnchorPoint=Vector2.new(0,1)
+                    healthFillPreview.Position=UDim2.new(0,0,1,0)
+                    healthFillPreview.Size=UDim2.new(1,0,.74,0)
+                    healthValuePreview.Position=UDim2.fromOffset(x+48,y)
+                elseif side=="Top" then
+                    y=10
+                    healthBarPreview.Size=UDim2.fromOffset(58,5)
+                    healthFillPreview.AnchorPoint=Vector2.new(0,0)
+                    healthFillPreview.Position=UDim2.new(0,0,0,0)
+                    healthFillPreview.Size=UDim2.new(.74,0,1,0)
+                    healthValuePreview.Position=UDim2.fromOffset(x,25)
+                else
+                    y=canvasHeight-11
+                    healthBarPreview.Size=UDim2.fromOffset(58,5)
+                    healthFillPreview.AnchorPoint=Vector2.new(0,0)
+                    healthFillPreview.Position=UDim2.new(0,0,0,0)
+                    healthFillPreview.Size=UDim2.new(.74,0,1,0)
+                    healthValuePreview.Position=UDim2.fromOffset(x,canvasHeight-26)
+                end
+
+                healthBarPreview.Position=UDim2.fromOffset(x,y)
+            end
+
+            local function setPreviewLine(object,a,b)
+                local delta=b-a
+                object.Position=UDim2.fromOffset((a.X+b.X)*.5,(a.Y+b.Y)*.5)
+                object.Size=UDim2.fromOffset(math.max(1,delta.Magnitude),2)
+                object.Rotation=math.deg(math.atan2(delta.Y,delta.X))
+            end
+
+            local function refresh()
+                if not frame or not frame.Parent then return end
+
+                namePreview.Visible=sharedState.names==true
+                identifyPreview.Visible=sharedState.identify==true
+                distancePreview.Visible=sharedState.distance==true
+                healthBarPreview.Visible=sharedState.health==true
+                healthValuePreview.Visible=sharedState.health==true
+                tracerPreview.Visible=sharedState.tracer==true
+
+                for _,line in ipairs(skeletonLines) do
+                    line.Visible=sharedState.skeleton==true
+                end
+
+                placeDemoText(namePreview,sharedLayout.name or "Top",0,126)
+                placeDemoText(identifyPreview,sharedLayout.identify or "Top",1,100)
+                placeDemoText(distancePreview,sharedLayout.distance or "Top",2,110)
+                placeHealthDemo(sharedLayout.health or "Top")
+
+                local tracerSide=sharedLayout.tracer or "Bottom"
+                local a,b
+                if tracerSide=="Top" then
+                    a=Vector2.new(canvasWidth*.5,3)
+                    b=Vector2.new(canvasWidth*.5,34)
+                elseif tracerSide=="Left" then
+                    a=Vector2.new(3,canvasHeight*.5)
+                    b=Vector2.new(67,canvasHeight*.5)
+                elseif tracerSide=="Right" then
+                    a=Vector2.new(canvasWidth-3,canvasHeight*.5)
+                    b=Vector2.new(canvasWidth-67,canvasHeight*.5)
+                else
+                    a=Vector2.new(canvasWidth*.5,canvasHeight-3)
+                    b=Vector2.new(canvasWidth*.5,canvasHeight-33)
+                end
+                setPreviewLine(tracerPreview,a,b)
+
+                local selected=currentElement()
+                local selectedPosition=sharedLayout[selected.key] or "Top"
+                elementCaption.Text="ELEMENTO  ‹  "..selected.name.."  ›"
+                positionCaption.Text="POSIÇÃO  ‹  "..(positionNames[selectedPosition] or "ACIMA").."  ›"
+
+                local opacity=1-(1-math.clamp(sharedState.espOpacity or 1,0,1))
+                namePreview.TextTransparency=opacity*.45
+                identifyPreview.TextTransparency=opacity*.45
+                distancePreview.TextTransparency=opacity*.45
+                healthValuePreview.TextTransparency=opacity*.45
+                frame.Visible=frame.Visible
+            end
+
+            local function updatePosition()
+                if not frame or not frame.Parent or not window then return end
+                local camera=Workspace.CurrentCamera
+                local viewport=camera and camera.ViewportSize
+                if not viewport then return end
+
+                local x=window.AbsolutePosition.X+window.AbsoluteSize.X+12
+                if x+frameWidth>viewport.X-8 then
+                    local left=window.AbsolutePosition.X-frameWidth-12
+                    if left>=8 then
+                        x=left
+                    else
+                        x=math.max(8,viewport.X-frameWidth-8)
+                    end
+                end
+
+                local y=window.AbsolutePosition.Y+(window.AbsoluteSize.Y-frameHeight)*.5
+                y=math.clamp(y,8,math.max(8,viewport.Y-frameHeight-8))
+                frame.Position=UDim2.fromOffset(x,y)
+            end
+
+            local function updateVisibility()
+                if not frame or not frame.Parent then return end
+                local visible=not closed
+                    and panelShown
+                    and panelTargetVisible
+                    and selectedTabName=="ESP"
+                    and root~=nil
+                    and root.Enabled
+                frame.Visible=visible
+
+                if visible then
+                    updatePosition()
+                    if sweepTween.PlaybackState~=Enum.PlaybackState.Playing then sweepTween:Play() end
+                    if glowTween.PlaybackState~=Enum.PlaybackState.Playing then glowTween:Play() end
+                else
+                    pcall(function() sweepTween:Pause() end)
+                    pcall(function() glowTween:Pause() end)
+                end
+            end
+
+            activate(elementButton,function()
+                currentElementIndex=currentElementIndex%#elements+1
+                refresh()
+            end)
+
+            local positionOrder={"Top","Bottom","Left","Right"}
+            activate(positionButton,function()
+                local selected=currentElement()
+                local current=sharedLayout[selected.key] or "Top"
+                local index=table.find(positionOrder,current) or 1
+                local nextPosition=positionOrder[index%#positionOrder+1]
+                applyPosition(selected.key,nextPosition)
+                refresh()
+            end)
+
+            activate(resetButton,function()
+                for _,entry in ipairs(elements) do
+                    applyPosition(entry.key,"Top")
+                end
+                applyPosition("tracer","Bottom")
+                refresh()
+            end)
+
+            on(window:GetPropertyChangedSignal("AbsolutePosition"),updatePosition)
+            on(window:GetPropertyChangedSignal("AbsoluteSize"),updatePosition)
+            if Workspace.CurrentCamera then
+                on(Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"),updatePosition)
+            end
+
+            r6PreviewUpdatePosition=updatePosition
+            r6PreviewRefreshVisibility=updateVisibility
+            refresh()
+            updatePosition()
+            updateVisibility()
+
+            return refresh
+        end
+
         self._reveal=function(show)
             window.BackgroundTransparency=show and 0 or 1
             frameEdge.Transparency=show and 0 or 1
@@ -3188,10 +3740,15 @@ do
             paint(#tabs==0)
 
             table.insert(tabs,{
+                name=settings.Name,
                 page=page,
                 button=selector,
                 paint=paint
             })
+
+            if not selectedTabName then
+                selectedTabName=settings.Name
+            end
 
             activate(selector,function()
                 dismiss()
@@ -4311,6 +4868,64 @@ local state = {
     espOpacity = 1
 }
 
+-- Layout compartilhado entre a prévia R6 e os elementos do ESP existente.
+-- As posições são presets discretos: Top, Bottom, Left e Right.
+local refreshLayoutPreview = function() end
+local layoutDefaults = {
+    health = "Top",
+    name = "Top",
+    identify = "Top",
+    distance = "Top",
+    tracer = "Bottom"
+}
+local layoutPreferenceKeys = {
+    health = "ESP:Layout:Barra de vida",
+    name = "ESP:Layout:Nome",
+    identify = "ESP:Layout:Identificação",
+    distance = "ESP:Layout:Distância",
+    tracer = "ESP:Layout:Tracer"
+}
+local validLayoutPositions = {
+    Top = true,
+    Bottom = true,
+    Left = true,
+    Right = true
+}
+local espLayout = {}
+
+for key,defaultPosition in pairs(layoutDefaults) do
+    local preferenceKey = layoutPreferenceKeys[key]
+    local savedPosition = preferences[preferenceKey]
+
+    if not validLayoutPositions[savedPosition] then
+        savedPosition = defaultPosition
+        preferences[preferenceKey] = savedPosition
+    end
+
+    espLayout[key] = savedPosition
+
+    configSetters[preferenceKey] = function(value)
+        if not validLayoutPositions[value] then return false end
+        espLayout[key] = value
+        remember(preferenceKey,value)
+        pcall(refreshLayoutPreview)
+        return true
+    end
+end
+
+local function setESPLayoutPosition(key,value)
+    if not layoutDefaults[key] or not validLayoutPositions[value] then return false end
+    if espLayout[key] == value then
+        pcall(refreshLayoutPreview)
+        return true
+    end
+
+    espLayout[key] = value
+    remember(layoutPreferenceKeys[key],value)
+    pcall(refreshLayoutPreview)
+    return true
+end
+
 local connections, tracked, highlights = {}, {}, {}
 local circle, destroyed = nil, false
 local controller = {}
@@ -4407,6 +5022,8 @@ local function setOpacity(percent)
     if espGui then
         espGui.Enabled = state.espOpacity > 0
     end
+
+    pcall(refreshLayoutPreview)
 end
 
 local function ui(class, properties, parent)
@@ -4493,9 +5110,9 @@ local function newVisual(player, character)
 
     -- As duas metades da barra ficam lado a lado para nao somar opacidades.
     v.empty = ui("Frame",{
-        AnchorPoint=Vector2.new(1,0),
-        Position=UDim2.fromScale(1,0),
-        Size=UDim2.fromScale(0,1),
+        AnchorPoint=Vector2.new(0,0),
+        Position=UDim2.fromScale(0,0),
+        Size=UDim2.fromScale(1,1),
         BackgroundColor3=Color3.fromRGB(24,24,28),
         BorderSizePixel=0
     },v.bar)
@@ -4632,11 +5249,13 @@ end
 local function setESP(value)
     state.esp = value and not destroyed
     refreshESP()
+    pcall(refreshLayoutPreview)
 end
 
 local function setESPOption(key, value)
     state[key] = value and not destroyed
     refreshESP()
+    pcall(refreshLayoutPreview)
 end
 
 local function part(character, name)
@@ -4859,6 +5478,76 @@ do
         end
     end
 
+    local function placeLayoutLabel(object,point,side,slot,width,content,color)
+        local x,y=point.X,point.Y
+
+        if side=="Top" then
+            y=y-22-slot*16
+        elseif side=="Bottom" then
+            y=y+22+slot*16
+        elseif side=="Left" then
+            x=x-(width*.5+18)
+            y=y+(slot-1)*16
+        elseif side=="Right" then
+            x=x+(width*.5+18)
+            y=y+(slot-1)*16
+        end
+
+        label(object,Vector2.new(x,y),0,content,color)
+    end
+
+    local function updateHealthLayout(v,point,humanoid)
+        local side=espLayout.health or "Top"
+        local vertical=side=="Left" or side=="Right"
+        local x,y=point.X,point.Y
+
+        if side=="Left" then
+            x=point.X-47
+            v.bar.Size=UDim2.fromOffset(5,64)
+            v.hp.Position=UDim2.fromOffset(point.X-100,point.Y)
+        elseif side=="Right" then
+            x=point.X+47
+            v.bar.Size=UDim2.fromOffset(5,64)
+            v.hp.Position=UDim2.fromOffset(point.X+100,point.Y)
+        elseif side=="Top" then
+            y=point.Y-47
+            v.bar.Size=UDim2.fromOffset(64,5)
+            v.hp.Position=UDim2.fromOffset(point.X,point.Y-61)
+        else
+            y=point.Y+47
+            v.bar.Size=UDim2.fromOffset(64,5)
+            v.hp.Position=UDim2.fromOffset(point.X,point.Y+61)
+        end
+
+        v.bar.Position=UDim2.fromOffset(x,y)
+
+        local hp,cap=humanoid.Health,humanoid.MaxHealth
+        local ratio=math.clamp(hp/math.max(cap,1),0,1)
+
+        v.empty.Position=UDim2.fromScale(0,0)
+        v.empty.Size=UDim2.fromScale(1,1)
+
+        if vertical then
+            v.fill.AnchorPoint=Vector2.new(0,1)
+            v.fill.Position=UDim2.new(0,0,1,0)
+            v.fill.Size=UDim2.new(1,0,ratio,0)
+        else
+            v.fill.AnchorPoint=Vector2.new(0,0)
+            v.fill.Position=UDim2.new(0,0,0,0)
+            v.fill.Size=UDim2.new(ratio,0,1,0)
+        end
+
+        if hp~=v.hpLast or cap~=v.capLast then
+            v.hpLast,v.capLast=hp,cap
+            v.fill.BackgroundColor3=Color3.fromHSV(ratio/3,.85,1)
+            v.hpText=string.format("%d / %d HP",math.ceil(hp),math.ceil(cap))
+        end
+
+        show(v.hp,true)
+        v.hp.Text=v.hpText or "0 / 0 HP"
+        v.hp.TextColor3=white
+    end
+
     local function updateLabels(v, player, point, rootPart, ownRoot, humanoid, color, tag)
         if not point then
             if v.labels then
@@ -4867,69 +5556,43 @@ do
                 show(v.bar,false)
                 show(v.hp,false)
                 show(v.distance,false)
-
-                v.labels = false
+                v.labels=false
             end
-
             return
         end
 
-        v.labels = true
-        local offset = -9
+        v.labels=true
 
         if state.names then
-            if v.display ~= player.DisplayName or v.username ~= player.Name then
-                v.display, v.username = player.DisplayName, player.Name
-                v.title = v.display == v.username and v.username or (v.display .. " (@" .. v.username .. ")")
+            if v.display~=player.DisplayName or v.username~=player.Name then
+                v.display,v.username=player.DisplayName,player.Name
+                v.title=v.display==v.username and v.username or (v.display.." (@"..v.username..")")
             end
-
-            label(v.name,point,offset,v.title,color)
-            offset = offset - 16
+            placeLayoutLabel(v.name,point,espLayout.name or "Top",0,220,v.title,color)
         else
             show(v.name,false)
         end
 
         if state.identify then
-            label(v.tag,point,offset,tag.text,tag.color)
-            offset = offset - 16
+            placeLayoutLabel(v.tag,point,espLayout.identify or "Top",1,130,tag.text,tag.color)
         else
             show(v.tag,false)
         end
 
         show(v.bar,state.health)
-
         if state.health then
-            v.bar.Position = UDim2.fromOffset(point.X,point.Y+offset)
-
-            local hp, cap = humanoid.Health, humanoid.MaxHealth
-
-            if hp ~= v.hpLast or cap ~= v.capLast then
-                v.hpLast, v.capLast = hp, cap
-
-                local ratio = math.clamp(hp/math.max(cap,1),0,1)
-
-                v.fill.Size = UDim2.fromScale(ratio,1)
-                v.empty.Size = UDim2.fromScale(1-ratio,1)
-                v.fill.BackgroundColor3 = Color3.fromHSV(ratio/3,0.85,1)
-                v.hpText = string.format("%d / %d HP",math.ceil(hp),math.ceil(cap))
-            end
-
-            offset = offset - 10
-            label(v.hp,point,offset,v.hpText,white)
-            offset = offset - 15
+            updateHealthLayout(v,point,humanoid)
         else
             show(v.hp,false)
         end
 
         if state.distance and ownRoot then
-            local distance = math.floor((rootPart.Position-ownRoot.Position).Magnitude + 0.5)
-
-            if distance ~= v.lastDistance then
-                v.lastDistance = distance
-                v.distanceText = tostring(distance) .. " studs"
+            local distance=math.floor((rootPart.Position-ownRoot.Position).Magnitude+.5)
+            if distance~=v.lastDistance then
+                v.lastDistance=distance
+                v.distanceText=tostring(distance).." studs"
             end
-
-            label(v.distance,point,offset,v.distanceText,white)
+            placeLayoutLabel(v.distance,point,espLayout.distance or "Top",2,150,v.distanceText,white)
         else
             show(v.distance,false)
         end
@@ -4966,7 +5629,19 @@ do
             and fov > 0
             and 6*size.Y/math.tan(math.rad(fov)*0.5)
 
-        local bottom = size and state.tracer and Vector2.new(size.X*0.5,size.Y-2)
+        local tracerOrigin
+        if size and state.tracer then
+            local side=espLayout.tracer or "Bottom"
+            if side=="Top" then
+                tracerOrigin=Vector2.new(size.X*.5,2)
+            elseif side=="Left" then
+                tracerOrigin=Vector2.new(2,size.Y*.5)
+            elseif side=="Right" then
+                tracerOrigin=Vector2.new(size.X-2,size.Y*.5)
+            else
+                tracerOrigin=Vector2.new(size.X*.5,size.Y-2)
+            end
+        end
 
         rgbClock = rgbClock + dt
 
@@ -5029,8 +5704,8 @@ do
 
                 show(v.root,true)
 
-                if bottom then
-                    drawLine(v.tracer,bottom,project(camera,rootPart.Position),color)
+                if tracerOrigin then
+                    drawLine(v.tracer,tracerOrigin,project(camera,rootPart.Position),color)
                 else
                     show(v.tracer,false)
                 end
@@ -5613,6 +6288,8 @@ local function startPanel()
         end
     })
 
+    refreshLayoutPreview = OrionLib:CreateR6LayoutPreview(state,espLayout,setESPLayoutPosition)
+
     local Home = Window:MakeTab({Name = "Inicio"})
 
     Home:AddPlayerProfile()
@@ -5635,6 +6312,11 @@ local function startPanel()
     })
 
     ESP:AddSection({Name = "ESP | VISUAIS INDEPENDENTES"})
+
+    ESP:AddParagraph(
+        "Editor visual R6",
+        "Use a janela LKZ R6 à direita do painel. Selecione um elemento e alterne sua posição entre acima, abaixo, esquerda e direita. A prévia acompanha os recursos ativados e os mesmos presets são aplicados aos elementos do ESP. As posições ficam salvas no perfil da conta."
+    )
 
     ESP:AddParagraph(
         "Alcance",
