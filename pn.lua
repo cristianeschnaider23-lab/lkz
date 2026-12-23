@@ -3390,7 +3390,7 @@ do
                     BackgroundTransparency=.06,
                     BorderSizePixel=0,
                     Visible=false,
-                    ZIndex=47
+                    ZIndex=46
                 },model)
                 round(line,2)
                 skeletonLines[#skeletonLines+1]=line
@@ -3512,7 +3512,7 @@ do
             local function setPreviewLine(object,a,b)
                 local delta=b-a
                 object.Position=UDim2.fromOffset((a.X+b.X)*.5,(a.Y+b.Y)*.5)
-                object.Size=UDim2.fromOffset(math.max(1,delta.Magnitude),2)
+                object.Size=UDim2.fromOffset(math.max(1,delta.Magnitude),math.max(1,sharedState.lineThickness or 2))
                 object.Rotation=math.deg(math.atan2(delta.Y,delta.X))
             end
 
