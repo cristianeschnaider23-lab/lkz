@@ -3,7 +3,7 @@
 -- Opcional para pastas isoladas: cole o JSON de Aparencia > Exportar perfil
 -- entre os delimitadores abaixo. Usado somente onde ainda nao existe perfil da conta.
 -- Versao desta compilacao: mantenha este numero igual ao version.txt em cada publicacao.
-local LKZ_BUILD_VERSION = "1.0.3"
+local LKZ_BUILD_VERSION = "1.0.4"
 local portableProfile = [====[
 {"count":60,"revision":46,"schema":2,"values":{"ESP:Transparencia do preenchimento":45,"ESP:bind:Atalho: ESP Skeleton":"None","ESP:RGB nos elementos ESP":true,"ESP:bind:Atalho: Ativar ESP RGB":"None","ESP:ESP Distancia":false,"Aimbot:Forca da mira":50,"Ataque TP:Duracao do clique direito":1,"ESP:bind:Atalho: ESP Distancia":"None","Aparencia:bind:Atalho: Animação de abertura":"None","Aparencia:Cursor LKZ habilitado V2":true,"ESP:bind:Atalho: ESP Name":"None","Ataque TP:Distancia do alvo":4,"Iluminação:Intensidade do brilho":40,"Iluminação:bind:Atalho: Brilho extra":"None","ESP:Velocidade RGB":12,"Aparencia:Animação de abertura":true,"Ataque TP:Ignorar aliados no TP":true,"Aparencia:bind:Atalho: Animacao do fundo":"None","Ataque TP:bind:Atalho: Ignorar aliados no TP":"None","ESP:ESP Skeleton":true,"ESP:bind:Atalho: ESP Vida":"None","Aparencia:Poeira no fundo":true,"ESP:ESP Line":false,"Aimbot:Mostrar circulo FOV":false,"Aparencia:Velocidade da animacao":100,"Aimbot:Ativar Aimbot":true,"Iluminação:bind:Atalho: Sempre de dia":"None","Aimbot:bind:Segurar para mirar":"MouseButton2","Aimbot:bind:Atalho: Identificar aliado e inimigo":"None","ESP:Opacidade geral do ESP":100,"TP Jogadores:Distancia atras do jogador":5,"Ataque TP:Ativar ataque TP":false,"ESP:Ativar ESP RGB":true,"ESP:bind:Atalho: Ignorar aliados no ESP":"None","Aparencia:Escala do painel":100,"Aparencia:Usar mouse personalizado LKZ":true,"Iluminação:Brilho extra":false,"ESP:Espessura das linhas ESP":1,"Aimbot:Team check":true,"Aparencia:bind:Mostrar / ocultar janela":"Insert","Aimbot:bind:Atalho: Ativar Aimbot":"None","Ataque TP:Intervalo entre tentativas":600,"Aimbot:Distancia maxima":0,"Aparencia:Animacao do fundo":true,"Aparencia:bind:Atalho: Poeira no fundo":"None","Aparencia:Quantidade de particulas":24,"Aimbot:bind:Atalho: Mostrar circulo FOV":"None","ESP:ESP Name":true,"ESP:Identificar aliado e inimigo":true,"Aimbot:Raio do FOV":150,"Ataque TP:bind:Atalho: Ativar ataque TP":"None","Iluminação:Sempre de dia":false,"ESP:bind:Atalho: RGB nos elementos ESP":"None","ESP:Ignorar aliados no ESP":false,"Aparencia:bind:Atalho: Usar mouse personalizado LKZ":"None","Aimbot:bind:Atalho: Team check":"None","Aparencia:Tamanho do cursor LKZ V2":30,"ESP:bind:Atalho: ESP Line":"None","Aparencia:Tamanho do mouse LKZ":30,"ESP:ESP Vida":false}}
 ]====]
@@ -3131,7 +3131,7 @@ do
                 return elements[currentElementIndex]
             end
 
-            local frame = make("Frame",{
+            local frame = make("CanvasGroup",{
                 Name="LKZ_R6_LayoutStudio",
                 AnchorPoint=Vector2.new(0,0),
                 Position=UDim2.fromOffset(0,0),
@@ -3139,6 +3139,7 @@ do
                 BackgroundColor3=rgb(18,7,13),
                 BackgroundTransparency=.025,
                 BorderSizePixel=0,
+                GroupTransparency=1,
                 Visible=false,
                 Active=false,
                 ZIndex=40
@@ -3146,13 +3147,53 @@ do
 
             r6PreviewFrame = frame
             round(frame,14)
-            tint(frame,28,{
-                {0,53,7,22},
-                {.42,14,8,14},
-                {.78,25,7,15},
-                {1,76,5,20}
+
+            -- A janela independente usa a mesma base cromática e o mesmo fluxo animado do painel.
+            local studioScale=make("UIScale",{Scale=.965},frame)
+            local studioFrameEdge=edge(frame,rgb(255,96,95),0,1.4)
+            local studioRim=tint(studioFrameEdge,26,{
+                {0,255,96,95},
+                {.17,184,18,40},
+                {.38,76,34,44},
+                {.62,65,23,35},
+                {.83,214,23,44},
+                {1,255,105,93}
             })
-            edge(frame,rgb(255,64,88),.18,1.25)
+            local studioBase=tint(frame,35,{
+                {0,85,5,21},
+                {.19,30,6,14},
+                {.43,10,8,14},
+                {.64,19,6,14},
+                {.88,84,3,19},
+                {1,131,5,22}
+            })
+
+            local studioBackdrop=make("Frame",{
+                Name="AnimatedBackdrop",
+                Position=UDim2.fromScale(0,0),
+                Size=UDim2.fromScale(1,1),
+                BackgroundTransparency=1,
+                BorderSizePixel=0,
+                ClipsDescendants=true,
+                Visible=false,
+                Active=false,
+                ZIndex=40
+            },frame)
+
+            local studioDivider=slab(frame,"Divider",8,36,290,1,white,.12,42)
+            tint(studioDivider,0,{
+                {0,116,13,29},
+                {.11,255,49,60},
+                {.27,122,18,35},
+                {.6,62,33,44},
+                {1,109,16,32}
+            })
+            local studioRunner=tint(
+                slab(studioDivider,"RunningLight",0,0,290,1,rgb(255,177,149),0,2),
+                0,
+                nil,
+                {{0,1},{.37,1},{.49,.42},{.5,0},{.51,.42},{.63,1},{1,1}}
+            )
 
             local header = make("Frame",{
                 Name="Header",
@@ -3197,6 +3238,60 @@ do
                 TextXAlignment=Enum.TextXAlignment.Left,
                 ZIndex=43
             },header)
+
+            local dragHint=make("TextLabel",{
+                Name="DragHint",
+                Position=UDim2.new(1,-57,0,5),
+                Size=UDim2.fromOffset(45,11),
+                BackgroundTransparency=1,
+                BorderSizePixel=0,
+                Font=Enum.Font.GothamBold,
+                Text="MOVER",
+                TextSize=7,
+                TextColor3=rgb(255,126,145),
+                TextTransparency=.15,
+                TextXAlignment=Enum.TextXAlignment.Right,
+                Active=false,
+                ZIndex=44
+            },header)
+
+            header.Active=true
+
+            local studioTitleShine=tint(titleLabel,87,{
+                {0,149,0,21},
+                {.17,255,72,75},
+                {.22,255,202,179},
+                {.33,255,87,81},
+                {.48,255,32,45},
+                {.51,158,0,24},
+                {.69,229,4,37},
+                {.79,255,90,75},
+                {1,127,0,21}
+            })
+
+            local function studioShine(t)
+                studioTitleShine.Offset=Vector2.new(
+                    -1+2*math.min(1,((t+.12)%4.8)/1.18),
+                    0
+                )
+            end
+
+            local okStudioFlow,errStudioFlow=pcall(
+                flow,
+                studioBackdrop,
+                studioBase,
+                studioRim,
+                studioShine,
+                studioRunner
+            )
+            if not okStudioFlow then issue("fundo R6",errStudioFlow) end
+
+            -- Mantém as fitas por trás do cabeçalho, da prévia e dos controles.
+            for _,object in ipairs(studioBackdrop:GetDescendants()) do
+                if object:IsA("GuiObject") then
+                    object.ZIndex=40
+                end
+            end
 
             local canvas = make("Frame",{
                 Name="R6PreviewCanvas",
@@ -3547,7 +3642,7 @@ do
                 placeDemoText(namePreview,sharedLayout.name or "Top",0,126)
                 placeDemoText(identifyPreview,sharedLayout.identify or "Top",1,100)
                 placeDemoText(distancePreview,sharedLayout.distance or "Top",2,110)
-                placeHealthDemo(sharedLayout.health or "Top")
+                placeHealthDemo(sharedLayout.health or "Left")
 
                 local tracerSide=sharedLayout.tracer or "Bottom"
                 local a,b
@@ -3584,26 +3679,203 @@ do
                 end
             end
 
+            local studioUserOffset=nil
+            local studioDragging=false
+            local studioDragStart=nil
+            local studioDragOrigin=nil
+            local studioVisibilityTarget=false
+            local studioTransition=nil
+            local studioScaleTransition=nil
+            local studioTransitionConnection=nil
+            local studioTweenService=game:GetService("TweenService")
+
+            local function clampStudioPosition(x,y)
+                local camera=previewWorkspace.CurrentCamera
+                local viewport=camera and camera.ViewportSize
+                if not viewport then return x,y end
+
+                x=math.clamp(x,8,math.max(8,viewport.X-frameWidth-8))
+                y=math.clamp(y,8,math.max(8,viewport.Y-frameHeight-8))
+                return x,y
+            end
+
             local function updatePosition()
                 if not frame or not frame.Parent or not window then return end
                 local camera=previewWorkspace.CurrentCamera
                 local viewport=camera and camera.ViewportSize
                 if not viewport then return end
 
-                local x=window.AbsolutePosition.X+window.AbsoluteSize.X+12
-                if x+frameWidth>viewport.X-8 then
-                    local left=window.AbsolutePosition.X-frameWidth-12
-                    if left>=8 then
-                        x=left
-                    else
-                        x=math.max(8,viewport.X-frameWidth-8)
+                local panelPosition=window.AbsolutePosition
+                local x,y
+
+                if studioUserOffset then
+                    x=panelPosition.X+studioUserOffset.X
+                    y=panelPosition.Y+studioUserOffset.Y
+                else
+                    x=panelPosition.X+window.AbsoluteSize.X+12
+
+                    if x+frameWidth>viewport.X-8 then
+                        local left=panelPosition.X-frameWidth-12
+                        if left>=8 then
+                            x=left
+                        else
+                            x=math.max(8,viewport.X-frameWidth-8)
+                        end
                     end
+
+                    y=panelPosition.Y+(window.AbsoluteSize.Y-frameHeight)*.5
                 end
 
-                local y=window.AbsolutePosition.Y+(window.AbsoluteSize.Y-frameHeight)*.5
-                y=math.clamp(y,8,math.max(8,viewport.Y-frameHeight-8))
-                frame.Position=UDim2.fromOffset(x,y)
+                x,y=clampStudioPosition(x,y)
+                if not studioDragging then
+                    frame.Position=UDim2.fromOffset(x,y)
+                end
+
+                return Vector2.new(x,y)
             end
+
+            local function cancelStudioTransition()
+                if studioTransitionConnection then
+                    studioTransitionConnection:Disconnect()
+                    studioTransitionConnection=nil
+                end
+                if studioTransition then
+                    pcall(function() studioTransition:Cancel() end)
+                    studioTransition=nil
+                end
+                if studioScaleTransition then
+                    pcall(function() studioScaleTransition:Cancel() end)
+                    studioScaleTransition=nil
+                end
+            end
+
+            local function animateStudioVisibility(visible)
+                if visible==studioVisibilityTarget then
+                    if visible then updatePosition() end
+                    return
+                end
+
+                studioVisibilityTarget=visible
+                cancelStudioTransition()
+
+                if visible then
+                    local target=updatePosition()
+                    if not target then return end
+
+                    studioBackdrop.Visible=true
+                    if not frame.Visible then
+                        frame.Visible=true
+                        frame.GroupTransparency=1
+                        local panelCenter=window.AbsolutePosition.X+window.AbsoluteSize.X*.5
+                        local direction=target.X>=panelCenter and 1 or -1
+                        frame.Position=UDim2.fromOffset(
+                            target.X-direction*18,
+                            target.Y+5
+                        )
+                        studioScale.Scale=.965
+                    end
+
+                    local info=TweenInfo.new(.44,Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
+                    studioTransition=studioTweenService:Create(frame,info,{
+                        GroupTransparency=0,
+                        Position=UDim2.fromOffset(target.X,target.Y)
+                    })
+                    studioScaleTransition=studioTweenService:Create(studioScale,info,{Scale=1})
+                else
+                    if not frame.Visible then
+                        studioBackdrop.Visible=false
+                        return
+                    end
+
+                    local current=frame.AbsolutePosition
+                    local panelCenter=window.AbsolutePosition.X+window.AbsoluteSize.X*.5
+                    local direction=current.X>=panelCenter and 1 or -1
+                    local info=TweenInfo.new(.22,Enum.EasingStyle.Quad,Enum.EasingDirection.In)
+                    studioTransition=studioTweenService:Create(frame,info,{
+                        GroupTransparency=1,
+                        Position=UDim2.fromOffset(current.X-direction*12,current.Y+5)
+                    })
+                    studioScaleTransition=studioTweenService:Create(studioScale,info,{Scale=.985})
+                end
+
+                local activeTween=studioTransition
+                studioTransitionConnection=activeTween.Completed:Connect(function(playbackState)
+                    if studioTransitionConnection then
+                        studioTransitionConnection:Disconnect()
+                        studioTransitionConnection=nil
+                    end
+
+                    if studioTransition~=activeTween then return end
+                    studioTransition=nil
+                    studioScaleTransition=nil
+
+                    if playbackState==Enum.PlaybackState.Completed then
+                        if studioVisibilityTarget then
+                            frame.GroupTransparency=0
+                        else
+                            frame.Visible=false
+                            studioBackdrop.Visible=false
+                        end
+                    end
+                end)
+
+                studioTransition:Play()
+                studioScaleTransition:Play()
+            end
+
+            -- Arraste pelo cabeçalho. A posição fica memorizada em relação ao painel
+            -- para continuar acompanhando o painel principal quando ele for movido.
+            on(header.InputBegan,function(input)
+                if input.UserInputType~=Enum.UserInputType.MouseButton1
+                    and input.UserInputType~=Enum.UserInputType.Touch then
+                    return
+                end
+
+                cancelStudioTransition()
+                studioVisibilityTarget=true
+                frame.GroupTransparency=0
+                studioScale.Scale=1
+                studioDragging=true
+                studioDragStart=input.Position
+                studioDragOrigin=Vector2.new(frame.AbsolutePosition.X,frame.AbsolutePosition.Y)
+            end)
+
+            on(UIS.InputChanged,function(input)
+                if not studioDragging or not studioDragStart or not studioDragOrigin then return end
+                if input.UserInputType~=Enum.UserInputType.MouseMovement
+                    and input.UserInputType~=Enum.UserInputType.Touch then
+                    return
+                end
+
+                local delta=input.Position-studioDragStart
+                local x,y=clampStudioPosition(
+                    studioDragOrigin.X+delta.X,
+                    studioDragOrigin.Y+delta.Y
+                )
+                frame.Position=UDim2.fromOffset(x,y)
+            end)
+
+            on(UIS.InputEnded,function(input)
+                if not studioDragging then return end
+                if input.UserInputType~=Enum.UserInputType.MouseButton1
+                    and input.UserInputType~=Enum.UserInputType.Touch then
+                    return
+                end
+
+                studioDragging=false
+                local current=frame.AbsolutePosition
+                local x,y=clampStudioPosition(current.X,current.Y)
+                frame.Position=UDim2.fromOffset(x,y)
+
+                local panelPosition=window.AbsolutePosition
+                studioUserOffset=Vector2.new(
+                    x-panelPosition.X,
+                    y-panelPosition.Y
+                )
+
+                studioDragStart=nil
+                studioDragOrigin=nil
+            end)
 
             local function updateVisibility()
                 if not frame or not frame.Parent then return end
@@ -3613,7 +3885,6 @@ do
                     and selectedTabName=="ESP"
                     and root~=nil
                     and root.Enabled
-                frame.Visible=visible
 
                 if visible then
                     updatePosition()
@@ -3623,6 +3894,8 @@ do
                     pcall(function() sweepTween:Pause() end)
                     pcall(function() glowTween:Pause() end)
                 end
+
+                animateStudioVisibility(visible)
             end
 
             activate(elementButton,function()
@@ -3674,6 +3947,11 @@ do
             content.Visible=show
             searchWrap.Visible=show
             undoButton.Visible=show
+
+            -- O status e a versão entram junto com a interface, depois da intro.
+            updateStatusDot.Visible=show
+            updateStatusText.Visible=show
+            updateVersionLabel.Visible=show
 
             if not show then dismiss() end
         end
@@ -4895,7 +5173,7 @@ local state = {
 -- As posições são presets discretos: Top, Bottom, Left e Right.
 local refreshLayoutPreview = function() end
 local layoutDefaults = {
-    health = "Top",
+    health = "Left",
     name = "Top",
     identify = "Top",
     distance = "Top",
@@ -4948,6 +5226,16 @@ local function setESPLayoutPosition(key,value)
     remember(layoutPreferenceKeys[key],value,true)
     pcall(refreshLayoutPreview)
     return true
+end
+
+-- Migra uma única vez o antigo padrão superior para a barra lateral esquerda.
+-- Se o usuário já escolheu outro lado, a preferência existente é preservada.
+local healthPresetMigrationKey = "ESP:Layout:HealthPresetV2"
+if preferences[healthPresetMigrationKey] ~= true then
+    if espLayout.health == "Top" then
+        setESPLayoutPosition("health","Left")
+    end
+    remember(healthPresetMigrationKey,true)
 end
 
 local connections, tracked, highlights = {}, {}, {}
