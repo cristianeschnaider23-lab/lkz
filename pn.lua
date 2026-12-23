@@ -3,10 +3,12 @@
 -- Opcional para pastas isoladas: cole o JSON de Aparencia > Exportar perfil
 -- entre os delimitadores abaixo. Usado somente onde ainda nao existe perfil da conta.
 local portableProfile = [====[
-{"count":60,"revision":46,"schema":2,"values":{"ESP:Transparencia do preenchimento":45,"ESP:bind:Atalho: ESP Skeleton":"None","ESP:RGB nos elementos ESP":true,"ESP:bind:Atalho: Ativar ESP RGB":"None","ESP:ESP Distancia":false,"Aimbot:Forca da mira":50,"Ataque TP:Duracao do clique direito":1,"ESP:bind:Atalho: ESP Distancia":"None","Aparencia:bind:Atalho: Animação de abertura":"None","Aparencia:Cursor LKZ habilitado V2":true,"ESP:bind:Atalho: ESP Name":"None","Ataque TP:Distancia do alvo":4,"Iluminação:Intensidade do brilho":40,"Iluminação:bind:Atalho: Brilho extra":"None","ESP:Velocidade RGB":12,"Aparencia:Animação de abertura":true,"Ataque TP:Ignorar aliados no TP":true,"Aparencia:bind:Atalho: Animacao do fundo":"None","Ataque TP:bind:Atalho: Ignorar aliados no TP":"None","ESP:ESP Skeleton":true,"ESP:bind:Atalho: ESP Vida":"None","Aparencia:Poeira no fundo":true,"ESP:ESP Line":false,"Aimbot:Mostrar circulo FOV":false,"Aparencia:Velocidade da animacao":100,"Aimbot:Ativar Aimbot":true,"Iluminação:bind:Atalho: Sempre de dia":"None","Aimbot:bind:Segurar para mirar":"MouseButton2","ESP:bind:Atalho: Identificar aliado e inimigo":"None","ESP:Opacidade geral do ESP":100,"TP Jogadores:Distancia atras do jogador":5,"Ataque TP:Ativar ataque TP":false,"ESP:Ativar ESP RGB":true,"ESP:bind:Atalho: Ignorar aliados no ESP":"None","Aparencia:Escala do painel":100,"Aparencia:Usar mouse personalizado LKZ":true,"Iluminação:Brilho extra":false,"ESP:Espessura das linhas ESP":1,"Aimbot:Team check":true,"Aparencia:bind:Mostrar / ocultar janela":"Insert","Aimbot:bind:Atalho: Ativar Aimbot":"None","Ataque TP:Intervalo entre tentativas":600,"Aimbot:Distancia maxima":0,"Aparencia:Animacao do fundo":true,"Aparencia:bind:Atalho: Poeira no fundo":"None","Aparencia:Quantidade de particulas":24,"Aimbot:bind:Atalho: Mostrar circulo FOV":"None","ESP:ESP Name":true,"ESP:Identificar aliado e inimigo":true,"Aimbot:Raio do FOV":150,"Ataque TP:bind:Atalho: Ativar ataque TP":"None","Iluminação:Sempre de dia":false,"ESP:bind:Atalho: RGB nos elementos ESP":"None","ESP:Ignorar aliados no ESP":false,"Aparencia:bind:Atalho: Usar mouse personalizado LKZ":"None","Aimbot:bind:Atalho: Team check":"None","Aparencia:Tamanho do cursor LKZ V2":30,"ESP:bind:Atalho: ESP Line":"None","Aparencia:Tamanho do mouse LKZ":30,"ESP:ESP Vida":false}}
+{"count":60,"revision":46,"schema":2,"values":{"ESP:Transparencia do preenchimento":45,"ESP:bind:Atalho: ESP Skeleton":"None","ESP:RGB nos elementos ESP":true,"ESP:bind:Atalho: Ativar ESP RGB":"None","ESP:ESP Distancia":false,"Aimbot:Forca da mira":50,"Ataque TP:Duracao do clique direito":1,"ESP:bind:Atalho: ESP Distancia":"None","Aparencia:bind:Atalho: Animação de abertura":"None","Aparencia:Cursor LKZ habilitado V2":true,"ESP:bind:Atalho: ESP Name":"None","Ataque TP:Distancia do alvo":4,"Iluminação:Intensidade do brilho":40,"Iluminação:bind:Atalho: Brilho extra":"None","ESP:Velocidade RGB":12,"Aparencia:Animação de abertura":true,"Ataque TP:Ignorar aliados no TP":true,"Aparencia:bind:Atalho: Animacao do fundo":"None","Ataque TP:bind:Atalho: Ignorar aliados no TP":"None","ESP:ESP Skeleton":true,"ESP:bind:Atalho: ESP Vida":"None","Aparencia:Poeira no fundo":true,"ESP:ESP Line":false,"Aimbot:Mostrar circulo FOV":false,"Aparencia:Velocidade da animacao":100,"Aimbot:Ativar Aimbot":true,"Iluminação:bind:Atalho: Sempre de dia":"None","Aimbot:bind:Segurar para mirar":"MouseButton2","Aimbot:bind:Atalho: Identificar aliado e inimigo":"None","ESP:Opacidade geral do ESP":100,"TP Jogadores:Distancia atras do jogador":5,"Ataque TP:Ativar ataque TP":false,"ESP:Ativar ESP RGB":true,"ESP:bind:Atalho: Ignorar aliados no ESP":"None","Aparencia:Escala do painel":100,"Aparencia:Usar mouse personalizado LKZ":true,"Iluminação:Brilho extra":false,"ESP:Espessura das linhas ESP":1,"Aimbot:Team check":true,"Aparencia:bind:Mostrar / ocultar janela":"Insert","Aimbot:bind:Atalho: Ativar Aimbot":"None","Ataque TP:Intervalo entre tentativas":600,"Aimbot:Distancia maxima":0,"Aparencia:Animacao do fundo":true,"Aparencia:bind:Atalho: Poeira no fundo":"None","Aparencia:Quantidade de particulas":24,"Aimbot:bind:Atalho: Mostrar circulo FOV":"None","ESP:ESP Name":true,"ESP:Identificar aliado e inimigo":true,"Aimbot:Raio do FOV":150,"Ataque TP:bind:Atalho: Ativar ataque TP":"None","Iluminação:Sempre de dia":false,"ESP:bind:Atalho: RGB nos elementos ESP":"None","ESP:Ignorar aliados no ESP":false,"Aparencia:bind:Atalho: Usar mouse personalizado LKZ":"None","Aimbot:bind:Atalho: Team check":"None","Aparencia:Tamanho do cursor LKZ V2":30,"ESP:bind:Atalho: ESP Line":"None","Aparencia:Tamanho do mouse LKZ":30,"ESP:ESP Vida":false}}
 ]====]
+
 -- Orcamento de tempo reservado a decoracao. Nao limita a camera nem a posicao dos elementos.
 local perf = {menu=1/30, rgb=1/30, seconds=0, frames=0, streak=0, level=0}
+
 local function sampleFrame(dt)
     if dt <= 0 or dt > 0.5 then return end
     perf.seconds, perf.frames = perf.seconds + dt, perf.frames + 1
@@ -25,7 +27,9 @@ local function sampleFrame(dt)
     perf.menu = 1/(perf.level == 2 and 8 or (perf.level == 1 and 15 or 30))
     perf.rgb = 1/(perf.level == 2 and 10 or (perf.level == 1 and 18 or 30))
 end
+
 local OrionLib = {}
+
 local controlDescriptions = {
     ["Team check"] = "Universal: exclui aliados da selecao de mira quando o jogo usa Teams do Roblox. Jogadores neutros continuam elegiveis. Nao reconhece times personalizados.",
     ["Distancia maxima"] = "Universal: limita a distancia fisica dos alvos em studs. Zero desativa o limite.",
@@ -55,21 +59,28 @@ local controlDescriptions = {
     ["Salvar configuracoes agora"] = "Painel: grava as opcoes atuais no arquivo local do executor.",
     ["Encerrar painel"] = "Painel: remove a interface, os destaques e as conexoes ativas."
 }
+
 local HttpService = game:GetService("HttpService")
 local env = _G
+
 if type(getgenv) == "function" then
     local ok, result = pcall(getgenv)
     if ok and type(result) == "table" then env = result end
 end
+
 local function writeShared(key, value)
     return pcall(function() env[key] = value end)
 end
+
 local servicePlayers = game:GetService("Players")
+
 while not servicePlayers.LocalPlayer do
     servicePlayers:GetPropertyChangedSignal("LocalPlayer"):Wait()
 end
+
 local localGui = servicePlayers.LocalPlayer:WaitForChild("PlayerGui")
 local reported = {}
+
 local function issue(area, message)
     local now = os.clock()
     if reported[area] and now - reported[area] < 10 then return end
@@ -79,6 +90,7 @@ end
 
 -- Encerra a instancia anterior antes de carregar os dados.
 local previous = env.OrionPCController
+
 if type(previous) == "table" and type(previous.Destroy) == "function" then
     local ok, err = pcall(previous.Destroy)
     if not ok then warn("[LKZ Config] Instancia anterior: " .. tostring(err)) end
@@ -87,14 +99,22 @@ end
 -- Perfil persistente por conta Roblox. O UserId separa contas, mas o jogo
 -- (GameId/PlaceId) e o servidor nunca entram no caminho do arquivo.
 local accountId = tostring(servicePlayers.LocalPlayer.UserId)
+
 local paths = {
     "LKZ_User_" .. accountId .. "_Global_v4.json",
     "LKZ_User_" .. accountId .. "_Global_v4.backup.json"
 }
+
 -- Arquivos globais antigos: apenas a primeira conta que os reivindicar recebe a migracao.
-local oldPaths = {"LKZ_Global_v4.json", "LKZ_Global_v4.backup.json",
-    "LKZ_PC_Config_v2.json", "LKZ_PC_Config_v2.backup.json",
-    "LKZ/LKZ_PC_Config_v2.json", "LKZ/LKZ_PC_Config_v2.backup.json"}
+local oldPaths = {
+    "LKZ_Global_v4.json",
+    "LKZ_Global_v4.backup.json",
+    "LKZ_PC_Config_v2.json",
+    "LKZ_PC_Config_v2.backup.json",
+    "LKZ/LKZ_PC_Config_v2.json",
+    "LKZ/LKZ_PC_Config_v2.backup.json"
+}
+
 local migrationPath = "LKZ_Profile_v4_Migration.json"
 local cacheKey = "LKZ_Global_Preferences_v4_" .. accountId
 local preferences, revision, edits = {}, 0, {}
@@ -103,64 +123,93 @@ local saving, importing, queued = false, false, false
 local configSetters = {}
 local status, badge, tone = "Verificando perfil da conta...", "Lendo", "wait"
 local statusChanged = function() end
+
 local function setStatus(message, tag, kind)
     status, badge, tone = message, tag or "Pendente", kind or "wait"
     pcall(statusChanged, status, badge, tone)
 end
+
 local function validValues(values)
     if type(values) ~= "table" then return false end
     local count = 0
+
     for key, value in pairs(values) do
         count = count + 1
         if count > 1000 or type(key) ~= "string" or #key > 250 then return false end
+
         local kind = type(value)
         if kind ~= "boolean" and kind ~= "string" and kind ~= "number" then return false end
         if kind == "number" and (value ~= value or math.abs(value) == math.huge) then return false end
         if kind == "string" and #value > 500 then return false end
     end
+
     return true, count
 end
+
 local function validRecord(record)
     if type(record) ~= "table" or record.schema ~= 2 then return false end
     local n = record.revision
+
     if type(n) ~= "number" or n < 0 or n >= 1e12 or n%1 ~= 0 then return false end
+
     local ok, count = validValues(record.values)
     return ok and count > 0 and (record.count == nil or record.count == count)
 end
+
 local function sameValues(a,b)
-    for k,v in pairs(a) do if b[k] ~= v then return false end end
-    for k in pairs(b) do if a[k] == nil then return false end end
+    for k,v in pairs(a) do
+        if b[k] ~= v then return false end
+    end
+
+    for k in pairs(b) do
+        if a[k] == nil then return false end
+    end
+
     return true
 end
+
 local function decode(raw)
     if type(raw) ~= "string" or #raw > 200000 then return nil end
     if raw:sub(1,3) == "\239\187\191" then raw = raw:sub(4) end
+
     raw = raw:gsub("^%s+",""):gsub("%s+$","")
     if raw == "" then return nil end
-    local ok, result = pcall(function() return HttpService:JSONDecode(raw) end)
+
+    local ok, result = pcall(function()
+        return HttpService:JSONDecode(raw)
+    end)
+
     if ok then return result end
 end
+
 local function readJSON(path)
     if type(readfile) ~= "function" then return nil, "unavailable" end
+
     local ok, raw = pcall(readfile, path)
+
     if ok and type(raw) == "string" and raw ~= "" then
         local record = decode(raw)
         if record then return record, "read" end
         return nil, "broken"
     end
+
     if type(isfile) == "function" then
         local checked, exists = pcall(isfile, path)
         if not checked or exists then return nil, "blocked" end
     elseif ok and raw == "" then
         return nil, "broken"
     end
+
     return nil, "missing"
 end
+
 local function newest(files)
     local best, source
     local broken, blocked, matching = false, false, 0
+
     for _,path in ipairs(files) do
         local record, result = readJSON(path)
+
         if validRecord(record) then
             if not best or record.revision > best.revision then
                 best, source, matching = record, path, 1
@@ -173,52 +222,71 @@ local function newest(files)
             broken = true
         end
     end
+
     return best, source, blocked or (broken and not best), matching < #files
 end
+
 local function migrationOwner()
     if type(readfile) ~= "function" then return nil, false end
+
     local ok, raw = pcall(readfile, migrationPath)
+
     if ok and type(raw) == "string" and raw ~= "" then
         local marker = decode(raw)
+
         if type(marker) == "table" and marker.schema == 1 and type(marker.owner) == "string" then
             return marker.owner, true
         end
+
         return nil, false
     end
+
     if type(isfile) == "function" then
         local checked, exists = pcall(isfile, migrationPath)
         if checked and not exists then return nil, true end
     end
+
     return nil, false
 end
+
 local function claimLegacyProfile()
     local owner, readable = migrationOwner()
     if not readable or (owner ~= nil and owner ~= accountId) then return nil end
+
     local best, source, uncertain = newest(oldPaths)
     if not best or uncertain then return nil end
+
     if owner == nil then
         if type(writefile) ~= "function" then return nil end
+
         local payload = HttpService:JSONEncode({schema = 1, owner = accountId})
         local wrote = pcall(writefile, migrationPath, payload)
         local confirmed = migrationOwner()
+
         if not wrote or confirmed ~= accountId then return nil end
     end
+
     return best, source
 end
+
 local function localProfile()
     local best, source, uncertain, repair = newest(paths)
     if best or uncertain then return best, source, uncertain, repair end
+
     -- Migra o perfil global antigo uma unica vez e o associa a um UserId.
     -- Contas seguintes comecam com seu proprio perfil, sem herdar ajustes alheios.
     best, source = claimLegacyProfile()
     if best then return best, "migrado: " .. tostring(source), false, true end
+
     local legacy = readJSON("LKZ_PC_Config_v1.json")
     local owner, readable = migrationOwner()
+
     if readable and (owner == nil or owner == accountId) and validValues(legacy) and next(legacy) then
         if owner == nil and type(writefile) == "function" then
             local payload = HttpService:JSONEncode({schema = 1, owner = accountId})
             local wrote = pcall(writefile, migrationPath, payload)
             local confirmed = migrationOwner()
+
             if wrote and confirmed == accountId then
                 return {schema = 2, revision = 0, values = legacy}, "V1 migrado", false, true
             end
@@ -226,46 +294,66 @@ local function localProfile()
             return {schema = 2, revision = 0, values = legacy}, "V1 migrado", false, true
         end
     end
+
     local seed = decode(portableProfile)
     if validRecord(seed) then return seed, "perfil incorporado", false, true end
+
     return nil,nil,false,false
 end
+
 local selected, origin, uncertain, repair = localProfile()
+
 if selected then
     preferences, revision = table.clone(selected.values), selected.revision
     dirty = repair
 end
+
 -- Se uma escrita falhou, preservar somente as opcoes que o usuario realmente modificou.
 local cached = env[cacheKey]
+
 if validRecord(cached) then
     if not selected then
         preferences, revision = table.clone(cached.values), cached.revision
         origin, dirty = "memoria", true
     end
+
     if cached.dirty and validValues(cached.edits) and next(cached.edits) then
         for k,v in pairs(cached.edits) do
             preferences[k], edits[k] = v, v
         end
+
         revision = math.max(revision+1,cached.revision)
         dirty = true
     end
 end
+
 -- Aplica o novo preset uma unica vez tambem em instalacoes que ja tinham perfil.
 -- Depois da migracao, as alteracoes feitas pelo usuario continuam sendo salvas normalmente.
 local presetMarker = "LKZ:PresetPadrao_2026_12_19_aplicado"
+
 if preferences[presetMarker] ~= true then
     local preset = decode(portableProfile)
+
     if preset and validRecord(preset) then
         for key, value in pairs(preset.values) do
             preferences[key] = value
         end
+
         preferences[presetMarker] = true
         revision = revision + 1
         dirty = true
         edits = {}
-        writeShared(cacheKey,{schema=2, revision=revision, values=table.clone(preferences), dirty=true, edits={}})
+
+        writeShared(cacheKey,{
+            schema=2,
+            revision=revision,
+            values=table.clone(preferences),
+            dirty=true,
+            edits={}
+        })
     end
 end
+
 local function report()
     if type(readfile) ~= "function" or type(writefile) ~= "function" then
         setStatus("SOMENTE RAM | Sem arquivos locais. Exporte o perfil antes de sair.","Só RAM","error")
@@ -279,75 +367,117 @@ local function report()
         setStatus("Perfil novo nesta pasta. O primeiro ajuste será salvo automaticamente.","Novo","idle")
     end
 end
+
 report()
+
 local function updateCache()
-    writeShared(cacheKey,{schema=2, revision=revision, values=table.clone(preferences),
-        dirty=dirty, edits=table.clone(edits)})
+    writeShared(cacheKey,{
+        schema=2,
+        revision=revision,
+        values=table.clone(preferences),
+        dirty=dirty,
+        edits=table.clone(edits)
+    })
 end
+
 local function snapshot()
     local ok, count = validValues(preferences)
     assert(ok and count > 0, "Perfil invalido")
-    return {schema=2, revision=revision, values=table.clone(preferences), count=count}
+
+    return {
+        schema=2,
+        revision=revision,
+        values=table.clone(preferences),
+        count=count
+    }
 end
+
 local function exportConfig()
     return HttpService:JSONEncode(snapshot())
 end
+
 local function applyValues(values,preserveEdits)
     importing=true
     local applied=0
+
     for key,value in pairs(values) do
         local setter=configSetters[key]
+
         if setter and type(value)==type(preferences[key]) and (not preserveEdits or edits[key]==nil) then
             local ok,accepted=pcall(setter,value)
             if ok and accepted~=false then applied=applied+1 end
         end
     end
+
     importing=false
     return applied
 end
+
 local function recover(record, source)
     if not record then return end
     if selected and record.revision <= selected.revision then return end
+
     local pending = next(edits) ~= nil
     applyValues(record.values,true)
+
     selected,origin = record,source
     revision = math.max(revision,record.revision+(pending and 1 or 0))
     dirty = pending or source ~= paths[1]
+
     updateCache()
 end
+
 local function writeVerified(path, payload, expected)
     local ok = pcall(writefile,path,payload)
     if not ok then return false end
+
     local result = readJSON(path)
-    return validRecord(result) and result.revision==expected.revision
+
+    return validRecord(result)
+        and result.revision==expected.revision
         and sameValues(result.values,expected.values)
 end
+
 local function commit()
     local disk,source,blocked = newest(paths)
-    if not disk and not selected and not blocked then disk,source,blocked=localProfile() end
+
+    if not disk and not selected and not blocked then
+        disk,source,blocked=localProfile()
+    end
+
     uncertain=blocked
+
     if blocked then
         setStatus("LEITURA FALHOU | Arquivo protegido. Exporte o perfil se o aviso continuar.","Verificar","error")
         return false
     end
+
     recover(disk,source)
+
     local data=snapshot()
     local payload=HttpService:JSONEncode(data)
+
     assert(#payload<=200000 and validRecord(data),"Perfil invalido")
+
     -- A melhor copia permanece intacta ate validar a outra, inclusive os valores false e zero.
     local first=source==paths[2] and paths[1] or paths[2]
     local second=first==paths[1] and paths[2] or paths[1]
+
     local a=writeVerified(first,payload,data)
     local b=false
+
     if a or not disk or (source~=paths[1] and source~=paths[2]) then
         b=writeVerified(second,payload,data)
     end
+
     if not a and not b then
         setStatus("GRAVAÇÃO PENDENTE | Sem confirmação em disco. Exporte o perfil antes de sair.","Só RAM","error")
         return false
     end
+
     selected,origin,repair=data,b and second or first,not (a and b)
     dirty=revision~=data.revision
+
     if dirty then
         queued=true
         setStatus("PENDENTE | Salvando mudanças mais recentes.")
@@ -356,75 +486,105 @@ local function commit()
         local detail=repair and "1 cópia confirmada. Backup pendente." or "2 cópias confirmadas."
         setStatus("CONTA SALVA | Revisão "..revision.." | "..detail,"Salvo #"..revision,"ok")
     end
+
     return true
 end
+
 local function saveNow(force)
     if closed or importing or not ready then return false end
     if saving then queued=true return false end
     if not dirty and not force then return true end
+
     if type(readfile)~="function" or type(writefile)~="function" then
         updateCache()
         report()
         return false
     end
+
     saving=true
     local done, rounds=false,0
+
     repeat
         queued=false
         rounds=rounds+1
+
         local ok, success=pcall(commit)
+
         if not ok then
             issue("perfil",success)
             setStatus("ERRO LOCAL | Não foi possível confirmar o arquivo. Nova tentativa automática.","Só RAM","error")
         end
-        if not ok or not success then dirty=true break end
+
+        if not ok or not success then
+            dirty=true
+            break
+        end
+
         done=not dirty
     until not queued or not dirty or rounds>=3
+
     saving=false
     updateCache()
+
     return done and not dirty
 end
+
 -- Historico local dos ajustes feitos no painel. Um arrasto ocupa uma unica posicao.
 local history, undoing = {}, false
+
 local function noteChange(key, before, value, gesture)
     if undoing or before==nil or before==value or not ready or importing or closed then return end
+
     local last=history[#history]
+
     if gesture and last and last.gesture==gesture and last.key==key then
         last.after=value
         if last.before==value then table.remove(history) end
         return
     end
+
     if #history>=30 then table.remove(history,1) end
     history[#history+1]={key=key,before=before,after=value,gesture=gesture}
 end
+
 local function undoChange()
     local message="Nenhum ajuste para desfazer."
+
     while #history>0 do
         local change=table.remove(history)
         local setter=configSetters[change.key]
+
         if setter and preferences[change.key]==change.after then
             undoing=true
             local ok,accepted=pcall(setter,change.before)
             undoing=false
+
             if ok and accepted~=false then
                 message="Desfeito • "..change.key:gsub(":bind:"," / "):gsub(":"," / ")
             else
                 message="Não foi possível desfazer esse ajuste."
             end
+
             break
         end
     end
+
     OrionLib:MakeNotification({Content=message,Time=2})
 end
+
 local function remember(key, value, deferWrite, gesture)
     if closed or preferences[key] == value then return end
+
     noteChange(key,preferences[key],value,gesture)
     preferences[key]=value
+
     if not ready or importing then return end
+
     edits[key]=value
     revision=revision+1
     dirty=true
     updateCache()
+
     if not deferWrite then
         -- O estado ja foi aplicado. Confirmar no disco ainda neste evento.
         saveNow()
@@ -432,46 +592,68 @@ local function remember(key, value, deferWrite, gesture)
         -- Durante arrastos evita gravar por quadro. A soltura sempre descarrega a fila.
         scheduled=true
         setStatus("PENDENTE | Ajustando valor. Salvo ao soltar a barra.")
+
         task.delay(0.2,function()
             scheduled=false
             if not closed and dirty then saveNow() end
         end)
     end
 end
+
 local function flushProfile()
     if ready and not closed and dirty then saveNow() end
 end
+
 local function finishConfig()
     if closed then return end
     flushProfile()
     closed=true
 end
+
 local function importConfig(raw)
     local record = decode(raw)
-    if not validRecord(record) then return false, "Perfil LKZ invalido." end
+
+    if not validRecord(record) then
+        return false, "Perfil LKZ invalido."
+    end
+
     local applied = applyValues(record.values, false)
     if applied == 0 then return false, "Nenhum ajuste reconhecido." end
+
     table.clear(history)
+
     for key in pairs(record.values) do
         if configSetters[key] then edits[key] = preferences[key] end
     end
+
     revision = revision + 1
     dirty = true
     updateCache()
+
     local persisted = saveNow(true)
+
     return true, tostring(applied) .. " ajuste(s) aplicados. " .. (persisted and "Perfil salvo." or "Gravacao pendente.")
 end
+
 local function retryProfile()
     if closed or not ready or saving or importing then return end
-    if dirty or repair then saveNow(repair) return end
+
+    if dirty or repair then
+        saveNow(repair)
+        return
+    end
+
     if not selected then
         local record,source,blocked,mirror=localProfile()
         uncertain=blocked
+
         if record then
             recover(record,source)
             repair=mirror
+
             if dirty or repair then saveNow(true) end
         end
+
         report()
     end
 end
@@ -487,6 +669,18 @@ do
     local bindingCapture = nil
     local notice
 
+    -- ============================================================
+    -- LKZ ADD-ON: ESTADO DA ANIMACAO DO PAINEL E DO MOUSE
+    -- ============================================================
+
+    local panelCanvas = nil
+    local panelShown = false
+    local panelTargetVisible = false
+    local panelMouseSnapshot = nil
+    local panelTween = nil
+    local panelRenderStepName = "LKZ_PanelMouseUnlock_" .. accountId
+    local panelRenderBound = false
+
     -- Cursor LKZ independente: nao altera a janela nem os elementos existentes.
     local cursorAsset = "rbxassetid://125726984272506"
     local cursorEnabled, cursorSize = true, 30
@@ -494,25 +688,36 @@ do
     local originalMouseIconEnabled = nil
     local cursorAuraEnabled, lastAuraPosition, lastAuraTime = true, nil, 0
     local activeAuraParticles = {}
+
     -- Textura suave de fumaca (exemplo de particula documentado pelo Roblox).
     local auraSmokeTexture = "rbxassetid://3845808160"
     local auraParticleLimit = 20
     local auraSpawnInterval = 0.032
     local auraLifetime = 0.46
+
+    -- LKZ ADD-ON: reduz o custo da aura para aliviar a atualizacao do cursor.
+    -- O efeito permanece ativo, mas trabalha com menos particulas simultaneas.
+    auraParticleLimit = 10
+    auraSpawnInterval = 0.055
+    auraLifetime = 0.36
+
     local function refreshCustomCursor()
         -- Respeita o modo de mouse do jogo: em FPS, LockCenter/LockCurrentPosition
         -- significa que o jogo controla o cursor e o LKZ deve desaparecer.
         local behavior = UIS.MouseBehavior
         local gameHasLockedMouse = behavior == Enum.MouseBehavior.LockCenter
             or behavior == Enum.MouseBehavior.LockCurrentPosition
+
         local active = cursorEnabled and not gameHasLockedMouse
             and cursorImage ~= nil and cursorGui ~= nil
+
         if cursorGui then cursorGui.Enabled = active end
 
         if active then
             if originalMouseIconEnabled == nil then
                 originalMouseIconEnabled = UIS.MouseIconEnabled
             end
+
             -- Oculta o cursor nativo somente enquanto o LKZ substitui o ponteiro.
             pcall(function() UIS.MouseIconEnabled = false end)
         elseif gameHasLockedMouse then
@@ -524,63 +729,176 @@ do
             originalMouseIconEnabled = nil
         end
     end
+
+    -- LKZ ADD-ON: atualizacao otimizada e compatibilidade com o painel aberto.
+    -- Evita escritas repetidas em MouseIconEnabled e mantem o cursor visivel
+    -- quando o usuario desativa o cursor LKZ mas continua com o painel aberto.
+    refreshCustomCursor = function()
+        local behavior = UIS.MouseBehavior
+
+        if panelShown and behavior ~= Enum.MouseBehavior.Default then
+            pcall(function()
+                UIS.MouseBehavior = Enum.MouseBehavior.Default
+            end)
+
+            behavior = UIS.MouseBehavior
+        end
+
+        local gameHasLockedMouse = behavior == Enum.MouseBehavior.LockCenter
+            or behavior == Enum.MouseBehavior.LockCurrentPosition
+
+        local active = cursorEnabled
+            and not gameHasLockedMouse
+            and cursorImage ~= nil
+            and cursorGui ~= nil
+
+        if cursorGui and cursorGui.Enabled ~= active then
+            cursorGui.Enabled = active
+        end
+
+        if active then
+            if originalMouseIconEnabled == nil then
+                originalMouseIconEnabled = UIS.MouseIconEnabled
+            end
+
+            if UIS.MouseIconEnabled then
+                pcall(function()
+                    UIS.MouseIconEnabled = false
+                end)
+            end
+
+        elseif panelShown then
+            if UIS.MouseIconEnabled == false then
+                pcall(function()
+                    UIS.MouseIconEnabled = true
+                end)
+            end
+
+        elseif gameHasLockedMouse then
+            originalMouseIconEnabled = nil
+
+        elseif originalMouseIconEnabled ~= nil then
+            local restore = originalMouseIconEnabled
+            originalMouseIconEnabled = nil
+
+            if UIS.MouseIconEnabled ~= restore then
+                pcall(function()
+                    UIS.MouseIconEnabled = restore
+                end)
+            end
+        end
+    end
+
     local function stopCustomCursor()
         cursorEnabled = false
         refreshCustomCursor()
-        if cursorGui then cursorGui:Destroy() cursorGui = nil cursorImage = nil end
+
+        if cursorGui then
+            cursorGui:Destroy()
+            cursorGui = nil
+            cursorImage = nil
+        end
+
         table.clear(activeAuraParticles)
+
         if originalMouseIconEnabled ~= nil then
-            pcall(function() UIS.MouseIconEnabled = originalMouseIconEnabled end)
+            pcall(function()
+                UIS.MouseIconEnabled = originalMouseIconEnabled
+            end)
+
             originalMouseIconEnabled = nil
         end
     end
+
     local function on(signal, fn)
         local c = signal:Connect(fn)
         table.insert(listeners, c)
         return c
     end
+
     local function make(class, properties, parent)
         local instance = Instance.new(class)
-        for k, v in pairs(properties) do instance[k] = v end
+
+        for k, v in pairs(properties) do
+            instance[k] = v
+        end
+
         instance.Parent = parent
         return instance
     end
+
     local function round(object, radius)
         make("UICorner", {CornerRadius = UDim.new(0, radius or 6)}, object)
     end
+
     local function text(parent, value, size)
-        return make("TextLabel", {BackgroundTransparency = 1, Text = value,
-            TextColor3 = Color3.new(1,1,1), Font = Enum.Font.GothamMedium,
-            TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left,
-            Size = size or UDim2.new(1,-16,1,0), Position = UDim2.fromOffset(8,0)}, parent)
+        return make("TextLabel", {
+            BackgroundTransparency = 1,
+            Text = value,
+            TextColor3 = Color3.new(1,1,1),
+            Font = Enum.Font.GothamMedium,
+            TextSize = 14,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            Size = size or UDim2.new(1,-16,1,0),
+            Position = UDim2.fromOffset(8,0)
+        }, parent)
     end
+
     -- Elementos vetoriais do painel. Todas as medidas usam a mesma escala da janela.
     local rgb, px, center = Color3.fromRGB, UDim2.fromOffset, Vector2.new(.5,.5)
     local white, ruby = rgb(255,255,255), rgb(255,31,57)
+
     local function tint(parent,angle,colors,opacity)
         local args={Rotation=angle}
+
         if colors then
             local keys={}
-            for i,k in ipairs(colors) do keys[i]=ColorSequenceKeypoint.new(k[1],rgb(k[2],k[3],k[4])) end
+
+            for i,k in ipairs(colors) do
+                keys[i]=ColorSequenceKeypoint.new(k[1],rgb(k[2],k[3],k[4]))
+            end
+
             args.Color=ColorSequence.new(keys)
         end
+
         if opacity then
             local keys={}
-            for i,k in ipairs(opacity) do keys[i]=NumberSequenceKeypoint.new(k[1],k[2]) end
+
+            for i,k in ipairs(opacity) do
+                keys[i]=NumberSequenceKeypoint.new(k[1],k[2])
+            end
+
             args.Transparency=NumberSequence.new(keys)
         end
+
         return make("UIGradient",args,parent)
     end
+
     local function edge(parent,color,alpha,width)
-        return make("UIStroke",{ApplyStrokeMode=Enum.ApplyStrokeMode.Border,Color=color,
-            Thickness=width or 1,Transparency=alpha or 0},parent)
+        return make("UIStroke",{
+            ApplyStrokeMode=Enum.ApplyStrokeMode.Border,
+            Color=color,
+            Thickness=width or 1,
+            Transparency=alpha or 0
+        },parent)
     end
+
     local function slab(parent,name,x,y,w,h,color,alpha,z,radius)
-        local f=make("Frame",{Name=name,Size=px(w,h),Position=px(x,y),BorderSizePixel=0,
-            BackgroundColor3=color,BackgroundTransparency=alpha,Active=false,ZIndex=z or 1},parent)
+        local f=make("Frame",{
+            Name=name,
+            Size=px(w,h),
+            Position=px(x,y),
+            BorderSizePixel=0,
+            BackgroundColor3=color,
+            BackgroundTransparency=alpha,
+            Active=false,
+            ZIndex=z or 1
+        },parent)
+
         if radius then round(f,radius) end
         return f
     end
+
     local function captionAt(parent,value,x,y,w,h,size,bold,color)
         local label=text(parent,value,px(w,h))
         label.Position=px(x,y)
@@ -590,469 +908,952 @@ do
         label.ZIndex=4
         return label
     end
+
     local function stroke(parent,x1,y1,x2,y2,width,color)
         local dx,dy=x2-x1,y2-y1
-        local line=slab(parent,"Line",(x1+x2)/2,(y1+y2)/2,math.sqrt(dx*dx+dy*dy)+.7,width,color,0,1)
+
+        local line=slab(
+            parent,
+            "Line",
+            (x1+x2)/2,
+            (y1+y2)/2,
+            math.sqrt(dx*dx+dy*dy)+.7,
+            width,
+            color,
+            0,
+            1
+        )
+
         line.AnchorPoint=center
         line.Rotation=math.deg(math.atan2(dy,dx))
         return line
     end
+
     local function symbol(parent,kind,x,y,color)
         local icon=slab(parent,"Icon",x,y,18,18,white,1,4)
-        local function line(a,b,c,d,w) stroke(icon,a,b,c,d,w or 1.6,color) end
+
+        local function line(a,b,c,d,w)
+            stroke(icon,a,b,c,d,w or 1.6,color)
+        end
+
         local function dot(a,b,d,ring)
             local o=slab(icon,"Disc",a,b,d,d,color,ring and 1 or 0,1,d)
             o.AnchorPoint=center
+
             if ring then edge(o,color,0,1.5) end
         end
+
         if kind=="Inicio" then
-            line(1,8,9,1) line(9,1,17,8) line(3,7,3,16) line(15,7,15,16)
-            line(3,16,7,16) line(11,16,15,16) line(7,16,7,11) line(11,16,11,11) line(7,11,11,11)
+            line(1,8,9,1)
+            line(9,1,17,8)
+            line(3,7,3,16)
+            line(15,7,15,16)
+            line(3,16,7,16)
+            line(11,16,15,16)
+            line(7,16,7,11)
+            line(11,16,11,11)
+            line(7,11,11,11)
+
         elseif kind=="ESP" then
             for _,s in ipairs({-1,1}) do
-                line(0,9,4,9+s*4) line(4,9+s*4,9,9+s*5) line(9,9+s*5,14,9+s*4) line(14,9+s*4,18,9)
+                line(0,9,4,9+s*4)
+                line(4,9+s*4,9,9+s*5)
+                line(9,9+s*5,14,9+s*4)
+                line(14,9+s*4,18,9)
             end
+
             dot(9,9,5)
+
         elseif kind=="Aimbot" then
-            dot(9,9,13,true) dot(9,9,3) line(9,0,9,5) line(9,13,9,18) line(0,9,5,9) line(13,9,18,9)
+            dot(9,9,13,true)
+            dot(9,9,3)
+            line(9,0,9,5)
+            line(9,13,9,18)
+            line(0,9,5,9)
+            line(13,9,18,9)
+
         elseif kind=="TP Jogadores" then
-            dot(7,5,6,true) line(1,16,2,13) line(2,13,5,11) line(5,11,9,11) line(9,11,12,13)
-            line(12,13,13,16) line(13,3,15,5) line(15,5,13,8) line(14,11,17,14) line(17,14,17,16)
+            dot(7,5,6,true)
+            line(1,16,2,13)
+            line(2,13,5,11)
+            line(5,11,9,11)
+            line(9,11,12,13)
+            line(12,13,13,16)
+            line(13,3,15,5)
+            line(15,5,13,8)
+            line(14,11,17,14)
+            line(17,14,17,16)
+
         elseif kind=="Configuracoes" then
             for i,a in ipairs({6,12,7}) do
                 local b=i*6-3
-                line(1,b,a-2,b) line(a+2,b,17,b) dot(a,b,4,true)
+                line(1,b,a-2,b)
+                line(a+2,b,17,b)
+                dot(a,b,4,true)
             end
+
         elseif kind=="Aparencia" then
-            line(1,6,9,1) line(9,1,17,6) line(1,6,9,11) line(9,11,17,6)
-            line(1,11,9,16) line(9,16,17,11)
+            line(1,6,9,1)
+            line(9,1,17,6)
+            line(1,6,9,11)
+            line(9,11,17,6)
+            line(1,11,9,16)
+            line(9,16,17,11)
+
         elseif kind=="Iluminação" then
             dot(9,9,8,true)
+
             for i=1,8 do
                 local a=i*math.pi/4
                 local u,v=math.cos(a),math.sin(a)
                 line(9+u*7,9+v*7,9+u*9,9+v*9)
             end
+
         elseif kind=="Find" then
-            dot(7,7,10,true) line(11,11,16,16,2)
+            dot(7,7,10,true)
+            line(11,11,16,16)
+
         elseif kind=="Undo" then
-            line(2,7,7,2) line(2,7,7,12) line(2,7,12,7) line(12,7,15,9) line(15,9,16,14)
+            line(2,7,7,2)
+            line(2,7,7,12)
+            line(2,7,12,7)
+            line(12,7,15,9)
+            line(15,9,16,14)
+
         elseif kind=="Close" then
-            line(4,4,14,14,2) line(4,14,14,4,2)
+            line(4,4,14,14,2)
+            line(4,14,14,4,2)
+
         elseif kind=="Info" then
-            dot(9,9,15,true) dot(9,5,2) line(9,9,9,13,2)
+            dot(9,9,15,true)
+            dot(9,5,2)
+            line(9,9,9,13,2)
+
         elseif kind=="Check" then
-            line(2,3,9,1) line(9,1,16,3) line(2,3,3,12) line(16,3,15,12)
-            line(3,12,9,17) line(15,12,9,17) line(6,9,8,11) line(8,11,12,7)
+            line(2,3,9,1)
+            line(9,1,16,3)
+            line(2,3,3,12)
+            line(16,3,15,12)
+            line(3,12,9,17)
+            line(15,12,9,17)
+            line(6,9,8,11)
+            line(8,11,12,7)
         end
+
         return icon
     end
+
     local soft={{0,1},{.22,.78},{.5,0},{.78,.78},{1,1}}
+
     local function wordmark(parent)
         local face
+
         pcall(function()
             local base=Font.fromEnum(Enum.Font.GothamBlack)
             face=Font.new(base.Family,base.Weight,Enum.FontStyle.Italic)
         end)
+
         local function letters(name,y,z,color)
             local g=captionAt(parent,"LKZ",8,y,92,48,37,true,color)
             g.TextXAlignment=Enum.TextXAlignment.Center
             g.Name=name
             g.ZIndex=z
-            pcall(function() g.Font=Enum.Font.GothamBlack end)
-            if face then pcall(function() g.FontFace=face end) end
+
+            pcall(function()
+                g.Font=Enum.Font.GothamBlack
+            end)
+
+            if face then
+                pcall(function()
+                    g.FontFace=face
+                end)
+            end
+
             return g
         end
+
         local halo=letters("Halo",9,1,ruby)
         halo.TextTransparency=.5
-        local bloom=make("UIStroke",{Thickness=4.5,Color=ruby,Transparency=.88},halo)
+
+        local bloom=make("UIStroke",{
+            Thickness=4.5,
+            Color=ruby,
+            Transparency=.88
+        },halo)
+
         letters("Shadow",10,2,rgb(99,2,15))
+
         local metal=letters("Crimson",8,3,white)
-        tint(metal,87,{{0,149,0,21},{.17,255,72,75},{.22,255,202,179},{.33,255,87,81},
-            {.48,255,32,45},{.51,158,0,24},{.69,229,4,37},{.79,255,90,75},{1,127,0,21}})
-        make("UIStroke",{Color=rgb(255,96,86),Thickness=.75,Transparency=.22},metal)
+
+        tint(metal,87,{
+            {0,149,0,21},
+            {.17,255,72,75},
+            {.22,255,202,179},
+            {.33,255,87,81},
+            {.48,255,32,45},
+            {.51,158,0,24},
+            {.69,229,4,37},
+            {.79,255,90,75},
+            {1,127,0,21}
+        })
+
+        make("UIStroke",{
+            Color=rgb(255,96,86),
+            Thickness=.75,
+            Transparency=.22
+        },metal)
+
         local glint=letters("Specular",8,4,rgb(255,248,225))
-        local scan=tint(glint,19,nil,{{0,1},{.32,1},{.45,.7},{.5,.02},{.535,.3},{.66,1},{1,1}})
+
+        local scan=tint(glint,19,nil,{
+            {0,1},
+            {.32,1},
+            {.45,.7},
+            {.5,.02},
+            {.535,.3},
+            {.66,1},
+            {1,1}
+        })
+
         for i=0,1 do
             local l=stroke(parent,101+i*5,41,107+i*5,23,2,ruby)
             l.BackgroundTransparency=i*.5
         end
+
         captionAt(parent,"PAINEL",121,19,68,26,15,true,rgb(255,241,240))
+
         local tag=slab(parent,"Platform",188,22,28,20,rgb(118,12,29),.44,3,5)
         edge(tag,rgb(255,79,88),.52)
+
         local name=captionAt(tag,"PC",0,0,28,20,11,true,rgb(255,148,147))
         name.TextXAlignment=Enum.TextXAlignment.Center
+
         return function(t)
             bloom.Transparency=.87+.045*math.cos(2.4*t)
             scan.Offset=Vector2.new(-1+2*math.min(1,((t+.12)%4.8)/1.18),0)
         end
     end
+
     -- Cada fita tem um corte transversal de luz fixo. Os trechos compartilham as pontas
     -- da curva, mantendo o reflexo e os filamentos juntos quando a onda muda de forma.
     local function flow(layer,base,rim,shine,runner)
         local sin,cos=math.sin,math.cos
+
         -- Usar escala evita arredondar os movimentos lentos ao pixel no UDim.Offset.
-        local function point(x,y) return UDim2.fromScale(x/664,y/436) end
+        local function point(x,y)
+            return UDim2.fromScale(x/664,y/436)
+        end
+
         local draws={}
-        local plume={{0,1},{.15,.97},{.34,.83},{.45,.6},{.485,.35},{.497,.05},{.51,.2},
-            {.54,.54},{.6,.75},{.72,.91},{1,1}}
-        local thread={{0,1},{.28,1},{.31,.54},{.345,1},{.45,1},{.49,.4},{.52,.06},{.565,1},
-            {.74,1},{.78,.69},{.81,1},{1,1}}
-        local scarlet={{0,125,0,22},{.36,247,0,29},{.47,255,26,37},{.5,255,174,128},
-            {.531,255,41,42},{.69,228,1,26},{1,95,0,19}}
+
+        local plume={
+            {0,1},
+            {.15,.97},
+            {.34,.83},
+            {.45,.6},
+            {.485,.35},
+            {.497,.05},
+            {.51,.2},
+            {.54,.54},
+            {.6,.75},
+            {.72,.91},
+            {1,1}
+        }
+
+        local thread={
+            {0,1},
+            {.28,1},
+            {.31,.54},
+            {.345,1},
+            {.45,1},
+            {.49,.4},
+            {.52,.06},
+            {.565,1},
+            {.74,1},
+            {.78,.69},
+            {.81,1},
+            {1,1}
+        }
+
+        local scarlet={
+            {0,125,0,22},
+            {.36,247,0,29},
+            {.47,255,26,37},
+            {.5,255,174,128},
+            {.531,255,41,42},
+            {.69,228,1,26},
+            {1,95,0,19}
+        }
+
         local function path(u,t,k)
             if k==0 then
                 return 82+38*sin(u*5.5+t*.59)+14*cos(u*9-t*.8)
             end
+
             local a=374+27*sin(6.4*u-t*.86)+10*sin(10*u+t*.68)-64*u^5-25*(1-u)^6
             local b=373+28*cos(5.1*u+t*.75)+11*sin(9*u-t*.59)-45*u^4-33*(1-u)^6
+
             if k==1 then return a end
             if k==2 then return b end
             if k==3 then return a-10-11*sin(8*u-t*.91) end
             if k==4 then return b+8+9*cos(8*u+t*.73) end
+
             return a*.52+b*.48+22*cos(u*5-t*1.13)
         end
+
         local function ribbon(k,n,thick,alpha,z)
             local cells={}
             local dx=674/n
+
             for j=1,n do
                 local part=slab(layer,"Arc"..k,0,0,dx,thick,white,alpha,z)
                 part.AnchorPoint=center
                 tint(part,90,scarlet,thick>=22 and plume or thread)
                 cells[j]=part
             end
+
             draws[#draws+1]=function(t)
                 local y=path(0,t,k)
+
                 for j,part in ipairs(cells) do
                     local v=path(j/n,t,k)
                     local dy=v-y
+
                     part.Position=point(-5+(j-.5)*dx,(v+y)/2)
                     part.Size=point(math.sqrt(dx*dx+dy*dy)+.26,thick)
                     part.Rotation=math.deg(math.atan2(dy,dx))
+
                     y=v
                 end
             end
         end
+
         ribbon(0,23,24,.72,1)
         ribbon(2,26,26,.22,2)
         ribbon(1,30,32,.04,3)
         ribbon(3,30,21,.21,4)
         ribbon(4,27,16,.34,4)
         ribbon(5,27,18,.45,4)
+
         -- Reflexos que percorrem a curva com velocidades diferentes.
         local auras={}
+
         for i=1,3 do
             local aura=slab(layer,"Aura",0,0,0,0,white,1,1)
+
             for j=1,7 do
                 local w,h=291-j*23,107-j*14
                 local band=slab(aura,"Falloff",-w/2,-h/2,w,h,rgb(255,1,26),.936,1,60)
                 tint(band,0,nil,soft)
             end
+
             auras[i]=aura
         end
+
         local sparks={}
+
         for i=1,4 do
             local flare=slab(layer,"Flare",0,0,56,2,rgb(255,221,195),0,5)
             flare.AnchorPoint=center
             tint(flare,0,nil,soft)
+
             local head=slab(flare,"Spark",26,-1,4,4,rgb(255,249,213),0,2,4)
             local glow=edge(head,ruby,.6,3)
+
             sparks[i]={flare,head,glow}
         end
+
         local dust={}
+
         for i=1,32 do
             local size=i%4==1 and 2 or 1
-            local dot=slab(layer,"Dust",0,0,size,size,i%3==0 and rgb(255,154,118) or rgb(255,54,62),1,6)
+
+            local dot=slab(
+                layer,
+                "Dust",
+                0,
+                0,
+                size,
+                size,
+                i%3==0 and rgb(255,154,118) or rgb(255,54,62),
+                1,
+                6
+            )
+
             dot.Rotation=45
+
             if size==2 then edge(dot,ruby,.83,1) end
             dust[i]=dot
         end
+
         local function draw(t,amount)
             base.Offset=Vector2.new(.08*sin(.55*t),.048*cos(.48*t))
             rim.Rotation=26+32*sin(.71*t)
             runner.Offset=Vector2.new(1.65*((t*.23)%1)-.82,0)
             shine(t)
-            for _,fn in ipairs(draws) do fn(t) end
+
+            for _,fn in ipairs(draws) do
+                fn(t)
+            end
+
             for i,aura in ipairs(auras) do
                 local u=.19+.31*(i-1)+.109*sin(.87*t+i*4)
                 local k=i==3 and 1 or i
+
                 aura.Position=point(-5+674*u,math.min(383,path(u,t,k)))
                 aura.Rotation=math.deg(math.atan((path(u+.01,t,k)-path(u-.01,t,k))/13.48))
             end
+
             for i,group in ipairs(sparks) do
                 local u=(t*(.105+.027*i)+.243*i)%1
                 local k=i==4 and 0 or i
                 local slope=(path(u+.001,t,k)-path(u-.001,t,k))/1.348
                 local p=group[1]
+
                 p.Position=point(-5+674*u,path(u,t,k))
                 p.Rotation=math.deg(math.atan(slope))
+
                 local a=math.min(1,u*10,(1-u)*10)*(.66+.28*sin(t*3+i))*(k==0 and .36 or 1)
+
                 p.BackgroundTransparency=1-a
                 group[2].BackgroundTransparency=1-a
                 group[3].Transparency=1-a*.54
             end
+
             for i,dot in ipairs(dust) do
                 local active=i<=amount
-                if dot.Visible~=active then dot.Visible=active end
+
+                if dot.Visible~=active then
+                    dot.Visible=active
+                end
+
                 if active then
                     local u=(i*.618034)%1
                     local s=(i*.3721+t*(.046+.009*(i%7)))%1
-                    dot.Position=point(24+616*u+13*sin(4*i+t*.84),409-((i%3==0) and 344 or 117)*s)
+
+                    dot.Position=point(
+                        24+616*u+13*sin(4*i+t*.84),
+                        409-((i%3==0) and 344 or 117)*s
+                    )
+
                     dot.BackgroundTransparency=1-math.min(1,s*5,(1-s)*4)*(.64+.27*sin(t*2.7+i))
                 end
             end
         end
+
         local elapsed,budget,last,previous=0,0,nil,nil
+
         local function step(dt)
             if not window.Visible or not root.Enabled or not layer.Visible then return end
-            if animationEnabled then elapsed=elapsed+math.min(dt,.1)*animationSpeed end
+
+            if animationEnabled then
+                elapsed=elapsed+math.min(dt,.1)*animationSpeed
+            end
+
             budget=budget+dt
             if budget<perf.menu then return end
+
             budget=budget%perf.menu
+
             local amount=dustEnabled and dustAmount or 0
             if elapsed==last and amount==previous then return end
+
             last,previous=elapsed,amount
             draw(elapsed,amount)
         end
+
         draw(0,0)
         on(game:GetService("RunService").Heartbeat,step)
     end
+
     local function button(parent, value, size, position)
-        local b = make("TextButton", {Text = value, Size = size, Position = position or UDim2.new(),
-            BackgroundColor3 = Color3.new(1,1,1), BorderSizePixel = 0,
-            TextColor3 = Color3.new(1,1,1), Font = Enum.Font.GothamMedium,
-            TextSize = 14, AutoButtonColor = true}, parent)
+        local b = make("TextButton", {
+            Text = value,
+            Size = size,
+            Position = position or UDim2.new(),
+            BackgroundColor3 = Color3.new(1,1,1),
+            BorderSizePixel = 0,
+            TextColor3 = Color3.new(1,1,1),
+            Font = Enum.Font.GothamMedium,
+            TextSize = 14,
+            AutoButtonColor = true
+        }, parent)
+
         round(b,8)
-        local wash=tint(b,25,{{0,46,27,37},{.45,32,21,29},{1,27,16,24}})
+
+        local wash=tint(b,25,{
+            {0,46,27,37},
+            {.45,32,21,29},
+            {1,27,16,24}
+        })
+
         -- O gradiente afeta o desenho do TextButton, mas nao o texto deste filho.
         b.TextTransparency = 1
-        local caption = make("TextLabel", {Name = "ReadableCaption", BackgroundTransparency = 1,
-            Size = UDim2.new(1,-12,1,0), Position = UDim2.fromOffset(6,0),
-            Text = b.Text, TextColor3 = Color3.new(1,1,1), Font = Enum.Font.GothamMedium,
-            TextSize = 14, TextWrapped = true, TextStrokeColor3 = Color3.new(0,0,0),
-            TextStrokeTransparency = 1, Active = false, ZIndex = b.ZIndex + 1}, b)
-        on(b:GetPropertyChangedSignal("Text"), function() caption.Text = b.Text end)
+
+        local caption = make("TextLabel", {
+            Name = "ReadableCaption",
+            BackgroundTransparency = 1,
+            Size = UDim2.new(1,-12,1,0),
+            Position = UDim2.fromOffset(6,0),
+            Text = b.Text,
+            TextColor3 = Color3.new(1,1,1),
+            Font = Enum.Font.GothamMedium,
+            TextSize = 14,
+            TextWrapped = true,
+            TextStrokeColor3 = Color3.new(0,0,0),
+            TextStrokeTransparency = 1,
+            Active = false,
+            ZIndex = b.ZIndex + 1
+        }, b)
+
+        on(b:GetPropertyChangedSignal("Text"), function()
+            caption.Text = b.Text
+        end)
+
         on(b:GetPropertyChangedSignal("Font"), function()
             caption.Font = b.Font == Enum.Font.Gotham and Enum.Font.GothamMedium or b.Font
         end)
-        on(b:GetPropertyChangedSignal("ZIndex"), function() caption.ZIndex = b.ZIndex + 1 end)
+
+        on(b:GetPropertyChangedSignal("ZIndex"), function()
+            caption.ZIndex = b.ZIndex + 1
+        end)
+
         local border=edge(b,rgb(143,83,99),.6)
+
         return b,caption,border,wash
     end
+
     local function invoke(fn, value)
         if not fn then return true end
+
         local ok, err = pcall(fn, value)
         if not ok then issue("acao", err) end
+
         return ok
     end
+
     -- Uma entrada e tratada uma unica vez, mesmo quando varios controles usam a mesma tecla.
     local binds, blocked = {}, {}
-    local mouseButtons = {MouseButton1 = true, MouseButton2 = true, MouseButton3 = true}
+    local mouseButtons = {
+        MouseButton1 = true,
+        MouseButton2 = true,
+        MouseButton3 = true
+    }
+
     local keyCodes = {}
+
     for _, item in ipairs(Enum.KeyCode:GetEnumItems()) do
-        if item.Name ~= "Unknown" and item.Name ~= "Escape" then keyCodes[item.Name] = item end
+        if item.Name ~= "Unknown" and item.Name ~= "Escape" then
+            keyCodes[item.Name] = item
+        end
     end
+
     local function validBind(name)
         return type(name) == "string" and (name == "None" or mouseButtons[name] or keyCodes[name] ~= nil)
     end
+
     local function inputName(input)
         local kind = input.UserInputType.Name
+
         if mouseButtons[kind] then return kind end
+
         if kind == "Keyboard" or string.sub(kind,1,7) == "Gamepad" then
             local name = input.KeyCode.Name
             if name == "Escape" or keyCodes[name] then return name end
         end
     end
+
     local function cancelBind()
         local capture = bindingCapture
         bindingCapture = nil
+
         if capture then capture.display() end
     end
+
     local function insideWindow()
         if not window or not window.Visible or not root or not root.Enabled then return false end
+
         local inset = game:GetService("GuiService"):GetGuiInset()
         local pos, size = window.AbsolutePosition, window.AbsoluteSize
         local p = UIS:GetMouseLocation() - inset
-        return p.X >= pos.X and p.Y >= pos.Y and p.X < pos.X + size.X and p.Y < pos.Y + size.Y
+
+        return p.X >= pos.X
+            and p.Y >= pos.Y
+            and p.X < pos.X + size.X
+            and p.Y < pos.Y + size.Y
     end
+
     local guiService = game:GetService("GuiService")
-    local function readMenu() return guiService.MenuIsOpen end
+
+    local function readMenu()
+        return guiService.MenuIsOpen
+    end
+
     local function menuOpen()
         local ok, value = pcall(readMenu)
         return ok and value == true
     end
+
     local function captureInput(name)
         local slot = bindingCapture
         if not slot then return end
+
         bindingCapture = nil
         blocked[name] = true
         slot.set(name == "Escape" and "None" or name)
     end
+
     on(UIS.InputBegan, function(input, processed)
         if closed or not ready then return end
+
         local name = inputName(input)
         if not name then return end
-        if UIS:GetFocusedTextBox() then cancelBind() return end
+
+        if UIS:GetFocusedTextBox() then
+            cancelBind()
+            return
+        end
+
         if bindingCapture then
             -- Um segundo clique sobre o proprio botao e tratado em Activated.
             if name == "MouseButton1" and insideWindow() then return end
             captureInput(name)
             return
         end
+
         if blocked[name] or menuOpen() then return end
         if name == "MouseButton1" and insideWindow() then return end
-        if processed and input.UserInputType ~= Enum.UserInputType.Keyboard and not mouseButtons[name] then return end
+
+        if processed and input.UserInputType ~= Enum.UserInputType.Keyboard and not mouseButtons[name] then
+            return
+        end
+
         for _, slot in ipairs(binds) do
-            if slot.value == name and slot.callback then invoke(slot.callback) end
+            if slot.value == name and slot.callback then
+                invoke(slot.callback)
+            end
         end
     end)
+
     on(UIS.InputEnded, function(input)
         local name = inputName(input)
         if name then blocked[name] = nil end
     end)
+
     on(UIS.WindowFocusReleased, function()
         cancelBind()
         table.clear(blocked)
     end)
+
     on(UIS.TextBoxFocused, cancelBind)
+
     -- Activated e MouseButton1Click podem vir no mesmo clique.
     local function activate(b, callback)
         local last, source = -math.huge, nil
+
         on(b.InputBegan, function(input)
-            if input.UserInputType == Enum.UserInputType.MouseButton1 then source = nil end
+            if input.UserInputType == Enum.UserInputType.MouseButton1 then
+                source = nil
+            end
         end)
+
         local function fire(from, input)
             if closed then return end
+
             local now = os.clock()
+
             if source and from ~= source and now-last < 0.05 then
                 source = nil
                 return
             end
+
             source, last = from, now
+
             local ok, err = pcall(callback, input)
             if not ok then issue("controle",err) end
         end
+
         b.Active = true
-        on(b.Activated,function(input) fire(1,input) end)
+
+        on(b.Activated,function(input)
+            fire(1,input)
+        end)
+
         if b.MouseButton1Click then
             on(b.MouseButton1Click,function()
                 fire(2,{UserInputType=Enum.UserInputType.MouseButton1})
             end)
         end
     end
+
     -- Abertura temporaria desenhada com elementos nativos, sem imagens ou audio externos.
     local introEnabled, opening = true, nil
     local loadToastShown = false
+
     local function endOpening()
         local session = opening
         if not session then return end
+
         opening = nil
+
         if session.frame then session.frame:Disconnect() end
         if session.click then session.click:Disconnect() end
         if session.card then session.card:Destroy() end
+
         session.reveal(true)
+
         if session.initial and not loadToastShown then
             loadToastShown = true
+
             task.defer(function()
-                if not closed then OrionLib:MakeNotification({Content="Carregado com sucesso!",Time=4}) end
+                if not closed then
+                    OrionLib:MakeNotification({Content="Carregado com sucesso!",Time=4})
+                end
             end)
         end
     end
+
     local function introScene(session)
         local rgb, center = Color3.fromRGB, Vector2.new(0.5,0.5)
-        local function pos(x,y) return UDim2.new(0.5,x,0.5,y) end
-        local function rect(parent,name,z,w,h,x,y,color)
-            return make("Frame",{Name=name, AnchorPoint=center, Size=UDim2.fromOffset(w,h),
-                Position=pos(x,y), BorderSizePixel=0, BackgroundColor3=color,
-                BackgroundTransparency=1, Active=false, ZIndex=z},parent)
+
+        local function pos(x,y)
+            return UDim2.new(0.5,x,0.5,y)
         end
+
+        local function rect(parent,name,z,w,h,x,y,color)
+            return make("Frame",{
+                Name=name,
+                AnchorPoint=center,
+                Size=UDim2.fromOffset(w,h),
+                Position=pos(x,y),
+                BorderSizePixel=0,
+                BackgroundColor3=color,
+                BackgroundTransparency=1,
+                Active=false,
+                ZIndex=z
+            },parent)
+        end
+
         local function ramp(parent,angle,stops)
             local keys = {}
-            for i,s in ipairs(stops) do keys[i] = ColorSequenceKeypoint.new(s[1],rgb(s[2],s[3],s[4])) end
-            return make("UIGradient",{Rotation=angle,Color=ColorSequence.new(keys)},parent)
+
+            for i,s in ipairs(stops) do
+                keys[i] = ColorSequenceKeypoint.new(s[1],rgb(s[2],s[3],s[4]))
+            end
+
+            return make("UIGradient",{
+                Rotation=angle,
+                Color=ColorSequence.new(keys)
+            },parent)
         end
+
         local function fade(parent,angle,stops)
             local keys = {}
-            for i,s in ipairs(stops) do keys[i] = NumberSequenceKeypoint.new(s[1],s[2]) end
-            return make("UIGradient",{Rotation=angle,Transparency=NumberSequence.new(keys)},parent)
+
+            for i,s in ipairs(stops) do
+                keys[i] = NumberSequenceKeypoint.new(s[1],s[2])
+            end
+
+            return make("UIGradient",{
+                Rotation=angle,
+                Transparency=NumberSequence.new(keys)
+            },parent)
         end
+
         local white, red = rgb(255,255,255), rgb(255,12,43)
         local soft = {{0,1},{0.22,0.65},{0.5,0},{0.78,0.65},{1,1}}
+
         local card = rect(window,"LKZ_Opening",30,358,150,0,0,white)
         session.card = card
         round(card,12)
-        ramp(card,29,{{0,46,5,15},{0.31,14,6,12},{0.65,8,6,11},{1,30,4,11}})
-        local rim = make("UIStroke",{Thickness=1.2,Color=white,Transparency=1},card)
-        ramp(rim,32,{{0,255,64,74},{0.28,98,16,32},{0.55,48,18,24},{1,215,29,52}})
+
+        ramp(card,29,{
+            {0,46,5,15},
+            {0.31,14,6,12},
+            {0.65,8,6,11},
+            {1,30,4,11}
+        })
+
+        local rim = make("UIStroke",{
+            Thickness=1.2,
+            Color=white,
+            Transparency=1
+        },card)
+
+        ramp(rim,32,{
+            {0,255,64,74},
+            {0.28,98,16,32},
+            {0.55,48,18,24},
+            {1,215,29,52}
+        })
+
         local halo, motes = {}, {}
+
         for i=1,6 do
             local layer = rect(card,"Aura",1,338-i*19,146-i*18,0,-3,red)
             round(layer,90)
             fade(layer,0,soft)
             halo[i] = layer
         end
+
         for i=1,10 do
             local d = (i%3==0) and 2 or 1
             local dot = rect(card,"Ember",2,d,d,0,0,rgb(255,93,86))
             dot.Rotation=45
             motes[i]=dot
         end
+
         local mask = rect(card,"Reveal",4,340,1,0,-6,white)
         mask.ClipsDescendants = true
+
         local letters = {}
         local font = Enum.Font.GothamBold
-        pcall(function() font=Enum.Font.GothamBlack end)
+
+        pcall(function()
+            font=Enum.Font.GothamBlack
+        end)
+
         local face
+
         pcall(function()
             local base=Font.fromEnum(font)
             face=Font.new(base.Family,base.Weight,Enum.FontStyle.Italic)
         end)
+
         -- A mesma geometria recebe extrusao, metal e uma faixa de luz inclinada.
         local function glyph(parent,name,letter,z,y,color)
-            local g = make("TextLabel",{Name=name, Text=letter, Font=font, TextSize=94,
-                TextColor3=color, TextTransparency=1, BackgroundTransparency=1, BorderSizePixel=0,
-                Size=UDim2.fromOffset(116,108), Position=pos(0,y), AnchorPoint=center,
-                Active=false, ZIndex=z},parent)
-            if face then pcall(function() g.FontFace=face end) end
+            local g = make("TextLabel",{
+                Name=name,
+                Text=letter,
+                Font=font,
+                TextSize=94,
+                TextColor3=color,
+                TextTransparency=1,
+                BackgroundTransparency=1,
+                BorderSizePixel=0,
+                Size=UDim2.fromOffset(116,108),
+                Position=pos(0,y),
+                AnchorPoint=center,
+                Active=false,
+                ZIndex=z
+            },parent)
+
+            if face then
+                pcall(function()
+                    g.FontFace=face
+                end)
+            end
+
             return g
         end
-        local metal = {{0,76,0,15},{0.17,249,34,54},{0.205,255,156,147},
-            {0.32,255,58,57},{0.485,231,5,27},{0.51,104,0,20},
-            {0.65,182,0,25},{0.785,255,38,44},{0.834,255,135,115},{1,92,0,15}}
+
+        local metal = {
+            {0,76,0,15},
+            {0.17,249,34,54},
+            {0.205,255,156,147},
+            {0.32,255,58,57},
+            {0.485,231,5,27},
+            {0.51,104,0,20},
+            {0.65,182,0,25},
+            {0.785,255,38,44},
+            {0.834,255,135,115},
+            {1,92,0,15}
+        }
+
         for i=1,3 do
             local letter = string.sub("LKZ",i,i)
             local group = rect(mask,letter,2,116,108,0,0,white)
             local glow = glyph(group,"Glow",letter,1,1,red)
-            local edge = make("UIStroke",{Thickness=6,Color=red,Transparency=1},glow)
+
+            local edge = make("UIStroke",{
+                Thickness=6,
+                Color=red,
+                Transparency=1
+            },glow)
+
             local depth = glyph(group,"Depth",letter,2,3,rgb(89,0,13))
             local plate = glyph(group,"Metal",letter,3,0,white)
+
             ramp(plate,89,metal)
-            local lip = make("UIStroke",{Thickness=0.85,Color=rgb(255,82,73),Transparency=1},plate)
+
+            local lip = make("UIStroke",{
+                Thickness=0.85,
+                Color=rgb(255,82,73),
+                Transparency=1
+            },plate)
+
             local reflection = glyph(group,"Shine",letter,4,0,rgb(255,232,206))
-            local shine = fade(reflection,18,{{0,1},{0.32,1},{0.45,0.69},{0.5,0},{0.525,0.16},{0.65,1},{1,1}})
-            letters[i]={group=group,glow=glow,edge=edge,depth=depth,plate=plate,lip=lip,
-                reflection=reflection,shine=shine,x=({-73,-4,73})[i]}
+
+            local shine = fade(reflection,18,{
+                {0,1},
+                {0.32,1},
+                {0.45,0.69},
+                {0.5,0},
+                {0.525,0.16},
+                {0.65,1},
+                {1,1}
+            })
+
+            letters[i]={
+                group=group,
+                glow=glow,
+                edge=edge,
+                depth=depth,
+                plate=plate,
+                lip=lip,
+                reflection=reflection,
+                shine=shine,
+                x=({-73,-4,73})[i]
+            }
         end
+
         local hair = rect(card,"Lightline",6,1,1,0,0,rgb(255,109,102))
         fade(hair,0,soft)
+
         local diamond = rect(card,"Ruby",7,5,5,0,0,rgb(255,67,71))
         local star, lengths = {}, {74,35,19,19}
+
         for i,angle in ipairs({0,90,45,135}) do
             local ray = rect(card,"Glint",8,1,1,106,-38,rgb(255,232,218))
             ray.Rotation=angle
-            fade(ray,0,{{0,1},{0.42,0.65},{0.5,0},{0.58,0.65},{1,1}})
+
+            fade(ray,0,{
+                {0,1},
+                {0.42,0.65},
+                {0.5,0},
+                {0.58,0.65},
+                {1,1}
+            })
+
             star[i]=ray
         end
-        local skip = make("TextButton",{Name="SkipOpening",Text="",Active=true,AutoButtonColor=false,
-            BorderSizePixel=0,BackgroundTransparency=1,Size=UDim2.fromScale(1,1),ZIndex=15},card)
+
+        local skip = make("TextButton",{
+            Name="SkipOpening",
+            Text="",
+            Active=true,
+            AutoButtonColor=false,
+            BorderSizePixel=0,
+            BackgroundTransparency=1,
+            Size=UDim2.fromScale(1,1),
+            ZIndex=15
+        },card)
+
         session.click=skip.Activated:Connect(function()
-            if opening==session then endOpening() end
+            if opening==session then
+                endOpening()
+            end
         end)
+
         local function ease(a,b,t)
             local u=math.clamp((t-a)/(b-a),0,1)
             return u*u*(3-2*u)
         end
-        local function pulse(a,b,c,t) return ease(a,b,t)*(1-ease(b,c,t)) end
+
+        local function pulse(a,b,c,t)
+            return ease(a,b,t)*(1-ease(b,c,t))
+        end
+
         return function(t)
             local bg=ease(0,0.36,t)
             local spread=ease(0.28,0.94,t)
@@ -1060,27 +1861,52 @@ do
             local vanish=ease(2.02,2.30,t)
             local show=1-ease(1.58,1.99,t)
             local energy=pulse(0.33,1.15,1.88,t)
-            if t>=2.02 and not session.shown then session.reveal(true) session.shown=true end
-            card.Size=UDim2.fromOffset(358+104*spread+202*open,150+78*spread+208*open)
+
+            if t>=2.02 and not session.shown then
+                session.reveal(true)
+                session.shown=true
+            end
+
+            card.Size=UDim2.fromOffset(
+                358+104*spread+202*open,
+                150+78*spread+208*open
+            )
+
             card.BackgroundTransparency=1-bg*(1-vanish)
             rim.Transparency=1-bg*(0.57+0.2*energy)*(1-vanish)
+
             for i,layer in ipairs(halo) do
                 layer.BackgroundTransparency=1-(0.022+0.026*energy)*spread*show
             end
+
             for i,dot in ipairs(motes) do
                 local k=(i*73)%97/97
                 local sign=i%2==0 and 1 or -1
-                dot.Position=pos(sign*(115+65*k+9*t),54-99*((i*47)%101/101)-t*(5+7*k))
-                dot.BackgroundTransparency=1-pulse(0.42+k*0.44,1.08+k*0.32,1.82,t)*0.62
+
+                dot.Position=pos(
+                    sign*(115+65*k+9*t),
+                    54-99*((i*47)%101/101)-t*(5+7*k)
+                )
+
+                dot.BackgroundTransparency=1-pulse(
+                    0.42+k*0.44,
+                    1.08+k*0.32,
+                    1.82,
+                    t
+                )*0.62
             end
+
             mask.Size=UDim2.fromOffset(340,1+124*ease(0.34,0.85,t))
+
             local sweep=-164+330*math.clamp((t-0.82)/0.73,0,1)
+
             for i,v in ipairs(letters) do
                 local delay=(i-1)*0.058
                 local a=ease(0.35+delay,0.82+delay,t)
                 local alpha=a*show
                 local x=v.x*(1+0.38*(1-a)+0.22*open)
                 local y=15*(1-a)-4*open
+
                 v.group.Position=pos(x,y)
                 v.glow.TextTransparency=1-alpha*0.5
                 v.edge.Transparency=1-alpha*(0.065+0.085*energy)
@@ -1090,132 +1916,301 @@ do
                 v.reflection.TextTransparency=1-alpha*0.94
                 v.shine.Offset=Vector2.new((sweep-x)/116,0)
             end
+
             local line=ease(0.16,0.48,t)*show
             local lineY= -6+57*ease(0.34,0.88,t)
+
             hair.Position=pos(0,lineY)
             hair.Size=UDim2.fromOffset(1+line*(304-80*spread),1)
             hair.BackgroundTransparency=1-line*(0.89-0.37*spread)
+
             diamond.Position=pos(0,lineY)
             diamond.Rotation=45+90*(1-spread)+90*open
             diamond.BackgroundTransparency=1-line
+
             local flare=pulse(1.29,1.414,1.63,t)
+
             for i,ray in ipairs(star) do
                 ray.Size=UDim2.fromOffset(1+flare*lengths[i],i==1 and 2 or 1)
                 ray.BackgroundTransparency=1-flare*(i<=2 and 1 or 0.72)
             end
         end
     end
+
     local function playOpening()
         if closed or not window or not window.Visible or not OrionLib._reveal then return end
+
         cancelBind()
         endOpening()
-        local session={reveal=OrionLib._reveal,initial=not loadToastShown}
+
+        local session={
+            reveal=OrionLib._reveal,
+            initial=not loadToastShown
+        }
+
         opening=session
+
         local ok, err=pcall(function()
             session.reveal(false)
+
             local draw=introScene(session)
             draw(0)
+
             local elapsed=0
+
             session.frame=game:GetService("RunService").RenderStepped:Connect(function(dt)
                 if opening~=session then return end
+
                 elapsed=elapsed+dt
-                if closed or not window or not window.Visible or elapsed>=2.30 then endOpening() return end
+
+                if closed or not window or not window.Visible or elapsed>=2.30 then
+                    endOpening()
+                    return
+                end
+
                 local success, reason=pcall(draw,elapsed)
-                if not success then endOpening() issue("abertura",reason) end
+
+                if not success then
+                    endOpening()
+                    issue("abertura",reason)
+                end
             end)
+
             task.delay(3.2,function()
-                if opening==session then endOpening() end
+                if opening==session then
+                    endOpening()
+                end
             end)
         end)
-        if not ok then endOpening() issue("abertura",err) end
+
+        if not ok then
+            endOpening()
+            issue("abertura",err)
+        end
     end
+
     function OrionLib:Destroy()
         endOpening()
-        for _, c in ipairs(listeners) do c:Disconnect() end
+
+        -- LKZ ADD-ON: cancela animacao e restaura o estado original do mouse.
+        panelShown = false
+        panelTargetVisible = false
+
+        if panelTween then
+            pcall(function()
+                panelTween:Cancel()
+            end)
+
+            panelTween = nil
+        end
+
+        if self._panelRenderStepName then
+            pcall(function()
+                game:GetService("RunService"):UnbindFromRenderStep(self._panelRenderStepName)
+            end)
+
+            self._panelRenderStepName = nil
+            panelRenderBound = false
+        end
+
+        if self._restorePanelMouse then
+            pcall(self._restorePanelMouse)
+        end
+
+        for _, c in ipairs(listeners) do
+            c:Disconnect()
+        end
+
         table.clear(listeners)
         stopCustomCursor()
-        if root then root:Destroy() root = nil end
+
+        if root then
+            root:Destroy()
+            root = nil
+        end
+
         self.Root = nil
     end
+
     local activeNotices = {}
+
     local function layoutNotices()
         for i, item in ipairs(activeNotices) do
             if item and item.Parent then
                 local target = UDim2.new(1,-16,0,16+(i-1)*66)
+
                 pcall(function()
-                    game:GetService("TweenService"):Create(item,TweenInfo.new(.2,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Position=target}):Play()
+                    game:GetService("TweenService"):Create(
+                        item,
+                        TweenInfo.new(.2,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),
+                        {Position=target}
+                    ):Play()
                 end)
             end
         end
     end
+
     function OrionLib:MakeNotification(options)
         local message = tostring(options.Content or "Notificacao")
         warn("[LKZ Painel] " .. message)
+
         if not root then return end
-        local card = make("Frame",{Name="LKZ_RubyToast",AnchorPoint=Vector2.new(1,0),
-            Position=UDim2.new(1,340,0,16),Size=UDim2.fromOffset(310,56),
-            BackgroundColor3=Color3.fromRGB(25,9,17),BackgroundTransparency=.04,
-            BorderSizePixel=0,ZIndex=500},root)
+
+        local card = make("Frame",{
+            Name="LKZ_RubyToast",
+            AnchorPoint=Vector2.new(1,0),
+            Position=UDim2.new(1,340,0,16),
+            Size=UDim2.fromOffset(310,56),
+            BackgroundColor3=Color3.fromRGB(25,9,17),
+            BackgroundTransparency=.04,
+            BorderSizePixel=0,
+            ZIndex=500
+        },root)
+
         round(card,9)
-        local outline=make("UIStroke",{Color=Color3.fromRGB(222,35,65),Thickness=1.1,Transparency=.18},card)
-        local accent=make("Frame",{Position=UDim2.fromOffset(0,7),Size=UDim2.fromOffset(3,42),
-            BackgroundColor3=Color3.fromRGB(255,35,67),BorderSizePixel=0,ZIndex=501},card)
+
+        local outline=make("UIStroke",{
+            Color=Color3.fromRGB(222,35,65),
+            Thickness=1.1,
+            Transparency=.18
+        },card)
+
+        local accent=make("Frame",{
+            Position=UDim2.fromOffset(0,7),
+            Size=UDim2.fromOffset(3,42),
+            BackgroundColor3=Color3.fromRGB(255,35,67),
+            BorderSizePixel=0,
+            ZIndex=501
+        },card)
+
         round(accent,2)
-        local heading=make("TextLabel",{BackgroundTransparency=1,Position=UDim2.fromOffset(13,5),
-            Size=UDim2.new(1,-22,0,15),Font=Enum.Font.GothamBold,TextSize=10,
-            TextXAlignment=Enum.TextXAlignment.Left,TextColor3=Color3.fromRGB(255,91,111),
-            Text="LKZ  •  STATUS",ZIndex=502},card)
-        local body=make("TextLabel",{BackgroundTransparency=1,Position=UDim2.fromOffset(13,21),
-            Size=UDim2.new(1,-22,0,29),Font=Enum.Font.GothamMedium,TextSize=12,
-            TextWrapped=true,TextXAlignment=Enum.TextXAlignment.Left,
-            TextColor3=Color3.fromRGB(255,238,241),Text=message,ZIndex=502},card)
+
+        local heading=make("TextLabel",{
+            BackgroundTransparency=1,
+            Position=UDim2.fromOffset(13,5),
+            Size=UDim2.new(1,-22,0,15),
+            Font=Enum.Font.GothamBold,
+            TextSize=10,
+            TextXAlignment=Enum.TextXAlignment.Left,
+            TextColor3=Color3.fromRGB(255,91,111),
+            Text="LKZ  •  STATUS",
+            ZIndex=502
+        },card)
+
+        local body=make("TextLabel",{
+            BackgroundTransparency=1,
+            Position=UDim2.fromOffset(13,21),
+            Size=UDim2.new(1,-22,0,29),
+            Font=Enum.Font.GothamMedium,
+            TextSize=12,
+            TextWrapped=true,
+            TextXAlignment=Enum.TextXAlignment.Left,
+            TextColor3=Color3.fromRGB(255,238,241),
+            Text=message,
+            ZIndex=502
+        },card)
+
         table.insert(activeNotices,1,card)
+
         while #activeNotices>4 do
             local old=table.remove(activeNotices)
-            if old and old.Parent then old:Destroy() end
+
+            if old and old.Parent then
+                old:Destroy()
+            end
         end
+
         layoutNotices()
+
         task.delay(options.Time or 3.5,function()
             for i,item in ipairs(activeNotices) do
-                if item==card then table.remove(activeNotices,i) break end
+                if item==card then
+                    table.remove(activeNotices,i)
+                    break
+                end
             end
-            if card and card.Parent then card:Destroy() end
+
+            if card and card.Parent then
+                card:Destroy()
+            end
+
             layoutNotices()
         end)
     end
+
     function OrionLib:MakeWindow(options)
-        root = make("ScreenGui", {Name = "LKZPainelPC", Enabled = false, ResetOnSpawn = false,
-            ZIndexBehavior = Enum.ZIndexBehavior.Sibling, DisplayOrder = 100}, localGui)
+        root = make("ScreenGui",{
+            Name = "LKZPainelPC",
+            Enabled = false,
+            ResetOnSpawn = false,
+            ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+            DisplayOrder = 100
+        }, localGui)
+
+        -- LKZ ADD-ON: prioridade maxima pratica entre as ScreenGui do jogador.
+        pcall(function()
+            root.DisplayOrder = 2147483646
+        end)
+
         self.Root = root
-        cursorGui = make("ScreenGui", {Name="LKZ_CustomCursor", Enabled=false,
-            ResetOnSpawn=false, IgnoreGuiInset=true, ZIndexBehavior=Enum.ZIndexBehavior.Sibling,
-            DisplayOrder=10000}, localGui)
-        cursorImage = make("ImageLabel", {Name="CursorImage", BackgroundTransparency=1,
-            BorderSizePixel=0, Image=cursorAsset, ImageTransparency=0,
-            ScaleType=Enum.ScaleType.Fit, Size=UDim2.fromOffset(cursorSize,cursorSize),
-            Position=UDim2.fromOffset(0,0), AnchorPoint=Vector2.new(0,0),
-            Active=false, Selectable=false, ZIndex=999}, cursorGui)
+
+        cursorGui = make("ScreenGui",{
+            Name="LKZ_CustomCursor",
+            Enabled=false,
+            ResetOnSpawn=false,
+            IgnoreGuiInset=true,
+            ZIndexBehavior=Enum.ZIndexBehavior.Sibling,
+            DisplayOrder=10000
+        }, localGui)
+
+        -- LKZ ADD-ON: o cursor fica acima do painel para nao desaparecer atras dele.
+        pcall(function()
+            cursorGui.DisplayOrder = 2147483647
+        end)
+
+        cursorImage = make("ImageLabel",{
+            Name="CursorImage",
+            BackgroundTransparency=1,
+            BorderSizePixel=0,
+            Image=cursorAsset,
+            ImageTransparency=0,
+            ScaleType=Enum.ScaleType.Fit,
+            Size=UDim2.fromOffset(cursorSize,cursorSize),
+            Position=UDim2.fromOffset(0,0),
+            AnchorPoint=Vector2.new(0,0),
+            Active=false,
+            Selectable=false,
+            ZIndex=999
+        }, cursorGui)
+
         local function emitCursorAura(position, movement)
             if not cursorAuraEnabled or not cursorGui or not cursorGui.Enabled then return end
+
             local now = os.clock()
             if now - lastAuraTime < auraSpawnInterval then return end
+
             lastAuraTime = now
 
             -- Limite rigido: o efeito nunca acumula objetos sem controlo.
             for i = #activeAuraParticles, 1, -1 do
                 local particle = activeAuraParticles[i]
+
                 if not particle or not particle.Parent then
                     table.remove(activeAuraParticles, i)
                 end
             end
+
             if #activeAuraParticles >= auraParticleLimit then return end
 
             local direction = Vector2.new(0, -1)
+
             if movement and movement.Magnitude > 0.01 then
                 direction = -movement.Unit
             end
+
             local side = Vector2.new(-direction.Y, direction.X)
             local puffCount = (#activeAuraParticles % 4 == 0 and 2 or 1)
+
             for puffIndex = 1, puffCount do
                 if #activeAuraParticles >= auraParticleLimit then break end
 
@@ -1228,12 +2223,17 @@ do
                 local start = position + startOffset
                 local finish = start + drift
                 local life = auraLifetime + math.random(-5, 7) / 100
-                local particle = make("ImageLabel", {
+
+                local particle = make("ImageLabel",{
                     Name="LKZ_BlackSmokePuff",
                     BackgroundTransparency=1,
                     BorderSizePixel=0,
                     Image=auraSmokeTexture,
-                    ImageColor3=Color3.fromRGB(math.random(3, 13), math.random(3, 11), math.random(5, 16)),
+                    ImageColor3=Color3.fromRGB(
+                        math.random(3, 13),
+                        math.random(3, 11),
+                        math.random(5, 16)
+                    ),
                     ImageTransparency=0.34 + math.random(0, 12) / 100,
                     ScaleType=Enum.ScaleType.Fit,
                     AnchorPoint=Vector2.new(0.5, 0.5),
@@ -1244,17 +2244,27 @@ do
                     Active=false,
                     Selectable=false
                 }, cursorGui)
+
                 table.insert(activeAuraParticles, particle)
 
                 local endScale = scale * (1.75 + math.random(0, 45) / 100)
-                local tween = game:GetService("TweenService"):Create(particle,
-                    TweenInfo.new(life, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+
+                local tween = game:GetService("TweenService"):Create(
+                    particle,
+                    TweenInfo.new(life, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+                    {
                         Position=UDim2.fromOffset(finish.X, finish.Y),
-                        Size=UDim2.fromOffset(endScale, endScale * (0.86 + math.random(0, 20) / 100)),
+                        Size=UDim2.fromOffset(
+                            endScale,
+                            endScale * (0.86 + math.random(0, 20) / 100)
+                        ),
                         ImageTransparency=1,
                         Rotation=particle.Rotation + math.random(-45, 45)
-                    })
+                    }
+                )
+
                 tween:Play()
+
                 task.delay(life + 0.04, function()
                     for index, item in ipairs(activeAuraParticles) do
                         if item == particle then
@@ -1262,179 +2272,602 @@ do
                             break
                         end
                     end
-                    if particle and particle.Parent then particle:Destroy() end
+
+                    if particle and particle.Parent then
+                        particle:Destroy()
+                    end
                 end)
             end
         end
+
         on(game:GetService("RunService").RenderStepped,function()
             refreshCustomCursor()
+
             if cursorEnabled and cursorGui and cursorGui.Enabled and cursorImage then
                 local mouse=UIS:GetMouseLocation()
                 local movement = lastAuraPosition and (mouse - lastAuraPosition) or Vector2.zero
+
                 -- Emissao proporcional ao movimento; cursor fica limpo quando o jogador para.
                 if movement.Magnitude >= 1.5 then
                     emitCursorAura(mouse, movement)
                 end
+
                 lastAuraPosition = mouse
+
                 -- Compensa a margem transparente da arte para manter a ponta no clique.
-                cursorImage.Position=UDim2.fromOffset(mouse.X-cursorSize*0.13,mouse.Y-cursorSize*0.07)
+                cursorImage.Position=UDim2.fromOffset(
+                    mouse.X-cursorSize*0.13,
+                    mouse.Y-cursorSize*0.07
+                )
             else
                 lastAuraPosition = nil
             end
         end)
-        window=make("Frame",{Name="Shell",Size=px(664,436),AnchorPoint=center,
-            Position=UDim2.fromScale(.5,.5),BackgroundColor3=white,BorderSizePixel=0},root)
+
+        -- LKZ ADD-ON: forca o desbloqueio do mouse enquanto o painel esta aberto.
+        -- Executa depois dos estagios normais de camera e entrada do jogo.
+        local panelRunService = game:GetService("RunService")
+
+        local panelBindOK = pcall(function()
+            panelRunService:BindToRenderStep(
+                panelRenderStepName,
+                Enum.RenderPriority.Last.Value,
+                function()
+                    if not panelShown or closed then return end
+
+                    if UIS.MouseBehavior ~= Enum.MouseBehavior.Default then
+                        pcall(function()
+                            UIS.MouseBehavior = Enum.MouseBehavior.Default
+                        end)
+                    end
+
+                    refreshCustomCursor()
+
+                    -- Atualizacao final da imagem do cursor no mesmo quadro.
+                    if cursorEnabled and cursorGui and cursorGui.Enabled and cursorImage then
+                        local mouse = UIS:GetMouseLocation()
+
+                        cursorImage.Position = UDim2.fromOffset(
+                            mouse.X-cursorSize*0.13,
+                            mouse.Y-cursorSize*0.07
+                        )
+                    end
+                end
+            )
+        end)
+
+        panelRenderBound = panelBindOK
+        self._panelRenderStepName = panelBindOK and panelRenderStepName or nil
+
+        if not panelBindOK then
+            issue("cursor","BindToRenderStep indisponivel; usando RenderStepped.")
+
+            on(panelRunService.RenderStepped,function()
+                if not panelShown or closed then return end
+
+                if UIS.MouseBehavior ~= Enum.MouseBehavior.Default then
+                    pcall(function()
+                        UIS.MouseBehavior = Enum.MouseBehavior.Default
+                    end)
+                end
+
+                refreshCustomCursor()
+            end)
+        end
+
+        window=make("Frame",{
+            Name="Shell",
+            Size=px(664,436),
+            AnchorPoint=center,
+            Position=UDim2.fromScale(.5,.5),
+            BackgroundColor3=white,
+            BorderSizePixel=0
+        },root)
+
         round(window,15)
+
+        -- ============================================================
+        -- LKZ ADD-ON: CANVASGROUP PARA FADE IN / FADE OUT
+        -- O painel mantem suas medidas e sua posicao originais.
+        -- ============================================================
+
+        panelCanvas = make("CanvasGroup",{
+            Name="LKZ_PanelFade",
+            Size=UDim2.fromScale(1,1),
+            Position=UDim2.fromScale(0,0),
+            BackgroundTransparency=1,
+            GroupTransparency=0,
+            Active=false,
+            ZIndex=1
+        },root)
+
+        -- A janela original e preservada; apenas passa a ser desenhada pelo grupo.
+        window.Parent = panelCanvas
+
+        local panelTweenService = game:GetService("TweenService")
+
+        local function capturePanelMouse()
+            if panelMouseSnapshot then return end
+
+            panelMouseSnapshot = {
+                behavior = UIS.MouseBehavior,
+                icon = UIS.MouseIconEnabled
+            }
+        end
+
+        local function forcePanelMouse()
+            pcall(function()
+                UIS.MouseBehavior = Enum.MouseBehavior.Default
+            end)
+
+            refreshCustomCursor()
+        end
+
+        local function restorePanelMouse()
+            if not panelMouseSnapshot then return end
+
+            local previousState = panelMouseSnapshot
+            panelMouseSnapshot = nil
+
+            originalMouseIconEnabled = nil
+
+            pcall(function()
+                UIS.MouseBehavior = previousState.behavior
+            end)
+
+            pcall(function()
+                UIS.MouseIconEnabled = previousState.icon
+            end)
+
+            refreshCustomCursor()
+        end
+
+        local function setPanelVisible(visible, immediate)
+            visible = visible == true
+
+            if closed then return false end
+
+            if visible == panelTargetVisible and not panelTween then
+                return false
+            end
+
+            if visible then
+                capturePanelMouse()
+
+                panelShown = true
+                panelTargetVisible = true
+
+                root.Enabled = true
+                window.Visible = true
+
+                forcePanelMouse()
+            else
+                panelTargetVisible = false
+
+                -- O mouse continua liberado durante o fade de fechamento.
+                -- A restauracao acontece somente quando a animacao terminar.
+                if not panelShown then
+                    return false
+                end
+            end
+
+            if panelTween then
+                pcall(function()
+                    panelTween:Cancel()
+                end)
+
+                panelTween = nil
+            end
+
+            if immediate then
+                panelCanvas.GroupTransparency = visible and 0 or 1
+
+                if visible then
+                    panelShown = true
+                    window.Visible = true
+                    forcePanelMouse()
+                else
+                    panelShown = false
+                    window.Visible = false
+                    restorePanelMouse()
+                end
+
+                return true
+            end
+
+            local tween = panelTweenService:Create(
+                panelCanvas,
+                TweenInfo.new(
+                    0.24,
+                    Enum.EasingStyle.Quad,
+                    visible and Enum.EasingDirection.Out or Enum.EasingDirection.In
+                ),
+                {
+                    GroupTransparency = visible and 0 or 1
+                }
+            )
+
+            panelTween = tween
+
+            local completedConnection
+
+            completedConnection = tween.Completed:Connect(function(playbackState)
+                if completedConnection then
+                    completedConnection:Disconnect()
+                    completedConnection = nil
+                end
+
+                if panelTween ~= tween then return end
+
+                panelTween = nil
+
+                if playbackState ~= Enum.PlaybackState.Completed then
+                    return
+                end
+
+                if visible then
+                    panelShown = true
+                    window.Visible = true
+                    forcePanelMouse()
+                else
+                    panelShown = false
+                    window.Visible = false
+                    restorePanelMouse()
+                end
+            end)
+
+            tween:Play()
+            return true
+        end
+
+        self._setPanelVisible = setPanelVisible
+        self._restorePanelMouse = restorePanelMouse
+
         local frameEdge=edge(window,white,0,1.4)
-        local rim=tint(frameEdge,26,{{0,255,96,95},{.17,184,18,40},{.38,76,34,44},{.62,65,23,35},
-            {.83,214,23,44},{1,255,105,93}})
-        local base=tint(window,35,{{0,85,5,21},{.19,30,6,14},{.43,10,8,14},{.64,19,6,14},
-            {.88,84,3,19},{1,131,5,22}})
+
+        local rim=tint(frameEdge,26,{
+            {0,255,96,95},
+            {.17,184,18,40},
+            {.38,76,34,44},
+            {.62,65,23,35},
+            {.83,214,23,44},
+            {1,255,105,93}
+        })
+
+        local base=tint(window,35,{
+            {0,85,5,21},
+            {.19,30,6,14},
+            {.43,10,8,14},
+            {.64,19,6,14},
+            {.88,84,3,19},
+            {1,131,5,22}
+        })
+
         local backdrop=slab(window,"AnimatedBackdrop",0,0,664,436,white,1,1)
         backdrop.ClipsDescendants=true
+
         local top=slab(backdrop,"Glass",0,0,664,65,white,.18,8,15)
-        tint(top,10,{{0,40,6,16},{.28,19,10,16},{.64,12,10,15},{1,32,9,16}})
+
+        tint(top,10,{
+            {0,40,6,16},
+            {.28,19,10,16},
+            {.64,12,10,15},
+            {1,32,9,16}
+        })
+
         local divider=slab(window,"Divider",12,64,640,1,white,.12,4)
-        tint(divider,0,{{0,116,13,29},{.11,255,49,60},{.27,122,18,35},{.6,62,33,44},{1,109,16,32}})
-        local runner=tint(slab(divider,"RunningLight",0,0,640,1,rgb(255,177,149),0,2),
-            0,nil,{{0,1},{.37,1},{.49,.42},{.5,0},{.51,.42},{.63,1},{1,1}})
+
+        tint(divider,0,{
+            {0,116,13,29},
+            {.11,255,49,60},
+            {.27,122,18,35},
+            {.6,62,33,44},
+            {1,109,16,32}
+        })
+
+        local runner=tint(
+            slab(divider,"RunningLight",0,0,640,1,rgb(255,177,149),0,2),
+            0,
+            nil,
+            {{0,1},{.37,1},{.49,.42},{.5,0},{.51,.42},{.63,1},{1,1}}
+        )
+
         local title=text(window,options.Name,px(319,63))
         title.TextTransparency=1
         title.Position=px(0,0)
         title.ZIndex=5
+
         local shine=wordmark(title)
+
         -- Decoracao isolada. Uma incompatibilidade visual nao bloqueia os controles.
         local okFlow,errFlow=pcall(flow,backdrop,base,rim,shine,runner)
         if not okFlow then issue("fundo",errFlow) end
-        local saveBadge=make("TextLabel",{Name="AccountProfileStatus",Position=px(226,19),Size=px(93,26),
-            Font=Enum.Font.GothamBold,TextSize=11,Text="",TextColor3=white,
-            BackgroundTransparency=1,BorderSizePixel=0,Active=false,ZIndex=6},window)
-        local badgeColors={ok=rgb(150,238,199),wait=rgb(255,207,121),error=rgb(255,145,145),idle=rgb(216,192,201)}
+
+        local saveBadge=make("TextLabel",{
+            Name="AccountProfileStatus",
+            Position=px(226,19),
+            Size=px(93,26),
+            Font=Enum.Font.GothamBold,
+            TextSize=11,
+            Text="",
+            TextColor3=white,
+            BackgroundTransparency=1,
+            BorderSizePixel=0,
+            Active=false,
+            ZIndex=6
+        },window)
+
+        local badgeColors={
+            ok=rgb(150,238,199),
+            wait=rgb(255,207,121),
+            error=rgb(255,145,145),
+            idle=rgb(216,192,201)
+        }
+
         local close,mark,outline,wash=button(window,"X",px(34,34),px(615,15))
         mark.Visible=false
         wash.Color=ColorSequence.new(rgb(79,14,28),rgb(45,11,20))
         outline.Color=rgb(205,39,58)
         symbol(close,"Close",8,8,rgb(255,121,128))
         close.ZIndex=6
+
         activate(close,function()
-            if options.CloseCallback then invoke(options.CloseCallback) else self:Destroy() end
-        end)
-        navigation=slab(window,"Navigation",14,78,154,344,white,1,5)
-        make("UIListLayout",{Padding=UDim.new(0,5),SortOrder=Enum.SortOrder.LayoutOrder},navigation)
-        content=slab(window,"Pages",182,78,474,344,white,1,5)
-        local dragging, startMouse, startPosition
-        title.Active = true
-        on(title.InputBegan,function(input)
-            if input.UserInputType == Enum.UserInputType.MouseButton1 then
-                dragging = true startMouse = UIS:GetMouseLocation() startPosition = window.Position
+            if options.CloseCallback then
+                invoke(options.CloseCallback)
+            else
+                self:Destroy()
             end
         end)
-        on(UIS.InputEnded,function(input)
-            if input.UserInputType == Enum.UserInputType.MouseButton1 then dragging = false end
+
+        navigation=slab(window,"Navigation",14,78,154,344,white,1,5)
+
+        make("UIListLayout",{
+            Padding=UDim.new(0,5),
+            SortOrder=Enum.SortOrder.LayoutOrder
+        },navigation)
+
+        content=slab(window,"Pages",182,78,474,344,white,1,5)
+
+        local dragging, startMouse, startPosition
+
+        title.Active = true
+
+        on(title.InputBegan,function(input)
+            if input.UserInputType == Enum.UserInputType.MouseButton1 then
+                dragging = true
+                startMouse = UIS:GetMouseLocation()
+                startPosition = window.Position
+            end
         end)
+
+        on(UIS.InputEnded,function(input)
+            if input.UserInputType == Enum.UserInputType.MouseButton1 then
+                dragging = false
+            end
+        end)
+
         on(UIS.InputChanged,function(input)
             if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
                 local delta = UIS:GetMouseLocation() - startMouse
                 window.Position = startPosition + UDim2.fromOffset(delta.X,delta.Y)
             end
         end)
+
         -- Busca local. Os resultados navegam ate o controle sem acionar a funcao.
-        local searchWrap = make("Frame",{Name="QuickFind",Position=px(429,15),
-            Size=px(176,34),BackgroundColor3=rgb(21,15,22),
-            BorderSizePixel=0,BackgroundTransparency=0.14,ZIndex=7},window)
+        local searchWrap = make("Frame",{
+            Name="QuickFind",
+            Position=px(429,15),
+            Size=px(176,34),
+            BackgroundColor3=rgb(21,15,22),
+            BorderSizePixel=0,
+            BackgroundTransparency=0.14,
+            ZIndex=7
+        },window)
+
         round(searchWrap,8)
         symbol(searchWrap,"Find",9,8,rgb(206,174,184))
-        make("UIStroke",{Color=Color3.fromRGB(128,41,56),Thickness=1,Transparency=0.36},searchWrap)
-        local query = make("TextBox",{Name="PanelSearch",Position=px(34,0),Size=UDim2.new(1,-61,1,0),
-            Text="",PlaceholderText="Buscar opção...",TextXAlignment=Enum.TextXAlignment.Left,
-            ClearTextOnFocus=false, TextColor3=Color3.fromRGB(255,244,242),PlaceholderColor3=Color3.fromRGB(195,163,170),
-            TextSize=13,Font=Enum.Font.GothamMedium,BackgroundTransparency=1,BorderSizePixel=0},searchWrap)
+
+        make("UIStroke",{
+            Color=Color3.fromRGB(128,41,56),
+            Thickness=1,
+            Transparency=0.36
+        },searchWrap)
+
+        local query = make("TextBox",{
+            Name="PanelSearch",
+            Position=px(34,0),
+            Size=UDim2.new(1,-61,1,0),
+            Text="",
+            PlaceholderText="Buscar opção...",
+            TextXAlignment=Enum.TextXAlignment.Left,
+            ClearTextOnFocus=false,
+            TextColor3=Color3.fromRGB(255,244,242),
+            PlaceholderColor3=Color3.fromRGB(195,163,170),
+            TextSize=13,
+            Font=Enum.Font.GothamMedium,
+            BackgroundTransparency=1,
+            BorderSizePixel=0
+        },searchWrap)
+
         local clear = button(searchWrap,"×",UDim2.fromOffset(24,24),UDim2.new(1,-27,0,5))
         clear.Visible = false
+
         local undoButton,undoLabel=button(window,"Desfazer",px(96,34),px(323,15))
         symbol(undoButton,"Undo",8,8,rgb(255,179,184))
         undoLabel.Position=px(26,0)
         undoLabel.Size=px(66,34)
         undoLabel.TextSize=13
         undoButton.ZIndex=6
-        local results = make("ScrollingFrame",{Name="SearchResults",Position=px(244,55),
-            Size=UDim2.fromOffset(361,40),ScrollBarThickness=3,Visible=false,Active=true,
-            ClipsDescendants=true,BorderSizePixel=0,BackgroundColor3=Color3.fromRGB(13,7,12),ZIndex=20},window)
+
+        local results = make("ScrollingFrame",{
+            Name="SearchResults",
+            Position=px(244,55),
+            Size=UDim2.fromOffset(361,40),
+            ScrollBarThickness=3,
+            Visible=false,
+            Active=true,
+            ClipsDescendants=true,
+            BorderSizePixel=0,
+            BackgroundColor3=Color3.fromRGB(13,7,12),
+            ZIndex=20
+        },window)
+
         round(results,8)
-        make("UIStroke",{Color=Color3.fromRGB(134,35,52),Transparency=0.15,Thickness=1},results)
+
+        make("UIStroke",{
+            Color=Color3.fromRGB(134,35,52),
+            Transparency=0.15,
+            Thickness=1
+        },results)
+
         local catalog, matches, choices = {}, {}, {}
+
         local function normalize(s)
             local out = string.lower(s)
-            local plain = {["á"]="a",["à"]="a",["ã"]="a",["â"]="a",["é"]="e",["ê"]="e",["í"]="i",
-                ["ó"]="o",["ô"]="o",["õ"]="o",["ú"]="u",["ç"]="c",["Á"]="a",["Ã"]="a",["É"]="e",
-                ["Í"]="i",["Ó"]="o",["Õ"]="o",["Ú"]="u",["Ç"]="c",["Ê"]="e",["Â"]="a",["Ô"]="o"}
+
+            local plain = {
+                ["á"]="a",
+                ["à"]="a",
+                ["ã"]="a",
+                ["â"]="a",
+                ["é"]="e",
+                ["ê"]="e",
+                ["í"]="i",
+                ["ó"]="o",
+                ["ô"]="o",
+                ["õ"]="o",
+                ["ú"]="u",
+                ["ç"]="c",
+                ["Á"]="a",
+                ["Ã"]="a",
+                ["É"]="e",
+                ["Í"]="i",
+                ["Ó"]="o",
+                ["Õ"]="o",
+                ["Ú"]="u",
+                ["Ç"]="c",
+                ["Ê"]="e",
+                ["Â"]="a",
+                ["Ô"]="o"
+            }
+
             return (out:gsub("\195[\128-\191]",plain))
         end
+
         local function selectPage(page)
             cancelBind()
+
             for _,item in ipairs(tabs) do
                 local chosen=item.page==page
                 item.page.Visible=chosen
                 item.paint(chosen)
             end
         end
+
         local function dismiss()
             results.Visible=false
             clear.Visible=false
-            if UIS:GetFocusedTextBox()==query then query:ReleaseFocus() end
-            if query.Text~="" then query.Text="" end
+
+            if UIS:GetFocusedTextBox()==query then
+                query:ReleaseFocus()
+            end
+
+            if query.Text~="" then
+                query.Text=""
+            end
         end
+
         local function goTo(entry)
             if not entry then return end
+
             dismiss()
             selectPage(entry.page)
             entry.page.CanvasPosition=Vector2.new(0,math.max(0,entry.offset-6))
+
             local accent=entry.accent
             accent.BackgroundColor3=Color3.fromRGB(255,42,65)
+
             task.delay(1.1,function()
-                if not closed and accent.Parent then accent.BackgroundColor3=rgb(101,38,57) end
+                if not closed and accent.Parent then
+                    accent.BackgroundColor3=rgb(101,38,57)
+                end
             end)
         end
+
         local function searchPanel()
             local words = {}
+
             for word in string.gmatch(normalize(string.sub(query.Text,1,90)),"%S+") do
                 words[#words+1]=word
             end
+
             clear.Visible=query.Text~=""
             results.Visible=#words>0
             table.clear(matches)
+
             if not results.Visible then return end
+
             for _,entry in ipairs(catalog) do
                 local hit=true
+
                 for _,word in ipairs(words) do
-                    if not string.find(entry.index,word,1,true) then hit=false break end
+                    if not string.find(entry.index,word,1,true) then
+                        hit=false
+                        break
+                    end
                 end
-                if hit then matches[#matches+1]=entry end
+
+                if hit then
+                    matches[#matches+1]=entry
+                end
             end
+
             local total=math.max(1,#matches)
+
             for i=1,total do
                 local b=choices[i]
+
                 if not b then
                     local index=i
+
                     b=button(results,"",UDim2.new(1,-14,0,32),UDim2.fromOffset(6,(i-1)*35+5))
-                    activate(b,function() goTo(matches[index]) end)
+                    activate(b,function()
+                        goTo(matches[index])
+                    end)
+
                     choices[i]=b
                 end
+
                 b.Text=matches[i] and matches[i].title or "Nenhuma opção encontrada"
                 b.Visible=true
             end
-            for i=total+1,#choices do choices[i].Visible=false end
+
+            for i=total+1,#choices do
+                choices[i].Visible=false
+            end
+
             results.Size=UDim2.fromOffset(361,math.min(6,total)*35+8)
             results.CanvasSize=UDim2.fromOffset(0,total*35+8)
             results.CanvasPosition=Vector2.new(0,0)
         end
+
         on(query:GetPropertyChangedSignal("Text"),searchPanel)
+
         on(query.FocusLost,function(enter,input)
-            if enter then goTo(matches[1])
-            elseif input and input.KeyCode==Enum.KeyCode.Escape then dismiss() end
+            if enter then
+                goTo(matches[1])
+            elseif input and input.KeyCode==Enum.KeyCode.Escape then
+                dismiss()
+            end
         end)
+
         activate(clear,dismiss)
-        activate(undoButton,function() dismiss() cancelBind() undoChange() end)
+        activate(undoButton,function()
+            dismiss()
+            cancelBind()
+            undoChange()
+        end)
+
         self._reveal=function(show)
             window.BackgroundTransparency=show and 0 or 1
             frameEdge.Transparency=show and 0 or 1
@@ -1447,40 +2880,68 @@ do
             content.Visible=show
             searchWrap.Visible=show
             undoButton.Visible=show
+
             if not show then dismiss() end
         end
+
         self.StartOpening=function()
             if introEnabled then
                 playOpening()
             elseif not loadToastShown then
                 loadToastShown=true
+
                 task.defer(function()
-                    if not closed then OrionLib:MakeNotification({Content="Carregado com sucesso!",Time=4}) end
+                    if not closed then
+                        OrionLib:MakeNotification({Content="Carregado com sucesso!",Time=4})
+                    end
                 end)
             end
         end
+
         local api = {}
+
         function api:MakeTab(settings)
-            local page = make("ScrollingFrame",{Size = UDim2.fromScale(1,1),
-                BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3, ScrollBarImageColor3 = rgb(229,40,64),
-                CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y,
-                Visible = #tabs == 0},content)
-            make("UIListLayout",{Padding = UDim.new(0,6),SortOrder = Enum.SortOrder.LayoutOrder},page)
+            local page = make("ScrollingFrame",{
+                Size = UDim2.fromScale(1,1),
+                BackgroundTransparency = 1,
+                BorderSizePixel = 0,
+                ScrollBarThickness = 3,
+                ScrollBarImageColor3 = rgb(229,40,64),
+                CanvasSize = UDim2.new(),
+                AutomaticCanvasSize = Enum.AutomaticSize.Y,
+                Visible = #tabs == 0
+            },content)
+
+            make("UIListLayout",{
+                Padding = UDim.new(0,6),
+                SortOrder = Enum.SortOrder.LayoutOrder
+            },page)
+
             local selector,label,border,wash=button(navigation,settings.Name,px(154,38))
             selector.LayoutOrder=#tabs+1
             selector.AutoButtonColor=false
+
             label.Position=px(39,0)
             label.Size=px(113,38)
             label.TextXAlignment=Enum.TextXAlignment.Left
             label.TextSize=13
             label.Text=({Inicio="Início",Configuracoes="Configurações",Aparencia="Aparência"})[settings.Name] or settings.Name
+
             symbol(selector,settings.Name,11,10,rgb(255,205,204))
+
             local rail=slab(selector,"Rail",1,9,3,20,rgb(255,224,208),0,4,2)
-            local hot=ColorSequence.new({ColorSequenceKeypoint.new(0,rgb(231,16,43)),
-                ColorSequenceKeypoint.new(.56,rgb(158,6,27)),ColorSequenceKeypoint.new(1,rgb(81,8,22))})
+
+            local hot=ColorSequence.new({
+                ColorSequenceKeypoint.new(0,rgb(231,16,43)),
+                ColorSequenceKeypoint.new(.56,rgb(158,6,27)),
+                ColorSequenceKeypoint.new(1,rgb(81,8,22))
+            })
+
             local cold=ColorSequence.new(rgb(27,18,25),rgb(15,11,18))
             local over=ColorSequence.new(rgb(90,14,32),rgb(35,11,23))
+
             local selected,hover=false,false
+
             local function paint(chosen)
                 selected=chosen
                 wash.Rotation=8
@@ -1492,259 +2953,539 @@ do
                 label.Font=chosen and Enum.Font.GothamBold or Enum.Font.GothamMedium
                 rail.Visible=chosen
             end
+
             if selector.MouseEnter and selector.MouseLeave then
-                on(selector.MouseEnter,function() hover=true paint(selected) end)
-                on(selector.MouseLeave,function() hover=false paint(selected) end)
+                on(selector.MouseEnter,function()
+                    hover=true
+                    paint(selected)
+                end)
+
+                on(selector.MouseLeave,function()
+                    hover=false
+                    paint(selected)
+                end)
             end
+
             paint(#tabs==0)
-            table.insert(tabs,{page=page,button=selector,paint=paint})
-            activate(selector,function() dismiss() selectPage(page) end)
+
+            table.insert(tabs,{
+                page=page,
+                button=selector,
+                paint=paint
+            })
+
+            activate(selector,function()
+                dismiss()
+                selectPage(page)
+            end)
+
             local tab, order, cursorY = {}, 0, 0
+
             local function row(height, option, aliases)
                 order = order + 1
-                local r = make("Frame",{Size = UDim2.new(1,-7,0,height),
-                    BackgroundColor3=white,BorderSizePixel=0,LayoutOrder=order,BackgroundTransparency=.115},page)
+
+                local r = make("Frame",{
+                    Size = UDim2.new(1,-7,0,height),
+                    BackgroundColor3=white,
+                    BorderSizePixel=0,
+                    LayoutOrder=order,
+                    BackgroundTransparency=.115
+                },page)
+
                 round(r,10)
+
                 if settings.Name=="Inicio" and option then
-                    tint(r,17,{{0,46,13,26},{.36,26,13,22},{.7,29,10,20},{1,99,9,30}})
+                    tint(r,17,{
+                        {0,46,13,26},
+                        {.36,26,13,22},
+                        {.7,29,10,20},
+                        {1,99,9,30}
+                    })
                 else
-                    tint(r,27,{{0,29,19,28},{.5,19,14,21},{1,23,12,21}})
+                    tint(r,27,{
+                        {0,29,19,28},
+                        {.5,19,14,21},
+                        {1,23,12,21}
+                    })
                 end
+
                 local outline=edge(r,white,.42)
-                tint(outline,20,{{0,136,62,79},{.4,70,47,63},{.8,61,35,49},{1,115,31,51}})
+
+                tint(outline,20,{
+                    {0,136,62,79},
+                    {.4,70,47,63},
+                    {.8,61,35,49},
+                    {1,115,31,51}
+                })
+
                 local accent=slab(r,"Accent",0,8,2,height-16,rgb(101,38,57),0,2,2)
+
                 if option then
                     local titleText=settings.Name.."   /   "..option
-                    catalog[#catalog+1]={page=page,offset=cursorY,accent=accent,title=titleText,
-                        index=normalize(titleText.." "..(aliases or ""))}
+
+                    catalog[#catalog+1]={
+                        page=page,
+                        offset=cursorY,
+                        accent=accent,
+                        title=titleText,
+                        index=normalize(titleText.." "..(aliases or ""))
+                    }
                 end
+
                 cursorY=cursorY+height+6
                 return r
             end
+
             function tab:AddPlayerProfile()
                 local profile = row(116,"Perfil da conta","perfil jogador avatar UserId nome de usuario nome de exibicao")
+
                 local avatarFrame=slab(profile,"ProfileAvatar",14,14,88,88,rgb(255,255,255),.02,3,12)
-                tint(avatarFrame,58,{{0,151,14,37},{.55,63,7,24},{1,25,9,19}})
+
+                tint(avatarFrame,58,{
+                    {0,151,14,37},
+                    {.55,63,7,24},
+                    {1,25,9,19}
+                })
+
                 edge(avatarFrame,rgb(255,127,129),.34,1.2)
-                local avatar=make("ImageLabel",{Name="CurrentAvatar",Size=UDim2.fromScale(1,1),
-                    BackgroundTransparency=1,BorderSizePixel=0,ScaleType=Enum.ScaleType.Crop,
-                    Image="",ZIndex=5},avatarFrame)
+
+                local avatar=make("ImageLabel",{
+                    Name="CurrentAvatar",
+                    Size=UDim2.fromScale(1,1),
+                    BackgroundTransparency=1,
+                    BorderSizePixel=0,
+                    ScaleType=Enum.ScaleType.Crop,
+                    Image="",
+                    ZIndex=5
+                },avatarFrame)
+
                 round(avatar,11)
+
                 captionAt(profile,"NOME DE EXIBIÇÃO",116,12,300,15,10,true,rgb(255,91,100))
+
                 local display=captionAt(profile,tostring(player.DisplayName),116,29,326,25,19,true,white)
                 display.TextTruncate=Enum.TextTruncate.AtEnd
+
                 captionAt(profile,"NOME DE USUÁRIO",116,56,100,14,9,true,rgb(255,105,113))
+
                 local username=captionAt(profile,"@"..tostring(player.Name),220,54,222,17,12,false,rgb(221,199,207))
                 username.TextTruncate=Enum.TextTruncate.AtEnd
+
                 captionAt(profile,"ID DA CONTA",116,77,73,14,9,true,rgb(255,105,113))
                 captionAt(profile,accountId,193,75,150,17,12,true,rgb(255,239,242))
-                local presence=captionAt(profile,player.Character and "PERSONAGEM CARREGADO" or "AGUARDANDO PERSONAGEM",
-                    116,94,300,13,9,true,player.Character and rgb(150,238,199) or rgb(255,207,121))
+
+                local presence=captionAt(
+                    profile,
+                    player.Character and "PERSONAGEM CARREGADO" or "AGUARDANDO PERSONAGEM",
+                    116,
+                    94,
+                    300,
+                    13,
+                    9,
+                    true,
+                    player.Character and rgb(150,238,199) or rgb(255,207,121)
+                )
+
                 local function updatePresence(character)
                     if not presence.Parent then return end
+
                     local loaded=character~=nil
                     presence.Text=loaded and "PERSONAGEM CARREGADO" or "AGUARDANDO PERSONAGEM"
                     presence.TextColor3=loaded and rgb(150,238,199) or rgb(255,207,121)
                 end
-                on(player.CharacterAdded,function(character) updatePresence(character) end)
-                on(player.CharacterRemoving,function() updatePresence(nil) end)
+
+                on(player.CharacterAdded,function(character)
+                    updatePresence(character)
+                end)
+
+                on(player.CharacterRemoving,function()
+                    updatePresence(nil)
+                end)
+
                 task.spawn(function()
                     local ok, imageUrl = pcall(function()
                         local content, readyThumbnail = servicePlayers:GetUserThumbnailAsync(
-                            player.UserId,Enum.ThumbnailType.AvatarBust,Enum.ThumbnailSize.Size420x420)
+                            player.UserId,
+                            Enum.ThumbnailType.AvatarBust,
+                            Enum.ThumbnailSize.Size420x420
+                        )
+
                         if not readyThumbnail then
                             task.wait(.35)
+
                             content = servicePlayers:GetUserThumbnailAsync(
-                                player.UserId,Enum.ThumbnailType.AvatarBust,Enum.ThumbnailSize.Size420x420)
+                                player.UserId,
+                                Enum.ThumbnailType.AvatarBust,
+                                Enum.ThumbnailSize.Size420x420
+                            )
                         end
+
                         return content
                     end)
-                    if ok and avatar.Parent then avatar.Image=imageUrl end
+
+                    if ok and avatar.Parent then
+                        avatar.Image=imageUrl
+                    end
                 end)
             end
+
             function tab:AddGameInfo()
                 local card=row(110,"Jogo atual","mapa place")
+
                 local holder=slab(card,"Artwork",14,14,82,82,white,0,2,10)
-                tint(holder,55,{{0,153,10,33},{.54,64,4,20},{1,23,10,19}})
+
+                tint(holder,55,{
+                    {0,153,10,33},
+                    {.54,64,4,20},
+                    {1,23,10,19}
+                })
+
                 edge(holder,rgb(255,128,124),.62)
                 symbol(holder,"Aimbot",32,32,white)
-                local image=make("ImageLabel",{Size=UDim2.fromScale(1,1),ZIndex=5,BackgroundTransparency=1,
-                    Image=game.GameId>0 and ("rbxthumb://type=GameIcon&id="..tostring(game.GameId).."&w=150&h=150") or ""},holder)
+
+                local image=make("ImageLabel",{
+                    Size=UDim2.fromScale(1,1),
+                    ZIndex=5,
+                    BackgroundTransparency=1,
+                    Image=game.GameId>0 and ("rbxthumb://type=GameIcon&id="..tostring(game.GameId).."&w=150&h=150") or ""
+                },holder)
+
                 round(image,10)
+
                 captionAt(card,"JOGO ATUAL",112,13,280,17,11,true,rgb(255,91,100))
+
                 local name=captionAt(card,"Carregando nome do jogo...",112,30,338,47,18,true,white)
                 name.TextWrapped=true
                 name.TextTruncate=Enum.TextTruncate.AtEnd
+
                 captionAt(card,"Place ID  "..tostring(game.PlaceId),112,78,330,18,12,false,rgb(200,183,195))
+
                 for i=1,3 do
                     local s=stroke(card,403+i*10,29,409+i*10,15,5,ruby)
                     s.BackgroundTransparency=.18*i
                 end
+
                 task.spawn(function()
                     local market = game:GetService("MarketplaceService")
+
                     local ok, info = pcall(function()
                         return market:GetProductInfoAsync(game.PlaceId, Enum.InfoType.Asset)
                     end)
+
                     if not ok then
-                        ok, info = pcall(function() return market:GetProductInfo(game.PlaceId) end)
+                        ok, info = pcall(function()
+                            return market:GetProductInfo(game.PlaceId)
+                        end)
                     end
+
                     if name.Parent then
                         name.Text = ok and type(info) == "table" and tostring(info.Name or "Nome indisponivel") or "Nome indisponivel"
                     end
                 end)
             end
+
             function tab:AddSection(s)
                 captionAt(row(30),s.Name,13,0,439,30,12,true,rgb(255,108,118))
                 return self
             end
+
             function tab:AddParagraph(heading, body)
                 local home=settings.Name=="Inicio"
                 local h=home and 72 or (46+16*math.max(2,math.ceil(#body/53)))
                 local card=row(h)
                 local x=home and 46 or 14
-                if home then symbol(card,heading=="Compatibilidade" and "Check" or "Info",14,12,rgb(255,80,94)) end
+
+                if home then
+                    symbol(card,heading=="Compatibilidade" and "Check" or "Info",14,12,rgb(255,80,94))
+                end
+
                 captionAt(card,heading,x,9,450-x,21,14,true,rgb(255,239,242))
+
                 local label=captionAt(card,body,x,31,450-x,h-35,13,false,rgb(204,188,199))
                 label.TextYAlignment=Enum.TextYAlignment.Top
                 label.TextWrapped=true
             end
+
             function tab:AddBind(s)
                 local r = row(40,s.Name,"tecla bind mouse atalho")
                 text(r,s.Name,UDim2.new(1,-160,1,0))
+
                 local selectKey = button(r,"",UDim2.fromOffset(140,28),UDim2.new(1,-148,0,6))
                 local key = settings.Name .. ":bind:" .. s.Name
-                local slot = {callback = s.Callback, title=settings.Name.." / "..s.Name}
+
+                local slot = {
+                    callback = s.Callback,
+                    title=settings.Name.." / "..s.Name
+                }
+
                 slot.value = validBind(preferences[key]) and preferences[key] or (s.Default or "None")
+
                 function slot.display()
                     selectKey.Text = slot.value == "None" and "Sem tecla" or slot.value
                 end
+
                 function slot.set(name)
                     if not validBind(name) then return false end
+
                     local previousBind = slot.value
+
                     if ready and not importing and not undoing and name~="None" and name~=slot.value then
                         for _,other in ipairs(binds) do
                             if other~=slot and other.value==name then
-                                OrionLib:MakeNotification({Content=name.." também está em "..other.title..". Desfazer reverte a troca.",Time=4})
+                                OrionLib:MakeNotification({
+                                    Content=name.." também está em "..other.title..". Desfazer reverte a troca.",
+                                    Time=4
+                                })
+
                                 break
                             end
                         end
                     end
+
                     slot.value = name
                     slot.display()
                     remember(key,name)
+
                     if ready and not importing and previousBind ~= name then
-                        OrionLib:MakeNotification({Content=s.Name .. ": " .. (name=="None" and "sem tecla" or name),Time=3})
+                        OrionLib:MakeNotification({
+                            Content=s.Name .. ": " .. (name=="None" and "sem tecla" or name),
+                            Time=3
+                        })
                     end
+
                     return true
                 end
+
                 activate(selectKey, function(input)
                     if closed or not ready then return end
+
                     if bindingCapture == slot and input and input.UserInputType == Enum.UserInputType.MouseButton1 then
                         -- Activated ja ocorre na soltura do botao esquerdo.
                         bindingCapture = nil
                         slot.set("MouseButton1")
                         return
                     end
+
                     cancelBind()
+
                     local focused = UIS:GetFocusedTextBox()
                     if focused then focused:ReleaseFocus() end
+
                     bindingCapture = slot
                     selectKey.Text = "Tecla ou mouse?"
+
                     local timer = {}
                     slot.timer = timer
+
                     task.delay(12, function()
-                        if not closed and bindingCapture == slot and slot.timer == timer then cancelBind() end
+                        if not closed and bindingCapture == slot and slot.timer == timer then
+                            cancelBind()
+                        end
                     end)
                 end)
+
                 table.insert(binds, slot)
                 slot.set(slot.value)
+
                 configSetters[key] = slot.set
-                return {Set = function(_,v) return slot.set(v) end,
-                    Matches = function(_,input) return inputName(input) == slot.value end,
+
+                return {
+                    Set = function(_,v)
+                        return slot.set(v)
+                    end,
+
+                    Matches = function(_,input)
+                        return inputName(input) == slot.value
+                    end,
+
                     IsDown = function()
-                    local name = slot.value
-                    if closed or bindingCapture or blocked[name] or name == "None"
-                        or UIS:GetFocusedTextBox() or menuOpen() then return false end
-                    if mouseButtons[name] then
-                        return UIS:IsMouseButtonPressed(Enum.UserInputType[name]) and (name ~= "MouseButton1" or not insideWindow())
+                        local name = slot.value
+
+                        if closed or bindingCapture or blocked[name] or name == "None"
+                            or UIS:GetFocusedTextBox() or menuOpen() then
+                            return false
+                        end
+
+                        if mouseButtons[name] then
+                            return UIS:IsMouseButtonPressed(Enum.UserInputType[name])
+                                and (name ~= "MouseButton1" or not insideWindow())
+                        end
+
+                        return keyCodes[name] ~= nil and UIS:IsKeyDown(keyCodes[name])
                     end
-                    return keyCodes[name] ~= nil and UIS:IsKeyDown(keyCodes[name])
-                end}
+                }
             end
+
             function tab:AddToggle(s)
-                if controlDescriptions[s.Name] then self:AddParagraph("Sobre esta função", controlDescriptions[s.Name]) end
+                if controlDescriptions[s.Name] then
+                    self:AddParagraph("Sobre esta função", controlDescriptions[s.Name])
+                end
+
                 local r = row(40,s.Name)
                 text(r,s.Name,UDim2.new(1,-55,1,0))
+
                 local hit,_,outline=button(r,"",UDim2.fromScale(1,1))
                 hit.BackgroundTransparency=1
                 outline.Transparency=1
+
                 local box=slab(hit,"Switch",411,10,40,20,rgb(63,37,48),0,2,10)
                 local knob=slab(box,"Thumb",3,3,14,14,white,0,3,7)
+
                 local key = settings.Name .. ":" .. s.Name
-                if s.Name == "Usar mouse personalizado LKZ" then key = "Aparencia:Cursor LKZ habilitado V2" end
+
+                if s.Name == "Usar mouse personalizado LKZ" then
+                    key = "Aparencia:Cursor LKZ habilitado V2"
+                end
+
                 local saved = preferences[key]
                 local value = s.Default == true
-                if type(saved) == "boolean" then value = saved end
+
+                if type(saved) == "boolean" then
+                    value = saved
+                end
+
                 local function set(v)
                     local before = value
                     value = v == true
+
                     box.BackgroundColor3=value and rgb(221,17,52) or rgb(65,47,60)
                     knob.Position=px(value and 23 or 3,3)
                     knob.BackgroundColor3=value and white or rgb(178,156,171)
+
                     invoke(s.Callback,value)
                     remember(key,value)
+
                     if ready and not importing and before ~= value then
-                        OrionLib:MakeNotification({Content=s.Name .. (value and " ativado" or " desativado"),Time=3})
+                        OrionLib:MakeNotification({
+                            Content=s.Name .. (value and " ativado" or " desativado"),
+                            Time=3
+                        })
                     end
                 end
-                activate(hit,function() cancelBind() set(not value) end)
+
+                activate(hit,function()
+                    cancelBind()
+                    set(not value)
+                end)
+
                 set(value)
+
                 configSetters[key] = set
-                self:AddBind({Name = "Atalho: " .. s.Name, Callback = function() set(not value) end})
-                return {Set = function(_,v) set(v) end}
+
+                self:AddBind({
+                    Name = "Atalho: " .. s.Name,
+                    Callback = function()
+                        set(not value)
+                    end
+                })
+
+                return {
+                    Set = function(_,v)
+                        set(v)
+                    end
+                }
             end
+
             function tab:AddSlider(s)
-                if controlDescriptions[s.Name] then self:AddParagraph("Sobre este ajuste", controlDescriptions[s.Name]) end
+                if controlDescriptions[s.Name] then
+                    self:AddParagraph("Sobre este ajuste", controlDescriptions[s.Name])
+                end
+
                 local r = row(64,s.Name)
+
                 local label = text(r,"",UDim2.new(1,-82,0,29))
                 label.TextSize=13
+
                 local less=button(r,"−",UDim2.fromOffset(26,23),UDim2.new(1,-66,0,4))
                 local more=button(r,"+",UDim2.fromOffset(26,23),UDim2.new(1,-36,0,4))
+
                 local gesture, gestureStartValue
+
                 local bar = button(r,"",UDim2.new(1,-20,0,18),UDim2.fromOffset(10,35))
-                local fill = make("Frame",{BackgroundColor3 = white,
-                    BorderSizePixel = 0,Size = UDim2.new()},bar)
+
+                local fill = make("Frame",{
+                    BackgroundColor3 = white,
+                    BorderSizePixel = 0,
+                    Size = UDim2.new()
+                },bar)
+
                 round(fill)
-                tint(fill,0,{{0,130,5,29},{.72,223,10,43},{1,255,79,84}})
+
+                tint(fill,0,{
+                    {0,130,5,29},
+                    {.72,223,10,43},
+                    {1,255,79,84}
+                })
+
                 local key = settings.Name .. ":" .. s.Name
-                if s.Name == "Tamanho do mouse LKZ" then key = "Aparencia:Tamanho do cursor LKZ V2" end
+
+                if s.Name == "Tamanho do mouse LKZ" then
+                    key = "Aparencia:Tamanho do cursor LKZ V2"
+                end
+
                 local saved = preferences[key]
-                local value, sliding = type(saved) == "number" and saved == saved and math.abs(saved) < math.huge and saved or s.Default, false
+
+                local value, sliding =
+                    type(saved) == "number" and saved == saved and math.abs(saved) < math.huge and saved or s.Default,
+                    false
+
                 local function set(v)
                     local step = s.Increment or 1
-                    value = math.clamp(s.Min + math.floor((v-s.Min)/step+0.5)*step,s.Min,s.Max)
+
+                    value = math.clamp(
+                        s.Min + math.floor((v-s.Min)/step+0.5)*step,
+                        s.Min,
+                        s.Max
+                    )
+
                     fill.Size = UDim2.fromScale((value-s.Min)/(s.Max-s.Min),1)
                     label.Text = s.Name .. ": " .. tostring(value) .. " " .. (s.ValueName or "")
+
                     invoke(s.Callback,value)
                     remember(key,value,sliding,gesture)
                 end
+
                 local function move()
                     local inset = game:GetService("GuiService"):GetGuiInset()
                     local x = UIS:GetMouseLocation().X - inset.X
-                    set(s.Min + math.clamp((x-bar.AbsolutePosition.X)/math.max(bar.AbsoluteSize.X,1),0,1)*(s.Max-s.Min))
+
+                    set(
+                        s.Min + math.clamp(
+                            (x-bar.AbsolutePosition.X)/math.max(bar.AbsoluteSize.X,1),
+                            0,
+                            1
+                        )*(s.Max-s.Min)
+                    )
                 end
+
                 activate(less,function()
                     cancelBind()
+
                     local before=value
                     set(value-(s.Increment or 1))
-                    if ready and before~=value then OrionLib:MakeNotification({Content=s.Name .. ": " .. tostring(value),Time=2.5}) end
+
+                    if ready and before~=value then
+                        OrionLib:MakeNotification({
+                            Content=s.Name .. ": " .. tostring(value),
+                            Time=2.5
+                        })
+                    end
                 end)
+
                 activate(more,function()
                     cancelBind()
+
                     local before=value
                     set(value+(s.Increment or 1))
-                    if ready and before~=value then OrionLib:MakeNotification({Content=s.Name .. ": " .. tostring(value),Time=2.5}) end
+
+                    if ready and before~=value then
+                        OrionLib:MakeNotification({
+                            Content=s.Name .. ": " .. tostring(value),
+                            Time=2.5
+                        })
+                    end
                 end)
+
                 on(bar.InputBegan,function(input)
                     if input.UserInputType == Enum.UserInputType.MouseButton1 then
                         cancelBind()
@@ -1754,75 +3495,139 @@ do
                         move()
                     end
                 end)
+
                 on(UIS.InputChanged,function(input)
-                    if sliding and input.UserInputType == Enum.UserInputType.MouseMovement then move() end
+                    if sliding and input.UserInputType == Enum.UserInputType.MouseMovement then
+                        move()
+                    end
                 end)
+
                 local function finishDrag()
                     if not sliding then return end
+
                     sliding,gesture=false,nil
+
                     if ready and not closed then
                         if gestureStartValue ~= nil and gestureStartValue ~= value then
-                            OrionLib:MakeNotification({Content=s.Name .. ": " .. tostring(value),Time=2.5})
+                            OrionLib:MakeNotification({
+                                Content=s.Name .. ": " .. tostring(value),
+                                Time=2.5
+                            })
                         end
+
                         saveNow()
                     end
+
                     gestureStartValue=nil
                 end
+
                 on(UIS.InputEnded,function(input)
-                    if input.UserInputType == Enum.UserInputType.MouseButton1 then finishDrag() end
+                    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+                        finishDrag()
+                    end
                 end)
+
                 on(UIS.WindowFocusReleased,finishDrag)
+
                 set(value)
                 configSetters[key] = set
-                return {Set = function(_,v) set(v) end}
+
+                return {
+                    Set = function(_,v)
+                        set(v)
+                    end
+                }
             end
+
             -- Lista de jogadores: selecao manual por UserId, sem seguir ou clicar automaticamente.
             function tab:AddPlayerPicker(s)
                 local card = row(298,"Selecionar jogador","teleportar nome buscar")
+
                 local heading = text(card,"JOGADORES DO SERVIDOR",UDim2.new(1,-16,0,23))
                 heading.Font = Enum.Font.GothamBold
-                local search = make("TextBox", {Position = UDim2.fromOffset(10,27),
-                    Size = UDim2.new(1,-20,0,31), BackgroundColor3 = Color3.fromRGB(25,12,18),
-                    TextColor3 = Color3.new(1,1,1), PlaceholderColor3 = Color3.fromRGB(170,150,155),
-                    PlaceholderText = "Buscar nome ou @usuario", Text = "", ClearTextOnFocus = false,
-                    TextSize = 14, Font = Enum.Font.GothamMedium, BorderSizePixel = 0},card)
+
+                local search = make("TextBox", {
+                    Position = UDim2.fromOffset(10,27),
+                    Size = UDim2.new(1,-20,0,31),
+                    BackgroundColor3 = Color3.fromRGB(25,12,18),
+                    TextColor3 = Color3.new(1,1,1),
+                    PlaceholderColor3 = Color3.fromRGB(170,150,155),
+                    PlaceholderText = "Buscar nome ou @usuario",
+                    Text = "",
+                    ClearTextOnFocus = false,
+                    TextSize = 14,
+                    Font = Enum.Font.GothamMedium,
+                    BorderSizePixel = 0
+                },card)
+
                 round(search,6)
-                local list = make("ScrollingFrame", {Position = UDim2.fromOffset(10,64),
-                    Size = UDim2.new(1,-20,0,158), CanvasSize = UDim2.new(),
-                    AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 4,
+
+                local list = make("ScrollingFrame", {
+                    Position = UDim2.fromOffset(10,64),
+                    Size = UDim2.new(1,-20,0,158),
+                    CanvasSize = UDim2.new(),
+                    AutomaticCanvasSize = Enum.AutomaticSize.Y,
+                    ScrollBarThickness = 4,
                     ScrollBarImageColor3 = Color3.fromRGB(205,24,50),
-                    BackgroundColor3 = Color3.fromRGB(13,8,12), BorderSizePixel = 0},card)
+                    BackgroundColor3 = Color3.fromRGB(13,8,12),
+                    BorderSizePixel = 0
+                },card)
+
                 round(list,6)
-                make("UIListLayout", {Padding = UDim.new(0,3), SortOrder = Enum.SortOrder.LayoutOrder},list)
+
+                make("UIListLayout",{
+                    Padding = UDim.new(0,3),
+                    SortOrder = Enum.SortOrder.LayoutOrder
+                },list)
+
                 local selection = text(card,"Selecione um jogador",UDim2.new(1,-20,0,30))
                 selection.Position = UDim2.fromOffset(10,224)
                 selection.TextTruncate = Enum.TextTruncate.AtEnd
-                local go = button(card,"TELEPORTAR PARA SELECIONADO",UDim2.new(1,-20,0,32),UDim2.fromOffset(10,259))
+
+                local go = button(
+                    card,
+                    "TELEPORTAR PARA SELECIONADO",
+                    UDim2.new(1,-20,0,32),
+                    UDim2.fromOffset(10,259)
+                )
+
                 local entries, selectedId = {}, nil
+
                 local function refresh()
                     local items, alive = {}, {}
                     local myCharacter = player.Character
                     local myRoot = myCharacter and myCharacter:FindFirstChild("HumanoidRootPart")
                     local query = string.lower(search.Text)
+
                     for _, other in ipairs(Players:GetPlayers()) do
                         if other ~= player then
                             local id = other.UserId
                             alive[id] = true
+
                             local character = other.Character
                             local targetRoot = character and character:FindFirstChild("HumanoidRootPart")
                             local hum = character and character:FindFirstChildOfClass("Humanoid")
                             local distance = math.huge
+
                             if myRoot and targetRoot and hum and hum.Health > 0 then
                                 distance = (targetRoot.Position-myRoot.Position).Magnitude
                             end
-                            local matches = query == "" or string.find(string.lower(other.Name),query,1,true)
+
+                            local matches = query == ""
+                                or string.find(string.lower(other.Name),query,1,true)
                                 or string.find(string.lower(other.DisplayName),query,1,true)
                                 or string.find("@"..string.lower(other.Name),query,1,true)
+
                             if matches then
-                                table.insert(items,{player=other,id=id,distance=distance})
+                                table.insert(items,{
+                                    player=other,
+                                    id=id,
+                                    distance=distance
+                                })
                             end
                         end
                     end
+
                     for id, item in pairs(entries) do
                         if not alive[id] then
                             item.object:Destroy()
@@ -1831,173 +3636,429 @@ do
                             item.object.Visible = false
                         end
                     end
-                    if selectedId and not alive[selectedId] then selectedId = nil end
+
+                    if selectedId and not alive[selectedId] then
+                        selectedId = nil
+                    end
+
                     table.sort(items,function(a,b)
-                        if a.distance == b.distance then return a.id < b.id end
+                        if a.distance == b.distance then
+                            return a.id < b.id
+                        end
+
                         return a.distance < b.distance
                     end)
+
                     for index, info in ipairs(items) do
                         local id = info.id
                         local item = entries[id]
+
                         if not item then
-                            local b = make("TextButton", {Size = UDim2.new(1,-6,0,31),
-                                BackgroundColor3 = Color3.fromRGB(33,13,20), BorderSizePixel = 0,
-                                Text = "", TextColor3 = Color3.new(1,1,1),
-                                Font = Enum.Font.GothamMedium, TextSize = 13,
-                                TextTruncate = Enum.TextTruncate.AtEnd, AutoButtonColor = true},list)
+                            local b = make("TextButton",{
+                                Size = UDim2.new(1,-6,0,31),
+                                BackgroundColor3 = Color3.fromRGB(33,13,20),
+                                BorderSizePixel = 0,
+                                Text = "",
+                                TextColor3 = Color3.new(1,1,1),
+                                Font = Enum.Font.GothamMedium,
+                                TextSize = 13,
+                                TextTruncate = Enum.TextTruncate.AtEnd,
+                                AutoButtonColor = true
+                            },list)
+
                             round(b,5)
+
                             item = {object = b}
                             entries[id] = item
+
                             -- A identidade pertence ao botao; a ordenacao nunca troca seu alvo.
                             b.Activated:Connect(function()
                                 selectedId = id
                                 refresh()
                             end)
                         end
+
                         local label = info.player.DisplayName .. " (@" .. info.player.Name .. ")"
-                        local distance = info.distance == math.huge and "indisponivel" or (math.floor(info.distance+0.5).." studs")
+                        local distance = info.distance == math.huge
+                            and "indisponivel"
+                            or (math.floor(info.distance+0.5).." studs")
+
                         local b = item.object
+
                         b.Text = (selectedId == id and "[X] " or "") .. label .. "  |  " .. distance
-                        b.BackgroundColor3 = selectedId == id and Color3.fromRGB(137,21,40) or Color3.fromRGB(33,13,20)
+                        b.BackgroundColor3 = selectedId == id
+                            and Color3.fromRGB(137,21,40)
+                            or Color3.fromRGB(33,13,20)
+
                         b.LayoutOrder = index
                         b.Visible = true
                     end
+
                     local selected = selectedId and Players:GetPlayerByUserId(selectedId)
-                    selection.Text = selected and ("Selecionado: @" .. selected.Name) or "Selecione um jogador"
-                    go.Text = selected and ("TELEPORTAR: @"..selected.Name) or "TELEPORTAR PARA SELECIONADO"
+
+                    selection.Text = selected
+                        and ("Selecionado: @" .. selected.Name)
+                        or "Selecione um jogador"
+
+                    go.Text = selected
+                        and ("TELEPORTAR: @"..selected.Name)
+                        or "TELEPORTAR PARA SELECIONADO"
+
                     go.Active = selected ~= nil
-                    if #items == 0 and not selected then selection.Text = "Nenhum jogador encontrado" end
+
+                    if #items == 0 and not selected then
+                        selection.Text = "Nenhum jogador encontrado"
+                    end
                 end
+
                 on(search:GetPropertyChangedSignal("Text"),refresh)
+
                 activate(go,function()
                     local selected = selectedId and Players:GetPlayerByUserId(selectedId)
-                    if selected then invoke(s.Callback,selected) end
+
+                    if selected then
+                        invoke(s.Callback,selected)
+                    end
+
                     refresh()
                 end)
+
                 local elapsed = 0.6
+
                 on(game:GetService("RunService").Heartbeat,function(dt)
                     if not page.Visible or not window.Visible or not root.Enabled then return end
+
                     elapsed = elapsed + dt
                     if elapsed < 0.6 then return end
+
                     elapsed = 0
                     refresh()
                 end)
+
                 local ok, err = pcall(refresh)
                 if not ok then issue("lista",err) end
             end
+
             function tab:AddConfigProfile()
                 local card = row(178,"Perfil","salvar importar exportar configuracoes json")
+
                 local label = text(card,status,UDim2.new(1,-20,0,42))
                 label.Position = UDim2.fromOffset(10,3)
                 label.TextWrapped = true
                 label.TextSize = 12
+
                 statusChanged = function(message,tag,kind)
-                    if label.Parent then label.Text = message end
+                    if label.Parent then
+                        label.Text = message
+                    end
+
                     if saveBadge.Parent then
                         saveBadge.Text=tag
                         saveBadge.TextColor3=badgeColors[kind] or badgeColors.idle
                     end
                 end
+
                 statusChanged(status,badge,tone)
-                local field = make("TextBox", {Position = UDim2.fromOffset(10,50),
-                    Size = UDim2.new(1,-20,0,73), BackgroundColor3 = Color3.fromRGB(20,9,13),
-                    BorderSizePixel = 0, TextColor3 = Color3.new(1,1,1),
-                    TextSize = 12, Font = Enum.Font.Code, Text = "", MultiLine = true,
-                    ClearTextOnFocus = false, TextWrapped = true,
-                    PlaceholderText = "Exporte ou cole seu perfil JSON aqui"}, card)
+
+                local field = make("TextBox", {
+                    Position = UDim2.fromOffset(10,50),
+                    Size = UDim2.new(1,-20,0,73),
+                    BackgroundColor3 = Color3.fromRGB(20,9,13),
+                    BorderSizePixel = 0,
+                    TextColor3 = Color3.new(1,1,1),
+                    TextSize = 12,
+                    Font = Enum.Font.Code,
+                    Text = "",
+                    MultiLine = true,
+                    ClearTextOnFocus = false,
+                    TextWrapped = true,
+                    PlaceholderText = "Exporte ou cole seu perfil JSON aqui"
+                }, card)
+
                 round(field,6)
-                local exportButton = button(card,"Exportar perfil",UDim2.new(0.5,-15,0,34),UDim2.fromOffset(10,132))
-                local importButton = button(card,"Importar perfil",UDim2.new(0.5,-15,0,34),UDim2.new(0.5,5,0,132))
+
+                local exportButton = button(
+                    card,
+                    "Exportar perfil",
+                    UDim2.new(0.5,-15,0,34),
+                    UDim2.fromOffset(10,132)
+                )
+
+                local importButton = button(
+                    card,
+                    "Importar perfil",
+                    UDim2.new(0.5,-15,0,34),
+                    UDim2.new(0.5,5,0,132)
+                )
+
                 activate(exportButton,function()
                     cancelBind()
+
                     local ok, payload = pcall(exportConfig)
-                    if not ok then self._configNotify("Falha ao exportar.") return end
+
+                    if not ok then
+                        self._configNotify("Falha ao exportar.")
+                        return
+                    end
+
                     field.Text = payload
+
                     self._configNotify("Copie o JSON (Ctrl+A, Ctrl+C) e guarde em um arquivo de texto.")
                 end)
+
                 activate(importButton,function()
                     cancelBind()
+
                     local _, message = importConfig(field.Text)
                     self._configNotify(message)
                 end)
             end
+
             tab._configNotify = function(message)
-                OrionLib:MakeNotification({Content = message, Time = 5})
+                OrionLib:MakeNotification({
+                    Content = message,
+                    Time = 5
+                })
             end
+
             function tab:AddButton(s)
-                if controlDescriptions[s.Name] then self:AddParagraph("Sobre esta ação", controlDescriptions[s.Name]) end
+                if controlDescriptions[s.Name] then
+                    self:AddParagraph("Sobre esta ação", controlDescriptions[s.Name])
+                end
+
                 local r = row(38,s.Name)
                 local b = button(r,s.Name,UDim2.fromScale(1,1))
-                activate(b,function() cancelBind() invoke(s.Callback) end)
+
+                activate(b,function()
+                    cancelBind()
+                    invoke(s.Callback)
+                end)
             end
+
             return tab
         end
+
         on(UIS.WindowFocusReleased,flushProfile)
         on(player.OnTeleport,flushProfile)
+
         on(Players.PlayerRemoving,function(leaving)
-            if leaving==player then flushProfile() end
+            if leaving==player then
+                flushProfile()
+            end
         end)
-        if root.Destroying then on(root.Destroying,flushProfile) end
+
+        if root.Destroying then
+            on(root.Destroying,flushProfile)
+        end
+
         self._initVisual = function()
             local visual = api:MakeTab({Name = "Aparencia"})
+
             visual:AddSection({Name = "PERSONALIZAR PAINEL"})
-            visual:AddBind({Name = "Mostrar / ocultar janela", Default = "Insert", Callback = function() endOpening() dismiss() window.Visible = not window.Visible refreshCustomCursor() end})
-            visual:AddToggle({Name="Animação de abertura",Default=true,Callback=function(v)
-                introEnabled=v
-                if not v then endOpening() end
-            end})
-            visual:AddButton({Name="Rever abertura",Callback=playOpening})
-            visual:AddSection({Name="CURSOR DO MOUSE"})
-            visual:AddToggle({Name="Usar mouse personalizado LKZ",Default=true,Callback=function(v)
-                cursorEnabled=v==true
-                refreshCustomCursor()
-            end})
-            visual:AddSlider({Name="Tamanho do mouse LKZ",Min=24,Max=96,Default=30,
-                Increment=2,ValueName="px",Callback=function(v)
-                    cursorSize=v
-                    if cursorImage then cursorImage.Size=UDim2.fromOffset(cursorSize,cursorSize) end
-                end})
-            visual:AddParagraph("Mouse LKZ","O cursor LKZ acompanha o mouse enquanto o jogo permite ponteiro livre. Em jogos FPS que travam o mouse no centro, ele some automaticamente e respeita o controle do jogo.")
-            visual:AddSection({Name="AURA DO MOUSE"})
-            visual:AddToggle({Name="Aura preta do mouse",Default=true,Callback=function(v)
-                cursorAuraEnabled=v==true
-                if not cursorAuraEnabled then
-                    for _,particle in ipairs(activeAuraParticles) do
-                        if particle and particle.Parent then particle:Destroy() end
-                    end
-                    table.clear(activeAuraParticles)
+
+            visual:AddBind({
+                Name = "Mostrar / ocultar janela",
+                Default = "Insert",
+                Callback = function()
+                    endOpening()
+                    dismiss()
+                    window.Visible = not window.Visible
+                    refreshCustomCursor()
                 end
-            end})
-            visual:AddParagraph("Fumaca negra","Nuvens de fumaca preta se soltam do cursor, se expandem e se desfazem suavemente em menos de meio segundo. O efeito acompanha apenas o movimento, fica atras do cursor e tem limite de particulas para preservar a fluidez.")
-            visual:AddToggle({Name = "Animacao do fundo", Default = true, Callback = function(v) animationEnabled = v end})
-            visual:AddToggle({Name = "Poeira no fundo", Default = true, Callback = function(v) dustEnabled = v end})
-            visual:AddSlider({Name = "Quantidade de particulas", Min = 0, Max = 32, Default = 24,
-                Increment = 1, ValueName = "particulas", Callback = function(v) dustAmount = v end})
-            visual:AddSlider({Name = "Velocidade da animacao", Min = 10, Max = 200, Default = 100,
-                Increment = 5, ValueName = "%", Callback = function(v) animationSpeed = v / 100 end})
-            visual:AddSlider({Name = "Escala do painel", Min = 70, Max = 120, Default = 100,
-                Increment = 5, ValueName = "%", Callback = function(v)
+            })
+
+            -- LKZ ADD-ON: o atalho existente passa a usar o fade.
+            -- O callback antigo continua definido acima; este wrapper controla a transicao.
+            for _, slot in ipairs(binds) do
+                if slot.title == "Aparencia / Mostrar / ocultar janela" then
+                    local previousCallback = slot.callback
+
+                    slot.callback = function()
+                        endOpening()
+                        dismiss()
+                        cancelBind()
+
+                        self._setPanelVisible(not panelTargetVisible)
+                    end
+
+                    break
+                end
+            end
+
+            visual:AddToggle({
+                Name="Animação de abertura",
+                Default=true,
+                Callback=function(v)
+                    introEnabled=v
+                    if not v then endOpening() end
+                end
+            })
+
+            visual:AddButton({
+                Name="Rever abertura",
+                Callback=playOpening
+            })
+
+            visual:AddSection({Name="CURSOR DO MOUSE"})
+
+            visual:AddToggle({
+                Name="Usar mouse personalizado LKZ",
+                Default=true,
+                Callback=function(v)
+                    cursorEnabled=v==true
+                    refreshCustomCursor()
+                end
+            })
+
+            visual:AddSlider({
+                Name="Tamanho do mouse LKZ",
+                Min=24,
+                Max=96,
+                Default=30,
+                Increment=2,
+                ValueName="px",
+                Callback=function(v)
+                    cursorSize=v
+
+                    if cursorImage then
+                        cursorImage.Size=UDim2.fromOffset(cursorSize,cursorSize)
+                    end
+                end
+            })
+
+            visual:AddParagraph(
+                "Mouse LKZ",
+                "O cursor LKZ acompanha o mouse enquanto o jogo permite ponteiro livre. Em jogos FPS que travam o mouse no centro, ele some automaticamente e respeita o controle do jogo."
+            )
+
+            visual:AddSection({Name="AURA DO MOUSE"})
+
+            visual:AddToggle({
+                Name="Aura preta do mouse",
+                Default=true,
+                Callback=function(v)
+                    cursorAuraEnabled=v==true
+
+                    if not cursorAuraEnabled then
+                        for _,particle in ipairs(activeAuraParticles) do
+                            if particle and particle.Parent then
+                                particle:Destroy()
+                            end
+                        end
+
+                        table.clear(activeAuraParticles)
+                    end
+                end
+            })
+
+            visual:AddParagraph(
+                "Fumaca negra",
+                "Nuvens de fumaca preta se soltam do cursor, se expandem e se desfazem suavemente em menos de meio segundo. O efeito acompanha apenas o movimento, fica atras do cursor e tem limite de particulas para preservar a fluidez."
+            )
+
+            visual:AddToggle({
+                Name = "Animacao do fundo",
+                Default = true,
+                Callback = function(v)
+                    animationEnabled = v
+                end
+            })
+
+            visual:AddToggle({
+                Name = "Poeira no fundo",
+                Default = true,
+                Callback = function(v)
+                    dustEnabled = v
+                end
+            })
+
+            visual:AddSlider({
+                Name = "Quantidade de particulas",
+                Min = 0,
+                Max = 32,
+                Default = 24,
+                Increment = 1,
+                ValueName = "particulas",
+                Callback = function(v)
+                    dustAmount = v
+                end
+            })
+
+            visual:AddSlider({
+                Name = "Velocidade da animacao",
+                Min = 10,
+                Max = 200,
+                Default = 100,
+                Increment = 5,
+                ValueName = "%",
+                Callback = function(v)
+                    animationSpeed = v / 100
+                end
+            })
+
+            visual:AddSlider({
+                Name = "Escala do painel",
+                Min = 70,
+                Max = 120,
+                Default = 100,
+                Increment = 5,
+                ValueName = "%",
+                Callback = function(v)
                     local scale = window:FindFirstChildOfClass("UIScale")
-                    if not scale then scale = make("UIScale", {}, window) end
+
+                    if not scale then
+                        scale = make("UIScale", {}, window)
+                    end
+
                     scale.Scale = v / 100
-                end})
-            visual:AddButton({Name = "Centralizar janela", Callback = function()
-                window.AnchorPoint = Vector2.new(0.5,0.5)
-                window.Position = UDim2.fromScale(0.5,0.5)
-            end})
-            visual:AddButton({Name = "Salvar configuracoes agora", Callback = function()
-                self:MakeNotification({Content = saveNow(true) and "Configuracoes salvas e verificadas." or "Nao foi possivel confirmar a gravacao local. Exporte o perfil.", Time = 5})
-            end})
-            visual:AddParagraph("Configuracoes", "Perfil separado pelo UserId da conta Roblox e compartilhado entre jogos. Trocar de jogo mantém seus ajustes; trocar de conta carrega outro perfil. Salvo ou Conta confirma a revisão em disco. Só RAM indica que é preciso exportar.")
+                end
+            })
+
+            visual:AddButton({
+                Name = "Centralizar janela",
+                Callback = function()
+                    window.AnchorPoint = Vector2.new(0.5,0.5)
+                    window.Position = UDim2.fromScale(0.5,0.5)
+                end
+            })
+
+            visual:AddButton({
+                Name = "Salvar configuracoes agora",
+                Callback = function()
+                    self:MakeNotification({
+                        Content = saveNow(true)
+                            and "Configuracoes salvas e verificadas."
+                            or "Nao foi possivel confirmar a gravacao local. Exporte o perfil.",
+                        Time = 5
+                    })
+                end
+            })
+
+            visual:AddParagraph(
+                "Configuracoes",
+                "Perfil separado pelo UserId da conta Roblox e compartilhado entre jogos. Trocar de jogo mantém seus ajustes; trocar de conta carrega outro perfil. Salvo ou Conta confirma a revisão em disco. Só RAM indica que é preciso exportar."
+            )
+
             visual:AddConfigProfile()
         end
+
         return api
     end
+
     function OrionLib:Init()
-        if self._initVisual then self._initVisual() end
+        if self._initVisual then
+            self._initVisual()
+        end
+
         window.Visible = true
         root.Enabled = true
         refreshCustomCursor()
+
+        -- LKZ ADD-ON: inicializa o painel visivel sem fade de carregamento.
+        -- A partir daqui, o Insert controla as animacoes de entrada e saida.
+        if self._setPanelVisible then
+            self._setPanelVisible(true,true)
+        end
     end
 end
 
@@ -2010,420 +4071,778 @@ local Workspace = game:GetService("Workspace")
 local me = Players.LocalPlayer
 
 local state = {
-    esp = false, aim = false, showFOV = true,
-    radius = 150, smooth = 0.35, speed = 0.2, transparency = 0.45, teamCheck = false, maxDistance = 0,
-    skeleton = false, tracer = false, names = false, health = false, distance = false,
-    espTeam = false, espRGB = true, lineThickness = 2, identify = true, espOpacity = 1
+    esp = false,
+    aim = false,
+    showFOV = true,
+    radius = 150,
+    smooth = 0.35,
+    speed = 0.2,
+    transparency = 0.45,
+    teamCheck = false,
+    maxDistance = 0,
+    skeleton = false,
+    tracer = false,
+    names = false,
+    health = false,
+    distance = false,
+    espTeam = false,
+    espRGB = true,
+    lineThickness = 2,
+    identify = true,
+    espOpacity = 1
 }
+
 local connections, tracked, highlights = {}, {}, {}
 local circle, destroyed = nil, false
 local controller = {}
+
 writeShared("OrionPCController", controller)
+
 local function connect(signal, callback)
     local connection = signal:Connect(callback)
     table.insert(connections, connection)
     return connection
 end
+
 -- ESP modular. Nenhum filtro de distancia: somente personagens replicados.
 -- Camada nativa de interface, independente da API Drawing.
 local espGui
 local visuals = {}
 local baseColor = Color3.fromRGB(255, 65, 90)
 local white = Color3.fromRGB(255, 255, 255)
+
 local function anyOverlay()
     return state.skeleton or state.tracer or state.names or state.health or state.distance
         or (state.esp and state.identify)
 end
+
 local function anyESP()
     return not destroyed and (state.esp or anyOverlay())
 end
+
 -- O mesmo criterio alimenta o texto e a opcao de ocultar aliados.
-local allyTag = {text="ALIADO", color=Color3.fromRGB(86,235,149)}
-local enemyTag = {text="INIMIGO", color=Color3.fromRGB(255,85,93)}
-local unknownTag = {text="INDEFINIDO", color=Color3.fromRGB(208,214,226)}
+local allyTag = {
+    text="ALIADO",
+    color=Color3.fromRGB(86,235,149)
+}
+
+local enemyTag = {
+    text="INIMIGO",
+    color=Color3.fromRGB(255,85,93)
+}
+
+local unknownTag = {
+    text="INDEFINIDO",
+    color=Color3.fromRGB(208,214,226)
+}
+
 local function relation(player)
     if me.Neutral or player.Neutral then return unknownTag end
+
     local mine, other = me.Team, player.Team
+
     if not mine or not other then return unknownTag end
     if mine == other then return allyTag end
+
     return enemyTag
 end
+
 local function highlightOpacity(h)
     h.OutlineTransparency = 1 - state.espOpacity
     h.FillTransparency = 1 - (1 - state.transparency) * state.espOpacity
 end
+
 local function textOpacity(item)
     item.TextTransparency = 1 - state.espOpacity
     item.TextStrokeTransparency = 1 - 0.85 * state.espOpacity
 end
+
 local function visualOpacity(v)
     local alpha = 1 - state.espOpacity
+
     v.tracer.BackgroundTransparency = alpha
     v.empty.BackgroundTransparency = alpha
     v.fill.BackgroundTransparency = alpha
-    for _,line in pairs(v.lines) do line.BackgroundTransparency = alpha end
+
+    for _,line in pairs(v.lines) do
+        line.BackgroundTransparency = alpha
+    end
+
     textOpacity(v.tag)
     textOpacity(v.name)
     textOpacity(v.hp)
     textOpacity(v.distance)
 end
+
 local function setOpacity(percent)
     state.espOpacity = math.clamp(percent/100,0,1)
-    for _,h in pairs(highlights) do highlightOpacity(h) end
-    for _,v in pairs(visuals) do visualOpacity(v) end
-    if espGui then espGui.Enabled = state.espOpacity > 0 end
+
+    for _,h in pairs(highlights) do
+        highlightOpacity(h)
+    end
+
+    for _,v in pairs(visuals) do
+        visualOpacity(v)
+    end
+
+    if espGui then
+        espGui.Enabled = state.espOpacity > 0
+    end
 end
+
 local function ui(class, properties, parent)
     local obj = Instance.new(class)
-    for k, v in pairs(properties) do obj[k] = v end
+
+    for k, v in pairs(properties) do
+        obj[k] = v
+    end
+
     obj.Parent = parent
     return obj
 end
+
 local function getESPGui()
     if not espGui then
-        espGui = ui("ScreenGui", {Name = "LKZ_ESP_Overlay", ResetOnSpawn = false, Enabled = state.espOpacity > 0,
-            IgnoreGuiInset = true, DisplayOrder = 99, ZIndexBehavior = Enum.ZIndexBehavior.Sibling},
-            me:WaitForChild("PlayerGui"))
+        espGui = ui("ScreenGui",{
+            Name = "LKZ_ESP_Overlay",
+            ResetOnSpawn = false,
+            Enabled = state.espOpacity > 0,
+            IgnoreGuiInset = true,
+            DisplayOrder = 99,
+            ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+        },me:WaitForChild("PlayerGui"))
     end
+
     return espGui
 end
+
 local function newLine(parent)
-    return ui("Frame", {BackgroundColor3 = baseColor, BackgroundTransparency = 1-state.espOpacity, BorderSizePixel = 0,
-        AnchorPoint = Vector2.new(0.5,0.5), Visible = false, Active = false}, parent)
+    return ui("Frame",{
+        BackgroundColor3 = baseColor,
+        BackgroundTransparency = 1-state.espOpacity,
+        BorderSizePixel = 0,
+        AnchorPoint = Vector2.new(0.5,0.5),
+        Visible = false,
+        Active = false
+    }, parent)
 end
+
 local function newText(parent, width, height)
-    return ui("TextLabel", {Size = UDim2.fromOffset(width,height), AnchorPoint = Vector2.new(0.5,0.5),
-        BackgroundTransparency = 1, TextColor3 = white, TextStrokeTransparency = 0.15,
-        Font = Enum.Font.GothamBold, TextSize = 12, Visible = false, Active = false}, parent)
+    return ui("TextLabel",{
+        Size = UDim2.fromOffset(width,height),
+        AnchorPoint = Vector2.new(0.5,0.5),
+        BackgroundTransparency = 1,
+        TextColor3 = white,
+        TextStrokeTransparency = 0.15,
+        Font = Enum.Font.GothamBold,
+        TextSize = 12,
+        Visible = false,
+        Active = false
+    }, parent)
 end
+
 local function newVisual(player, character)
-    local root = ui("Frame", {Name = "Player_" .. player.UserId, Size = UDim2.fromScale(1,1),
-        BackgroundTransparency = 1, Visible = false, Active = false}, getESPGui())
-    local v = {character = character, root = root, lines = {}, lineCount = 0, parts = {}, tracer = newLine(root)}
+    local root = ui("Frame",{
+        Name = "Player_" .. player.UserId,
+        Size = UDim2.fromScale(1,1),
+        BackgroundTransparency = 1,
+        Visible = false,
+        Active = false
+    }, getESPGui())
+
+    local v = {
+        character = character,
+        root = root,
+        lines = {},
+        lineCount = 0,
+        parts = {},
+        tracer = newLine(root)
+    }
+
     v.tag = newText(root, 130, 16)
     v.name = newText(root, 220, 16)
     v.distance = newText(root, 150, 15)
     v.hp = newText(root, 120, 15)
-    v.bar = ui("Frame", {Size = UDim2.fromOffset(64,5), AnchorPoint = Vector2.new(0.5,0.5),
-        BackgroundTransparency = 1, BorderSizePixel = 0, Visible = false},root)
+
+    v.bar = ui("Frame",{
+        Size = UDim2.fromOffset(64,5),
+        AnchorPoint = Vector2.new(0.5,0.5),
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        Visible = false
+    },root)
+
     -- As duas metades da barra ficam lado a lado para nao somar opacidades.
-    v.empty = ui("Frame", {AnchorPoint=Vector2.new(1,0), Position=UDim2.fromScale(1,0),
-        Size=UDim2.fromScale(0,1), BackgroundColor3=Color3.fromRGB(24,24,28), BorderSizePixel=0},v.bar)
-    v.fill = ui("Frame", {Size = UDim2.fromScale(1,1), BackgroundColor3 = Color3.fromRGB(50,230,90),
-        BorderSizePixel = 0},v.bar)
+    v.empty = ui("Frame",{
+        AnchorPoint=Vector2.new(1,0),
+        Position=UDim2.fromScale(1,0),
+        Size=UDim2.fromScale(0,1),
+        BackgroundColor3=Color3.fromRGB(24,24,28),
+        BorderSizePixel=0
+    },v.bar)
+
+    v.fill = ui("Frame",{
+        Size = UDim2.fromScale(1,1),
+        BackgroundColor3 = Color3.fromRGB(50,230,90),
+        BorderSizePixel = 0
+    },v.bar)
+
     visualOpacity(v)
     visuals[player] = v
+
     return v
 end
+
 local function removeVisual(player)
     local v = visuals[player]
-    if v then v.root:Destroy() visuals[player] = nil end
+
+    if v then
+        v.root:Destroy()
+        visuals[player] = nil
+    end
 end
+
 local function removeHighlight(player)
-    if highlights[player] then highlights[player]:Destroy() end
+    if highlights[player] then
+        highlights[player]:Destroy()
+    end
+
     highlights[player] = nil
 end
+
 local function applyHighlight(player, character)
     removeHighlight(player)
+
     if not state.esp or destroyed or player == me or not character then return end
+
     local h = Instance.new("Highlight")
     h.Name = "OrionPC_RGB"
     h.Adornee = character
     h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+
     highlightOpacity(h)
+
     h.FillColor = Color3.fromHSV((os.clock() * state.speed) % 1, 1, 1)
     h.OutlineColor = h.FillColor
     h.Enabled = not state.espTeam or relation(player) ~= allyTag
     h.Parent = character
+
     highlights[player] = h
 end
+
 local function attach(player, character)
     removeVisual(player)
     applyHighlight(player, character)
 end
+
 local function untrack(player)
     if tracked[player] then
-        for _, c in ipairs(tracked[player]) do c:Disconnect() end
+        for _, c in ipairs(tracked[player]) do
+            c:Disconnect()
+        end
     end
+
     tracked[player] = nil
     removeHighlight(player)
     removeVisual(player)
 end
+
 local function track(player)
     if player == me or tracked[player] or not anyESP() then return end
+
     tracked[player] = {
-        player.CharacterAdded:Connect(function(character) attach(player, character) end),
+        player.CharacterAdded:Connect(function(character)
+            attach(player, character)
+        end),
+
         player.CharacterRemoving:Connect(function(character)
             local v = visuals[player]
-            if v and v.character == character then removeVisual(player) end
+
+            if v and v.character == character then
+                removeVisual(player)
+            end
+
             local h = highlights[player]
-            if h and h.Adornee == character then removeHighlight(player) end
+
+            if h and h.Adornee == character then
+                removeHighlight(player)
+            end
         end)
     }
-    if player.Character then attach(player, player.Character) end
+
+    if player.Character then
+        attach(player, player.Character)
+    end
 end
+
 local function refreshESP()
     if anyESP() then
         for _, player in ipairs(Players:GetPlayers()) do
             track(player)
+
             local character = player.Character
+
             if state.esp and player ~= me and character and not highlights[player] then
                 applyHighlight(player, character)
-            elseif not state.esp then removeHighlight(player) end
-            if not anyOverlay() then removeVisual(player) end
+            elseif not state.esp then
+                removeHighlight(player)
+            end
+
+            if not anyOverlay() then
+                removeVisual(player)
+            end
         end
     else
         local list = {}
-        for player in pairs(tracked) do table.insert(list, player) end
-        for _, player in ipairs(list) do untrack(player) end
+
+        for player in pairs(tracked) do
+            table.insert(list, player)
+        end
+
+        for _, player in ipairs(list) do
+            untrack(player)
+        end
     end
-    if (destroyed or not anyOverlay()) and espGui then espGui:Destroy() espGui = nil end
+
+    if (destroyed or not anyOverlay()) and espGui then
+        espGui:Destroy()
+        espGui = nil
+    end
 end
+
 local function setESP(value)
     state.esp = value and not destroyed
     refreshESP()
 end
+
 local function setESPOption(key, value)
     state[key] = value and not destroyed
     refreshESP()
 end
+
 local function part(character, name)
     local obj = character:FindFirstChild(name)
     return obj and obj:IsA("BasePart") and obj or nil
 end
+
 local function project(camera, point)
     if not point then return nil end
+
     local p, visible = camera:WorldToViewportPoint(point)
+
     if p.Z <= 0 or not visible then return nil end
+
     return Vector2.new(p.X,p.Y)
 end
+
 local function drawLine(obj, a, b, color)
-    if not a or not b then obj.Visible = false return end
+    if not a or not b then
+        obj.Visible = false
+        return
+    end
+
     local delta = b-a
     local length = delta.Magnitude
-    if length < 0.5 then obj.Visible = false return end
+
+    if length < 0.5 then
+        obj.Visible = false
+        return
+    end
+
     local center = (a+b)*0.5
+
     obj.Position = UDim2.fromOffset(center.X,center.Y)
     obj.Size = UDim2.fromOffset(length,state.lineThickness)
     obj.Rotation = math.deg(math.atan2(delta.Y,delta.X))
-    if obj.BackgroundColor3 ~= color then obj.BackgroundColor3 = color end
-    if not obj.Visible then obj.Visible = true end
+
+    if obj.BackgroundColor3 ~= color then
+        obj.BackgroundColor3 = color
+    end
+
+    if not obj.Visible then
+        obj.Visible = true
+    end
 end
+
 local updateESP
+
 do
-local r15Links = {
-    {"Head","UpperTorso"}, {"UpperTorso","LowerTorso"},
-    {"UpperTorso","LeftUpperArm"}, {"LeftUpperArm","LeftLowerArm"}, {"LeftLowerArm","LeftHand"},
-    {"UpperTorso","RightUpperArm"}, {"RightUpperArm","RightLowerArm"}, {"RightLowerArm","RightHand"},
-    {"LowerTorso","LeftUpperLeg"}, {"LeftUpperLeg","LeftLowerLeg"}, {"LeftLowerLeg","LeftFoot"},
-    {"LowerTorso","RightUpperLeg"}, {"RightUpperLeg","RightLowerLeg"}, {"RightLowerLeg","RightFoot"}
-}
-local r6Limbs = {"Left Arm","Right Arm","Left Leg","Right Leg"}
-local function cachedPart(v, name)
-    local obj = v.parts[name]
-    if obj and obj.Parent == v.character and obj.Name == name then return obj end
-    obj = part(v.character, name)
-    v.parts[name] = obj
-    return obj
-end
--- Cada articulacao R15 tem um unico indice, mesmo quando aparece em varias linhas.
-local joints, indices, points = {}, {}, {}
-for _, pair in ipairs(r15Links) do
-    for i = 1,2 do
-        local name = pair[i]
-        if not indices[name] then
-            joints[#joints+1] = name
-            indices[name] = #joints
+    local r15Links = {
+        {"Head","UpperTorso"},
+        {"UpperTorso","LowerTorso"},
+        {"UpperTorso","LeftUpperArm"},
+        {"LeftUpperArm","LeftLowerArm"},
+        {"LeftLowerArm","LeftHand"},
+        {"UpperTorso","RightUpperArm"},
+        {"RightUpperArm","RightLowerArm"},
+        {"RightLowerArm","RightHand"},
+        {"LowerTorso","LeftUpperLeg"},
+        {"LeftUpperLeg","LeftLowerLeg"},
+        {"LeftLowerLeg","LeftFoot"},
+        {"LowerTorso","RightUpperLeg"},
+        {"RightUpperLeg","RightLowerLeg"},
+        {"RightLowerLeg","RightFoot"}
+    }
+
+    local r6Limbs = {
+        "Left Arm",
+        "Right Arm",
+        "Left Leg",
+        "Right Leg"
+    }
+
+    local function cachedPart(v, name)
+        local obj = v.parts[name]
+
+        if obj and obj.Parent == v.character and obj.Name == name then
+            return obj
         end
-        pair[i] = indices[name]
+
+        obj = part(v.character, name)
+        v.parts[name] = obj
+
+        return obj
     end
-end
-local function segment(v, i, a, b, color)
-    local line = v.lines[i]
-    if not line then
-        if not a or not b then return end
-        line = newLine(v.root)
-        v.lines[i] = line
+
+    -- Cada articulacao R15 tem um unico indice, mesmo quando aparece em varias linhas.
+    local joints, indices, points = {}, {}, {}
+
+    for _, pair in ipairs(r15Links) do
+        for i = 1,2 do
+            local name = pair[i]
+
+            if not indices[name] then
+                joints[#joints+1] = name
+                indices[name] = #joints
+            end
+
+            pair[i] = indices[name]
+        end
     end
-    drawLine(line,a,b,color)
-end
-local function updateSkeleton(v,camera,humanoid,color)
-    local count = 0
-    if state.skeleton then
-        if humanoid.RigType == Enum.HumanoidRigType.R15 then
-            for i,name in ipairs(joints) do
-                local node = cachedPart(v,name)
-                points[i] = node and project(camera,node.Position) or nil
-            end
-            count = #r15Links
-            for i,pair in ipairs(r15Links) do
-                segment(v,i,points[pair[1]],points[pair[2]],color)
-            end
-        else
-            local torso = cachedPart(v,"Torso")
-            if torso then
-                local delta = Vector3.new(0,torso.Size.Y*0.35,0)
-                local upper = project(camera,torso.CFrame:PointToWorldSpace(delta))
-                local lower = project(camera,torso.CFrame:PointToWorldSpace(-delta))
-                local head = cachedPart(v,"Head")
-                segment(v,1,head and project(camera,head.Position),upper,color)
-                segment(v,2,upper,lower,color)
-                count = 2
-                for i,name in ipairs(r6Limbs) do
-                    local limb = cachedPart(v,name)
-                    if limb then
-                        local half = Vector3.new(0,limb.Size.Y*0.5,0)
-                        local top = project(camera,limb.CFrame:PointToWorldSpace(half))
-                        local bottom = project(camera,limb.CFrame:PointToWorldSpace(-half))
-                        segment(v,count+1,i <= 2 and upper or lower,top,color)
-                        segment(v,count+2,top,bottom,color)
-                        count = count + 2
+
+    local function segment(v, i, a, b, color)
+        local line = v.lines[i]
+
+        if not line then
+            if not a or not b then return end
+
+            line = newLine(v.root)
+            v.lines[i] = line
+        end
+
+        drawLine(line,a,b,color)
+    end
+
+    local function updateSkeleton(v,camera,humanoid,color)
+        local count = 0
+
+        if state.skeleton then
+            if humanoid.RigType == Enum.HumanoidRigType.R15 then
+                for i,name in ipairs(joints) do
+                    local node = cachedPart(v,name)
+                    points[i] = node and project(camera,node.Position) or nil
+                end
+
+                count = #r15Links
+
+                for i,pair in ipairs(r15Links) do
+                    segment(v,i,points[pair[1]],points[pair[2]],color)
+                end
+            else
+                local torso = cachedPart(v,"Torso")
+
+                if torso then
+                    local delta = Vector3.new(0,torso.Size.Y*0.35,0)
+
+                    local upper = project(
+                        camera,
+                        torso.CFrame:PointToWorldSpace(delta)
+                    )
+
+                    local lower = project(
+                        camera,
+                        torso.CFrame:PointToWorldSpace(-delta)
+                    )
+
+                    local head = cachedPart(v,"Head")
+
+                    segment(
+                        v,
+                        1,
+                        head and project(camera,head.Position),
+                        upper,
+                        color
+                    )
+
+                    segment(v,2,upper,lower,color)
+                    count = 2
+
+                    for i,name in ipairs(r6Limbs) do
+                        local limb = cachedPart(v,name)
+
+                        if limb then
+                            local half = Vector3.new(0,limb.Size.Y*0.5,0)
+
+                            local top = project(
+                                camera,
+                                limb.CFrame:PointToWorldSpace(half)
+                            )
+
+                            local bottom = project(
+                                camera,
+                                limb.CFrame:PointToWorldSpace(-half)
+                            )
+
+                            segment(
+                                v,
+                                count+1,
+                                i <= 2 and upper or lower,
+                                top,
+                                color
+                            )
+
+                            segment(v,count+2,top,bottom,color)
+                            count = count + 2
+                        end
                     end
                 end
             end
         end
+
+        for i = count+1,v.lineCount do
+            local line = v.lines[i]
+
+            if line and line.Visible then
+                line.Visible = false
+            end
+        end
+
+        v.lineCount = count
     end
-    for i = count+1,v.lineCount do
-        local line = v.lines[i]
-        if line and line.Visible then line.Visible = false end
+
+    local function show(object, on)
+        if object.Visible ~= on then
+            object.Visible = on
+        end
     end
-    v.lineCount = count
-end
-local function show(object, on)
-    if object.Visible ~= on then object.Visible = on end
-end
-local function label(obj, point, offset, content, color)
-    show(obj,true)
-    obj.Position = UDim2.fromOffset(point.X,point.Y+offset)
-    if obj.Text ~= content then obj.Text = content end
-    if obj.TextColor3 ~= color then obj.TextColor3 = color end
-end
-local function updateLabels(v, player, point, rootPart, ownRoot, humanoid, color, tag)
-    if not point then
-        if v.labels then
-            show(v.tag,false)
+
+    local function label(obj, point, offset, content, color)
+        show(obj,true)
+
+        obj.Position = UDim2.fromOffset(point.X,point.Y+offset)
+
+        if obj.Text ~= content then
+            obj.Text = content
+        end
+
+        if obj.TextColor3 ~= color then
+            obj.TextColor3 = color
+        end
+    end
+
+    local function updateLabels(v, player, point, rootPart, ownRoot, humanoid, color, tag)
+        if not point then
+            if v.labels then
+                show(v.tag,false)
+                show(v.name,false)
+                show(v.bar,false)
+                show(v.hp,false)
+                show(v.distance,false)
+
+                v.labels = false
+            end
+
+            return
+        end
+
+        v.labels = true
+        local offset = -9
+
+        if state.names then
+            if v.display ~= player.DisplayName or v.username ~= player.Name then
+                v.display, v.username = player.DisplayName, player.Name
+                v.title = v.display == v.username and v.username or (v.display .. " (@" .. v.username .. ")")
+            end
+
+            label(v.name,point,offset,v.title,color)
+            offset = offset - 16
+        else
             show(v.name,false)
-            show(v.bar,false)
+        end
+
+        if state.identify then
+            label(v.tag,point,offset,tag.text,tag.color)
+            offset = offset - 16
+        else
+            show(v.tag,false)
+        end
+
+        show(v.bar,state.health)
+
+        if state.health then
+            v.bar.Position = UDim2.fromOffset(point.X,point.Y+offset)
+
+            local hp, cap = humanoid.Health, humanoid.MaxHealth
+
+            if hp ~= v.hpLast or cap ~= v.capLast then
+                v.hpLast, v.capLast = hp, cap
+
+                local ratio = math.clamp(hp/math.max(cap,1),0,1)
+
+                v.fill.Size = UDim2.fromScale(ratio,1)
+                v.empty.Size = UDim2.fromScale(1-ratio,1)
+                v.fill.BackgroundColor3 = Color3.fromHSV(ratio/3,0.85,1)
+                v.hpText = string.format("%d / %d HP",math.ceil(hp),math.ceil(cap))
+            end
+
+            offset = offset - 10
+            label(v.hp,point,offset,v.hpText,white)
+            offset = offset - 15
+        else
             show(v.hp,false)
+        end
+
+        if state.distance and ownRoot then
+            local distance = math.floor((rootPart.Position-ownRoot.Position).Magnitude + 0.5)
+
+            if distance ~= v.lastDistance then
+                v.lastDistance = distance
+                v.distanceText = tostring(distance) .. " studs"
+            end
+
+            label(v.distance,point,offset,v.distanceText,white)
+        else
             show(v.distance,false)
-            v.labels = false
         end
-        return
     end
-    v.labels = true
-    local offset = -9
-    if state.names then
-        if v.display ~= player.DisplayName or v.username ~= player.Name then
-            v.display, v.username = player.DisplayName, player.Name
-            v.title = v.display == v.username and v.username or (v.display .. " (@" .. v.username .. ")")
+
+    local function nearViewport(camera,position,size,scale)
+        if not scale then return true end
+
+        local p = camera:WorldToViewportPoint(position)
+
+        if p.Z < -12 then return false end
+        if p.Z <= 12 then return true end
+
+        local pad = scale/(p.Z-12)+16
+
+        return p.X >= -pad
+            and p.Y >= -pad
+            and p.X <= size.X+pad
+            and p.Y <= size.Y+pad
+    end
+
+    local rgbClock, lastRGB = 1, baseColor
+
+    updateESP = function(camera,dt)
+        if not anyESP() then return end
+
+        local overlay = anyOverlay()
+        local labels = state.identify or state.names or state.health or state.distance
+        local ownRoot = state.distance and me.Character and part(me.Character,"HumanoidRootPart")
+        local size = overlay and camera and camera.ViewportSize
+        local fov = size and camera.FieldOfView
+
+        local scale = type(fov) == "number"
+            and fov > 0
+            and 6*size.Y/math.tan(math.rad(fov)*0.5)
+
+        local bottom = size and state.tracer and Vector2.new(size.X*0.5,size.Y-2)
+
+        rgbClock = rgbClock + dt
+
+        local refresh = rgbClock >= perf.rgb
+
+        if refresh then
+            rgbClock = rgbClock % perf.rgb
+            lastRGB = Color3.fromHSV((os.clock()*state.speed)%1,1,1)
         end
-        label(v.name,point,offset,v.title,color)
-        offset = offset - 16
-    else
-        show(v.name,false)
-    end
-    if state.identify then
-        label(v.tag,point,offset,tag.text,tag.color)
-        offset = offset - 16
-    else
-        show(v.tag,false)
-    end
-    show(v.bar,state.health)
-    if state.health then
-        v.bar.Position = UDim2.fromOffset(point.X,point.Y+offset)
-        local hp, cap = humanoid.Health, humanoid.MaxHealth
-        if hp ~= v.hpLast or cap ~= v.capLast then
-            v.hpLast, v.capLast = hp, cap
-            local ratio = math.clamp(hp/math.max(cap,1),0,1)
-            v.fill.Size = UDim2.fromScale(ratio,1)
-            v.empty.Size = UDim2.fromScale(1-ratio,1)
-            v.fill.BackgroundColor3 = Color3.fromHSV(ratio/3,0.85,1)
-            v.hpText = string.format("%d / %d HP",math.ceil(hp),math.ceil(cap))
-        end
-        offset = offset - 10
-        label(v.hp,point,offset,v.hpText,white)
-        offset = offset - 15
-    else
-        show(v.hp,false)
-    end
-    if state.distance and ownRoot then
-        local distance = math.floor((rootPart.Position-ownRoot.Position).Magnitude + 0.5)
-        if distance ~= v.lastDistance then
-            v.lastDistance = distance
-            v.distanceText = tostring(distance) .. " studs"
-        end
-        label(v.distance,point,offset,v.distanceText,white)
-    else
-        show(v.distance,false)
-    end
-end
-local function nearViewport(camera,position,size,scale)
-    if not scale then return true end
-    local p = camera:WorldToViewportPoint(position)
-    if p.Z < -12 then return false end
-    if p.Z <= 12 then return true end
-    local pad = scale/(p.Z-12)+16
-    return p.X >= -pad and p.Y >= -pad and p.X <= size.X+pad and p.Y <= size.Y+pad
-end
-local rgbClock, lastRGB = 1, baseColor
-updateESP = function(camera,dt)
-    if not anyESP() then return end
-    local overlay = anyOverlay()
-    local labels = state.identify or state.names or state.health or state.distance
-    local ownRoot = state.distance and me.Character and part(me.Character,"HumanoidRootPart")
-    local size = overlay and camera and camera.ViewportSize
-    local fov = size and camera.FieldOfView
-    local scale = type(fov) == "number" and fov > 0 and 6*size.Y/math.tan(math.rad(fov)*0.5)
-    local bottom = size and state.tracer and Vector2.new(size.X*0.5,size.Y-2)
-    rgbClock = rgbClock + dt
-    local refresh = rgbClock >= perf.rgb
-    if refresh then
-        rgbClock = rgbClock % perf.rgb
-        lastRGB = Color3.fromHSV((os.clock()*state.speed)%1,1,1)
-    end
-    local color = state.espRGB and lastRGB or baseColor
-    for player in pairs(tracked) do
-        local character = player.Character
-        local v = visuals[player]
-        if v and v.character ~= character then removeVisual(player) v = nil end
-        local h = highlights[player]
-        local rootPart, humanoid
-        local tag = (state.identify or state.espTeam) and relation(player) or unknownTag
-        if character and not (state.espTeam and tag == allyTag) then
-            rootPart = v and cachedPart(v,"HumanoidRootPart") or part(character,"HumanoidRootPart")
-            humanoid = v and v.humanoid
-            if not humanoid or humanoid.Parent ~= character then
-                humanoid = character:FindFirstChildOfClass("Humanoid")
-                if v then v.humanoid = humanoid end
+
+        local color = state.espRGB and lastRGB or baseColor
+
+        for player in pairs(tracked) do
+            local character = player.Character
+            local v = visuals[player]
+
+            if v and v.character ~= character then
+                removeVisual(player)
+                v = nil
+            end
+
+            local h = highlights[player]
+            local rootPart, humanoid
+            local tag = (state.identify or state.espTeam) and relation(player) or unknownTag
+
+            if character and not (state.espTeam and tag == allyTag) then
+                rootPart = v and cachedPart(v,"HumanoidRootPart") or part(character,"HumanoidRootPart")
+                humanoid = v and v.humanoid
+
+                if not humanoid or humanoid.Parent ~= character then
+                    humanoid = character:FindFirstChildOfClass("Humanoid")
+
+                    if v then
+                        v.humanoid = humanoid
+                    end
+                end
+            end
+
+            local active = rootPart ~= nil and humanoid ~= nil and humanoid.Health > 0
+
+            if h and h.Parent then
+                local enabled = active and state.esp
+
+                if h.Enabled ~= enabled then
+                    h.Enabled = enabled
+                end
+
+                if enabled and refresh then
+                    h.FillColor = lastRGB
+                    h.OutlineColor = lastRGB
+                end
+            elseif h then
+                highlights[player] = nil
+            end
+
+            if overlay and active and size and nearViewport(camera,rootPart.Position,size,scale) then
+                if not v then
+                    v = newVisual(player,character)
+                end
+
+                show(v.root,true)
+
+                if bottom then
+                    drawLine(v.tracer,bottom,project(camera,rootPart.Position),color)
+                else
+                    show(v.tracer,false)
+                end
+
+                if state.skeleton or v.lineCount > 0 then
+                    updateSkeleton(v,camera,humanoid,color)
+                end
+
+                if labels or v.labels then
+                    local head = labels and cachedPart(v,"Head")
+                    local point = head and project(
+                        camera,
+                        head.Position+Vector3.new(0,head.Size.Y*0.5+0.35,0)
+                    )
+
+                    updateLabels(v,player,point,rootPart,ownRoot,humanoid,color,tag)
+                end
+            elseif v then
+                show(v.root,false)
             end
         end
-        local active = rootPart ~= nil and humanoid ~= nil and humanoid.Health > 0
-        if h and h.Parent then
-            local enabled = active and state.esp
-            if h.Enabled ~= enabled then h.Enabled = enabled end
-            if enabled and refresh then h.FillColor = lastRGB h.OutlineColor = lastRGB end
-        elseif h then highlights[player] = nil end
-        if overlay and active and size and nearViewport(camera,rootPart.Position,size,scale) then
-            if not v then v = newVisual(player,character) end
-            show(v.root,true)
-            if bottom then
-                drawLine(v.tracer,bottom,project(camera,rootPart.Position),color)
-            else
-                show(v.tracer,false)
-            end
-            if state.skeleton or v.lineCount > 0 then updateSkeleton(v,camera,humanoid,color) end
-            if labels or v.labels then
-                local head = labels and cachedPart(v,"Head")
-                local point = head and project(camera,head.Position+Vector3.new(0,head.Size.Y*0.5+0.35,0))
-                updateLabels(v,player,point,rootPart,ownRoot,humanoid,color,tag)
-            end
-        elseif v then show(v.root,false) end
     end
 end
-end
+
 local function notify(message)
-    OrionLib:MakeNotification({Name = "Orion PC", Content = message,
-        Image = "rbxassetid://4483345998", Time = 6})
+    OrionLib:MakeNotification({
+        Name = "Orion PC",
+        Content = message,
+        Image = "rbxassetid://4483345998",
+        Time = 6
+    })
 end
 
 -- Ataque TP removido: nenhum ciclo de teleporte/ataque e iniciado pelo painel.
@@ -2431,212 +4850,367 @@ end
 -- Circulo nativo, sem depender de leitura/escrita de propriedades externas.
 local circleGui, circleSize
 local circleRetry = 0
+
 local function removeCircle()
-    if circleGui then pcall(function() circleGui:Destroy() end) end
+    if circleGui then
+        pcall(function()
+            circleGui:Destroy()
+        end)
+    end
+
     circleGui, circle, circleSize = nil, nil, nil
 end
+
 local function ensureCircle()
-    if circle and circle.Parent and circleGui and circleGui.Parent then return true end
+    if circle and circle.Parent and circleGui and circleGui.Parent then
+        return true
+    end
+
     if os.clock() < circleRetry then return false end
+
     removeCircle()
-    local ok, err = pcall(function()
-        circleGui = ui("ScreenGui", {Name="LKZ_FOV", DisplayOrder=98, ResetOnSpawn=false,
-            IgnoreGuiInset=true, ZIndexBehavior=Enum.ZIndexBehavior.Sibling},localGui)
-        circle = ui("Frame",{Name="FOV",Visible=false,Active=false,BorderSizePixel=0,
-            BackgroundTransparency=1,AnchorPoint=Vector2.new(0.5,0.5),
-            Size=UDim2.fromOffset(state.radius*2,state.radius*2)},circleGui)
-        ui("UICorner",{CornerRadius=UDim.new(0.5,0)},circle)
-        ui("UIStroke",{ApplyStrokeMode=Enum.ApplyStrokeMode.Border,
-            Color=Color3.fromRGB(0,255,255),Thickness=1.5},circle)
+
+    local ok, err=pcall(function()
+        circleGui = ui("ScreenGui",{
+            Name="LKZ_FOV",
+            DisplayOrder=98,
+            ResetOnSpawn=false,
+            IgnoreGuiInset=true,
+            ZIndexBehavior=Enum.ZIndexBehavior.Sibling
+        },localGui)
+
+        circle = ui("Frame",{
+            Name="FOV",
+            Visible=false,
+            Active=false,
+            BorderSizePixel=0,
+            BackgroundTransparency=1,
+            AnchorPoint=Vector2.new(0.5,0.5),
+            Size=UDim2.fromOffset(state.radius*2,state.radius*2)
+        },circleGui)
+
+        ui("UICorner",{
+            CornerRadius=UDim.new(0.5,0)
+        },circle)
+
+        ui("UIStroke",{
+            ApplyStrokeMode=Enum.ApplyStrokeMode.Border,
+            Color=Color3.fromRGB(0,255,255),
+            Thickness=1.5
+        },circle)
+
         circleSize = state.radius
     end)
-    if not ok then circleRetry = os.clock() + 5 removeCircle() issue("FOV",err) end
+
+    if not ok then
+        circleRetry = os.clock() + 5
+        removeCircle()
+        issue("FOV",err)
+    end
+
     return ok
 end
+
 local function renderCircle(camera)
     if not (state.aim and state.showFOV and camera) then
-        if circle and circle.Visible then circle.Visible = false end
+        if circle and circle.Visible then
+            circle.Visible = false
+        end
+
         return
     end
+
     if not ensureCircle() then return end
+
     local mouse = UIS:GetMouseLocation()
     circle.Position = UDim2.fromOffset(mouse.X, mouse.Y)
+
     if circleSize ~= state.radius then
         circleSize = state.radius
         circle.Size = UDim2.fromOffset(circleSize*2,circleSize*2)
     end
-    if not circle.Visible then circle.Visible = true end
+
+    if not circle.Visible then
+        circle.Visible = true
+    end
 end
+
 -- Mira V3.4. O circulo e os pontos projetados usam a mesma origem de tela.
 local aimStepName = "LKZ_PainelPC_Camera_34"
 local aimBound, hasFocus = false, true
 local lock = {cooldown = 0, lost = 0}
+
 local sight = RaycastParams.new()
 sight.FilterType = Enum.RaycastFilterType.Exclude
 sight.IgnoreWater = true
+
 local function resetAim()
     lock.player, lock.head, lock.offset = nil, nil, nil
     lock.lost, lock.cooldown = 0, 0
 end
+
 local function inspectTarget(player, camera, cursor, ownRoot, radius)
     if player == me or player.Parent ~= Players then return end
-    if state.teamCheck and not me.Neutral and not player.Neutral and me.Team and me.Team == player.Team then return end
+
+    if state.teamCheck and not me.Neutral and not player.Neutral and me.Team and me.Team == player.Team then
+        return
+    end
+
     local model = player.Character
     local head = model and model:FindFirstChild("Head")
     local torso = model and model:FindFirstChild("HumanoidRootPart")
     local hum = model and model:FindFirstChildOfClass("Humanoid")
+
     if not head or not head:IsA("BasePart") or not torso or not torso:IsA("BasePart")
-        or not hum or hum.Health <= 0 then return end
-    if state.maxDistance > 0 and (torso.Position - ownRoot.Position).Magnitude > state.maxDistance then return end
+        or not hum or hum.Health <= 0 then
+        return
+    end
+
+    if state.maxDistance > 0 and (torso.Position - ownRoot.Position).Magnitude > state.maxDistance then
+        return
+    end
+
     local point, inFrame = camera:WorldToViewportPoint(head.Position)
     local x, y = point.X - cursor.X, point.Y - cursor.Y
     local score = x*x + y*y
-    if not inFrame or point.Z <= 0 or score > radius*radius then return head, torso, nil end
+
+    if not inFrame or point.Z <= 0 or score > radius*radius then
+        return head, torso, nil
+    end
+
     return head, torso, score
 end
+
 local function clearView(camera, head)
     local origin = camera.CFrame.Position
     local delta = head.Position - origin
+
     if delta.Magnitude < 0.01 then return false end
+
     local hit = Workspace:Raycast(origin, delta, sight)
+
     return not hit or hit.Instance:IsDescendantOf(head.Parent)
 end
+
 local function pickTarget(camera, cursor, ownRoot, dt)
     if lock.player then
         -- A pequena margem evita perder o alvo a cada oscilacao na borda do FOV.
         local margin = math.clamp(state.radius * 0.12, 4, 24)
-        local head, torso, score = inspectTarget(lock.player, camera, cursor, ownRoot, state.radius + margin)
+
+        local head, torso, score = inspectTarget(
+            lock.player,
+            camera,
+            cursor,
+            ownRoot,
+            state.radius + margin
+        )
+
         if head and head == lock.head then
             if score and clearView(camera, head) then
                 lock.lost = 0
                 return head, torso
             end
+
             -- Pausa a correcao imediatamente se houver obstaculo. Nao pula para outro alvo por um quadro.
             lock.lost = lock.lost + dt
-            if lock.lost < 0.12 then return end
+
+            if lock.lost < 0.12 then
+                return
+            end
         end
+
         resetAim()
     end
+
     lock.cooldown = lock.cooldown - dt
     if lock.cooldown > 0 then return end
+
     local bestScore, bestPlayer, bestHead, bestTorso
+
     for _, p in ipairs(Players:GetPlayers()) do
         local head, torso, score = inspectTarget(p, camera, cursor, ownRoot, state.radius)
-        if score and (not bestScore or score < bestScore or (score == bestScore and p.UserId < bestPlayer.UserId))
+
+        if score
+            and (not bestScore or score < bestScore or (score == bestScore and p.UserId < bestPlayer.UserId))
             and clearView(camera, head) then
+
             bestScore, bestPlayer, bestHead, bestTorso = score, p, head, torso
         end
     end
+
     if not bestHead then
         lock.cooldown = 1/30
         return
     end
+
     lock.player, lock.head = bestPlayer, bestHead
     return bestHead, bestTorso
 end
+
 local function stablePoint(head, torso, dt)
     -- Filtra apenas a animacao relativa. O deslocamento principal acompanha o corpo.
     local base = torso.Position
     local relative = head.Position - base
     local change = lock.offset and (relative - lock.offset).Magnitude or math.huge
+
     if change > 1.25 then
         lock.offset = relative
     else
         local rate = 12 + 40 * math.clamp((change - 0.12) / 0.6, 0, 1)
         lock.offset = lock.offset:Lerp(relative, 1 - math.exp(-rate*dt))
     end
+
     return base + lock.offset
 end
+
 local function rotateCamera(camera, cursor, target, dt)
     local cf = camera.CFrame
     local offset = target - cf.Position
+
     if offset.Magnitude < 0.01 then return end
+
     local projected, visible = camera:WorldToViewportPoint(target)
     if not visible or projected.Z <= 0 then return end
+
     local dx, dy = projected.X - cursor.X, projected.Y - cursor.Y
     local errorPixels = math.sqrt(dx*dx + dy*dy)
+
     if errorPixels <= 0.75 then return end
+
     local pitch, yaw, roll = cf:ToOrientation()
     local direction = offset.Unit
+
     -- Calcula os angulos para o ponto sob o cursor, inclusive com mouse livre.
     -- Mantem a posicao e a inclinacao lateral da camera do jogo.
     local ray = camera:ViewportPointToRay(cursor.X, cursor.Y, 0).Direction
     local localRay = CFrame.fromOrientation(pitch, yaw, 0):VectorToObjectSpace(ray)
     local length = math.sqrt(localRay.Y*localRay.Y + localRay.Z*localRay.Z)
+
     if length < 1e-5 or math.abs(direction.Y) > length + 1e-5 then return end
-    local pitchGoal = math.asin(math.clamp(direction.Y/length, -1, 1)) - math.atan2(localRay.Y, -localRay.Z)
+
+    local pitchGoal = math.asin(math.clamp(direction.Y/length, -1, 1))
+        - math.atan2(localRay.Y, -localRay.Z)
+
     pitchGoal = math.clamp(pitchGoal, -math.rad(89), math.rad(89))
+
     local depth = -localRay.Z * math.cos(pitchGoal) - localRay.Y * math.sin(pitchGoal)
     local yawGoal = math.atan2(-direction.X, -direction.Z) + math.atan2(localRay.X, depth)
+
     local deltaYaw = math.atan2(math.sin(yawGoal - yaw), math.cos(yawGoal - yaw))
     local deltaPitch = pitchGoal - pitch
+
     local strength = math.clamp(state.smooth, 0.01, 0.90)
     local rate = -60 * math.log(1 - strength)
     local ease = math.clamp((errorPixels - 0.75) / 3, 0.12, 1)
     local alpha = 1 - math.exp(-rate * dt * ease)
     local angle = math.sqrt(deltaYaw*deltaYaw + deltaPitch*deltaPitch)
+
     if angle < 1e-7 then return end
+
     alpha = math.min(alpha, math.rad(120 + 540*strength) * dt / angle)
+
     camera.CFrame = CFrame.new(cf.Position) * CFrame.fromOrientation(
-        pitch + deltaPitch*alpha, yaw + deltaYaw*alpha, roll)
+        pitch + deltaPitch*alpha,
+        yaw + deltaYaw*alpha,
+        roll
+    )
 end
+
 local function aimFrame(dt, input)
     local camera = Workspace.CurrentCamera
+
     if destroyed or not state.aim or not hasFocus or not camera or not input:IsDown() then
-        if lock.player or lock.cooldown > 0 then resetAim() end
+        if lock.player or lock.cooldown > 0 then
+            resetAim()
+        end
+
         return
     end
+
     local character = me.Character
     local root = character and character:FindFirstChild("HumanoidRootPart")
     local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-    if not root or not humanoid or humanoid.Health <= 0 then resetAim() return end
+
+    if not root or not humanoid or humanoid.Health <= 0 then
+        resetAim()
+        return
+    end
+
     if camera ~= lock.camera or character ~= lock.character then
         resetAim()
+
         lock.camera, lock.character = camera, character
         sight.FilterDescendantsInstances = {character, camera}
     end
+
     local cursor = UIS:GetMouseLocation()
     local head, torso = pickTarget(camera, cursor, root, dt)
+
     if not head then return end
+
     dt = math.clamp(dt, 0, 1/15)
+
     rotateCamera(camera, cursor, stablePoint(head, torso, dt), dt)
 end
+
 -- Iluminacao local. Apenas os valores alterados por este painel sao restaurados.
-local lightControl = {extra=false, day=false, amount=40}
+local lightControl = {
+    extra=false,
+    day=false,
+    amount=40
+}
+
 do
     local lighting, effect, connection
     local original, written, goals = {}, {}, {}
     local amountApplied
+
     local function release(prop)
         local last = written[prop]
         if last == nil then return end
-        if lighting[prop] == last then lighting[prop] = original[prop] end
+
+        if lighting[prop] == last then
+            lighting[prop] = original[prop]
+        end
+
         original[prop], written[prop], goals[prop] = nil, nil, nil
     end
+
     local function update(prop, mode, amount)
         local current = lighting[prop]
         local previous = written[prop]
+
         -- Se o jogo mudou a luz desde o ultimo quadro, use o valor novo como base.
-        if previous == nil or current ~= previous then original[prop] = current end
+        if previous == nil or current ~= previous then
+            original[prop] = current
+        end
+
         local value = amount
+
         if mode == "add" then
             value = math.clamp(original[prop] + amount, -5, 5)
         elseif mode == "min" then
             value = math.max(original[prop], amount)
         end
+
         if current == previous and goals[prop] == value then return end
+
         if current ~= value then
             lighting[prop] = value
             current = lighting[prop]
         end
+
         written[prop], goals[prop] = current, value
     end
+
     local function removeEffect()
         if not effect then return end
+
         local old = effect
         effect, amountApplied = nil, nil
         old:Destroy()
     end
+
     local function adjust()
         if lightControl.day then
             update("ClockTime","set",12)
@@ -2645,11 +5219,15 @@ do
             release("ClockTime")
             release("Brightness")
         end
+
         if lightControl.extra and lightControl.amount > 0 then
             local factor = lightControl.amount / 100
+
             update("ExposureCompensation","add",factor*1.75)
+
             if not effect or effect.Parent ~= lighting then
                 removeEffect()
+
                 effect = Instance.new("ColorCorrectionEffect")
                 effect.Name = "LKZ_BrilhoLocal"
                 effect.Enabled = true
@@ -2665,243 +5243,604 @@ do
             removeEffect()
         end
     end
+
     function lightControl.stop()
-        if connection then connection:Disconnect() connection = nil end
+        if connection then
+            connection:Disconnect()
+            connection = nil
+        end
+
         for _, prop in ipairs({"ClockTime","Brightness","ExposureCompensation"}) do
             local ok, err = pcall(release, prop)
             if not ok then issue("luz", err) end
         end
+
         pcall(removeEffect)
         table.clear(original)
         table.clear(written)
         table.clear(goals)
     end
+
     local function sync()
-        if destroyed or closed then lightControl.stop() return end
+        if destroyed or closed then
+            lightControl.stop()
+            return
+        end
+
         local ok, err = pcall(adjust)
+
         if not ok then
             lightControl.stop()
             issue("luz",err)
             notify("Iluminacao local indisponivel. Consulte o console.")
         end
+
         return ok
     end
+
     function lightControl.refresh()
         if destroyed or closed or not ready then return end
+
         if not lightControl.day and not (lightControl.extra and lightControl.amount > 0) then
             lightControl.stop()
             return
         end
+
         lighting = game:GetService("Lighting")
+
         if sync() and not connection then
             connection = RunService.RenderStepped:Connect(sync)
         end
     end
+
     function lightControl.install(window)
         local tab = window:MakeTab({Name="Iluminação"})
+
         tab:AddSection({Name="ILUMINAÇÃO LOCAL"})
-        local extra = tab:AddToggle({Name="Brilho extra", Default=false, Callback=function(on)
-            lightControl.extra = on
-            lightControl.refresh()
-        end})
-        tab:AddSlider({Name="Intensidade do brilho", Min=0, Max=100, Default=40,
-            Increment=1, ValueName="%", Callback=function(amount)
+
+        local extra = tab:AddToggle({
+            Name="Brilho extra",
+            Default=false,
+            Callback=function(on)
+                lightControl.extra = on
+                lightControl.refresh()
+            end
+        })
+
+        tab:AddSlider({
+            Name="Intensidade do brilho",
+            Min=0,
+            Max=100,
+            Default=40,
+            Increment=1,
+            ValueName="%",
+            Callback=function(amount)
                 lightControl.amount = amount
                 lightControl.refresh()
-            end})
-        local day = tab:AddToggle({Name="Sempre de dia", Default=false, Callback=function(on)
-            lightControl.day = on
-            lightControl.refresh()
-        end})
-        tab:AddButton({Name="Restaurar luz do jogo", Callback=function()
-            extra:Set(false)
-            day:Set(false)
-        end})
-        tab:AddParagraph("Como usar","Brilho extra clareia a cena sem mudar a hora. Sempre de dia fixa o meio-dia na sua tela. Combine os dois ou use os atalhos de cada opção.")
+            end
+        })
+
+        local day = tab:AddToggle({
+            Name="Sempre de dia",
+            Default=false,
+            Callback=function(on)
+                lightControl.day = on
+                lightControl.refresh()
+            end
+        })
+
+        tab:AddButton({
+            Name="Restaurar luz do jogo",
+            Callback=function()
+                extra:Set(false)
+                day:Set(false)
+            end
+        })
+
+        tab:AddParagraph(
+            "Como usar",
+            "Brilho extra clareia a cena sem mudar a hora. Sempre de dia fixa o meio-dia na sua tela. Combine os dois ou use os atalhos de cada opção."
+        )
     end
 end
 
 function controller.Destroy()
     if destroyed then return end
+
     destroyed = true
     lightControl.stop()
+
     if aimBound then
-        pcall(function() RunService:UnbindFromRenderStep(aimStepName) end)
+        pcall(function()
+            RunService:UnbindFromRenderStep(aimStepName)
+        end)
+
         aimBound = false
     end
+
     resetAim()
     pcall(finishConfig)
+
     closed = true
     state.aim = false
+
     pcall(refreshESP)
-    for _, c in ipairs(connections) do c:Disconnect() end
+
+    for _, c in ipairs(connections) do
+        c:Disconnect()
+    end
+
     table.clear(connections)
     removeCircle()
-    pcall(function() OrionLib:Destroy() end)
-    if env.OrionPCController == controller then writeShared("OrionPCController", nil) end
+    pcall(function()
+        OrionLib:Destroy()
+    end)
+
+    if env.OrionPCController == controller then
+        writeShared("OrionPCController", nil)
+    end
 end
 
 local aimInput
-local function startPanel()
-local Window = OrionLib:MakeWindow({
-    Name = "LKZ PAINEL | PC",
-    HidePremium = true, SaveConfig = false, IntroEnabled = true,
-    CloseCallback = function() controller.Destroy() end
-})
-local Home = Window:MakeTab({Name = "Inicio"})
-Home:AddPlayerProfile()
-Home:AddGameInfo()
-Home:AddParagraph("Identificação", "O Roblox fornece o nome e o ícone pelo ID da experiência. O painel não analisa as regras da partida.")
-Home:AddParagraph("Compatibilidade", "Funções universais usam a câmera e os personagens padrão do Roblox. Outras exigem integração com o jogo.")
-local ESP = Window:MakeTab({Name = "ESP", Icon = "rbxassetid://4483345998", PremiumOnly = false})
-ESP:AddSection({Name = "ESP | VISUAIS INDEPENDENTES"})
-ESP:AddParagraph("Alcance", "Sem limite de studs imposto pelo painel. Depende dos personagens replicados pelo Roblox. Linhas e textos aparecem dentro da tela.")
-ESP:AddToggle({Name = "Ativar ESP RGB", Default = false, Callback = setESP})
-ESP:AddSlider({Name = "Opacidade geral do ESP", Min = 0, Max = 100, Default = 100,
-    Increment = 1, ValueName = "%", Callback = setOpacity})
-ESP:AddToggle({Name = "Identificar aliado e inimigo", Default = true,
-    Callback = function(v) setESPOption("identify",v) end})
-ESP:AddSlider({Name = "Velocidade RGB", Min = 1, Max = 100, Default = 20,
-    Increment = 1, ValueName = "%", Callback = function(v) state.speed = v / 100 end})
-ESP:AddSlider({Name = "Transparencia do preenchimento", Min = 0, Max = 100,
-    Default = 45, Increment = 1, ValueName = "%", Callback = function(v)
-        state.transparency = v / 100
-        for _, h in pairs(highlights) do highlightOpacity(h) end
-    end})
-ESP:AddToggle({Name = "ESP Skeleton", Default = false, Callback = function(v) setESPOption("skeleton",v) end})
-ESP:AddToggle({Name = "ESP Line", Default = false, Callback = function(v) setESPOption("tracer",v) end})
-ESP:AddToggle({Name = "ESP Name", Default = false, Callback = function(v) setESPOption("names",v) end})
-ESP:AddToggle({Name = "ESP Vida", Default = false, Callback = function(v) setESPOption("health",v) end})
-ESP:AddToggle({Name = "ESP Distancia", Default = false, Callback = function(v) setESPOption("distance",v) end})
-ESP:AddSection({Name = "ESP | PERSONALIZACAO"})
-ESP:AddToggle({Name = "Ignorar aliados no ESP", Default = false, Callback = function(v) state.espTeam = v end})
-ESP:AddToggle({Name = "RGB nos elementos ESP", Default = true, Callback = function(v) state.espRGB = v end})
-ESP:AddSlider({Name = "Espessura das linhas ESP", Min = 1, Max = 5, Default = 2,
-    Increment = 1, ValueName = "px", Callback = function(v) state.lineThickness = v end})
-local Aim = Window:MakeTab({Name = "Aimbot", Icon = "rbxassetid://4483345998", PremiumOnly = false})
-Aim:AddParagraph("Como usar", "Segure a tecla configurada (padrao: botao direito). Solte e segure de novo para trocar de alvo. Comece com forca de 35%.")
-Aim:AddToggle({Name = "Ativar Aimbot", Default = false, Callback = function(v)
-    state.aim = v and not destroyed
-    if not state.aim then resetAim() end
-    if state.aim and state.showFOV and not ensureCircle() then
-        notify("Nao foi possivel criar o circulo FOV. Consulte o console.")
-    end
-    if circle then circle.Visible = state.aim and state.showFOV end
-end})
-aimInput = Aim:AddBind({Name = "Segurar para mirar", Default = "MouseButton2"})
-Aim:AddToggle({Name = "Team check", Default = true, Callback = function(v) state.teamCheck = v end})
-Aim:AddSlider({Name = "Distancia maxima", Min = 0, Max = 5000, Default = 0,
-    Increment = 50, ValueName = "studs (0 = sem limite)", Callback = function(v) state.maxDistance = v end})
-Aim:AddToggle({Name = "Mostrar circulo FOV", Default = true, Callback = function(v)
-    state.showFOV = v
-    if v and state.aim and not ensureCircle() then notify("Nao foi possivel criar o circulo FOV. Consulte o console.") end
-    if circle then circle.Visible = v and state.aim end
-end})
-Aim:AddSlider({Name = "Raio do FOV", Min = 25, Max = 600, Default = 150,
-    Increment = 1, ValueName = "px", Callback = function(v) state.radius = v end})
-Aim:AddSlider({Name = "Forca da mira", Min = 1, Max = 100, Default = 35,
-    Increment = 1, ValueName = "%", Callback = function(v) state.smooth = v / 100 end})
-lightControl.install(Window)
-local ManualTP = Window:MakeTab({Name = "TP Jogadores"})
-local manualOffset = 5
-ManualTP:AddSection({Name = "TELEPORTE MANUAL"})
-ManualTP:AddParagraph("Selecao inteligente", "Lista por distancia atual, do mais proximo ao mais distante. Selecione pelo nome e confirme. Nao segue jogadores nem executa ataques.")
-ManualTP:AddSlider({Name = "Distancia atras do jogador", Min = 3, Max = 15, Default = 5,
-    Increment = 1, ValueName = "studs", Callback = function(v) manualOffset = v end})
-ManualTP:AddPlayerPicker({Callback = function(target)
-    if destroyed or not target or target == me or target.Parent ~= Players then return end
-    local character, targetCharacter = me.Character, target.Character
-    local ownRoot = character and character:FindFirstChild("HumanoidRootPart")
-    local ownHum = character and character:FindFirstChildOfClass("Humanoid")
-    local targetRoot = targetCharacter and targetCharacter:FindFirstChild("HumanoidRootPart")
-    local targetHum = targetCharacter and targetCharacter:FindFirstChildOfClass("Humanoid")
-    if not ownRoot or not ownHum or ownHum.Health <= 0 or ownHum.SeatPart then
-        notify("Seu personagem precisa estar disponivel e fora de um assento.")
-        return
-    end
-    if not targetRoot or not targetHum or targetHum.Health <= 0 then
-        notify("O personagem selecionado ainda nao esta carregado ou esta renascendo.")
-        return
-    end
-    -- A posicao e calculada no clique, usando a orientacao atual do personagem.
-    local forward = targetRoot.CFrame.LookVector
-    forward = Vector3.new(forward.X,0,forward.Z)
-    if forward.Magnitude < 0.001 then
-        notify("Orientacao do personagem indisponivel.")
-        return
-    end
-    forward = forward.Unit
-    local destination = targetRoot.Position - forward * manualOffset
-    local params = RaycastParams.new()
-    params.FilterType = Enum.RaycastFilterType.Exclude
-    params.FilterDescendantsInstances = {character,targetCharacter}
-    params.RespectCanCollide = true
-    if Workspace:Raycast(targetRoot.Position, destination-targetRoot.Position,params) then
-        notify("Posicao atras do jogador bloqueada. Teleporte cancelado.")
-        return
-    end
-    -- Apenas altera o proprio personagem; nao envia cliques ou ataques.
-    -- A experiencia pode recusar a movimentacao do cliente.
-    local ok, err = pcall(function()
-        ownRoot.CFrame = CFrame.lookAt(destination,destination+forward)
-        ownRoot.AssemblyLinearVelocity = Vector3.zero
-        ownRoot.AssemblyAngularVelocity = Vector3.zero
-    end)
-    if not ok then
-        notify("Falha no teleporte: "..tostring(err))
-    else
-        notify("Teleporte solicitado para @"..target.Name..".")
-    end
-end})
 
-local Settings = Window:MakeTab({Name = "Configuracoes", Icon = "rbxassetid://4483345998", PremiumOnly = false})
-Settings:AddParagraph("PC", "O atalho da janela pode ser alterado em Aparencia (padrao: Insert). Clique no atalho e pressione uma tecla ou botao do mouse. Esc limpa. Para o botao esquerdo, clique outra vez no mesmo atalho.")
-Settings:AddParagraph("Busca e histórico","Busque uma opção no topo e clique no resultado para ir até ela. Desfazer recupera os últimos 30 ajustes desta sessão. Arrastar uma barra conta como um ajuste.")
-Settings:AddSection({Name = "PERFIL DE CONTROLE (SOMENTE PAINEL)"})
-local controlProfile = "PC"
-local function chooseControlProfile(value)
-    controlProfile = value
-    notify("Perfil de controle do painel: " .. value .. ". Isso nao altera nem oculta a plataforma informada pelo Roblox ao jogo.")
-end
-Settings:AddParagraph("Simular dispositivo", "Escolha um perfil de referência para organizar seus controles. PC, Console, Celular e Secreto são apenas perfis locais do painel; não falsificam o tipo de dispositivo, não mudam a telemetria do Roblox e não garantem compatibilidade de entrada.")
-Settings:AddButton({Name = "Perfil: PC", Callback = function() chooseControlProfile("PC") end})
-Settings:AddButton({Name = "Perfil: Console", Callback = function() chooseControlProfile("Console") end})
-Settings:AddButton({Name = "Perfil: Celular", Callback = function() chooseControlProfile("Celular") end})
-Settings:AddButton({Name = "Perfil: Secreto (somente local)", Callback = function() chooseControlProfile("Secreto") end})
-Settings:AddButton({Name = "Encerrar painel", Callback = controller.Destroy})
-connect(Players.PlayerAdded, track)
-connect(Players.PlayerRemoving, untrack)
-connect(RunService.RenderStepped, function(dt)
-    if destroyed or not ready then return end
-    local camera = Workspace.CurrentCamera
-    sampleFrame(dt)
-    if state.espOpacity > 0 and anyESP() then
-        local ok, err = pcall(updateESP,camera,dt)
-        if not ok then issue("ESP",err) end
+local function startPanel()
+    local Window = OrionLib:MakeWindow({
+        Name = "LKZ PAINEL | PC",
+        HidePremium = true,
+        SaveConfig = false,
+        IntroEnabled = true,
+        CloseCallback = function()
+            controller.Destroy()
+        end
+    })
+
+    local Home = Window:MakeTab({Name = "Inicio"})
+
+    Home:AddPlayerProfile()
+    Home:AddGameInfo()
+
+    Home:AddParagraph(
+        "Identificação",
+        "O Roblox fornece o nome e o ícone pelo ID da experiência. O painel não analisa as regras da partida."
+    )
+
+    Home:AddParagraph(
+        "Compatibilidade",
+        "Funções universais usam a câmera e os personagens padrão do Roblox. Outras exigem integração com o jogo."
+    )
+
+    local ESP = Window:MakeTab({
+        Name = "ESP",
+        Icon = "rbxassetid://4483345998",
+        PremiumOnly = false
+    })
+
+    ESP:AddSection({Name = "ESP | VISUAIS INDEPENDENTES"})
+
+    ESP:AddParagraph(
+        "Alcance",
+        "Sem limite de studs imposto pelo painel. Depende dos personagens replicados pelo Roblox. Linhas e textos aparecem dentro da tela."
+    )
+
+    ESP:AddToggle({
+        Name = "Ativar ESP RGB",
+        Default = false,
+        Callback = setESP
+    })
+
+    ESP:AddSlider({
+        Name = "Opacidade geral do ESP",
+        Min = 0,
+        Max = 100,
+        Default = 100,
+        Increment = 1,
+        ValueName = "%",
+        Callback = setOpacity
+    })
+
+    ESP:AddToggle({
+        Name = "Identificar aliado e inimigo",
+        Default = true,
+        Callback = function(v)
+            setESPOption("identify",v)
+        end
+    })
+
+    ESP:AddSlider({
+        Name = "Velocidade RGB",
+        Min = 1,
+        Max = 100,
+        Default = 20,
+        Increment = 1,
+        ValueName = "%",
+        Callback = function(v)
+            state.speed = v / 100
+        end
+    })
+
+    ESP:AddSlider({
+        Name = "Transparencia do preenchimento",
+        Min = 0,
+        Max = 100,
+        Default = 45,
+        Increment = 1,
+        ValueName = "%",
+        Callback = function(v)
+            state.transparency = v / 100
+
+            for _, h in pairs(highlights) do
+                highlightOpacity(h)
+            end
+        end
+    })
+
+    ESP:AddToggle({
+        Name = "ESP Skeleton",
+        Default = false,
+        Callback = function(v)
+            setESPOption("skeleton",v)
+        end
+    })
+
+    ESP:AddToggle({
+        Name = "ESP Line",
+        Default = false,
+        Callback = function(v)
+            setESPOption("tracer",v)
+        end
+    })
+
+    ESP:AddToggle({
+        Name = "ESP Name",
+        Default = false,
+        Callback = function(v)
+            setESPOption("names",v)
+        end
+    })
+
+    ESP:AddToggle({
+        Name = "ESP Vida",
+        Default = false,
+        Callback = function(v)
+            setESPOption("health",v)
+        end
+    })
+
+    ESP:AddToggle({
+        Name = "ESP Distancia",
+        Default = false,
+        Callback = function(v)
+            setESPOption("distance",v)
+        end
+    })
+
+    ESP:AddSection({Name = "ESP | PERSONALIZACAO"})
+
+    ESP:AddToggle({
+        Name = "Ignorar aliados no ESP",
+        Default = false,
+        Callback = function(v)
+            state.espTeam = v
+        end
+    })
+
+    ESP:AddToggle({
+        Name = "RGB nos elementos ESP",
+        Default = true,
+        Callback = function(v)
+            state.espRGB = v
+        end
+    })
+
+    ESP:AddSlider({
+        Name = "Espessura das linhas ESP",
+        Min = 1,
+        Max = 5,
+        Default = 2,
+        Increment = 1,
+        ValueName = "px",
+        Callback = function(v)
+            state.lineThickness = v
+        end
+    })
+
+    local Aim = Window:MakeTab({
+        Name = "Aimbot",
+        Icon = "rbxassetid://4483345998",
+        PremiumOnly = false
+    })
+
+    Aim:AddParagraph(
+        "Como usar",
+        "Segure a tecla configurada (padrao: botao direito). Solte e segure de novo para trocar de alvo. Comece com forca de 35%."
+    )
+
+    Aim:AddToggle({
+        Name = "Ativar Aimbot",
+        Default = false,
+        Callback = function(v)
+            state.aim = v and not destroyed
+
+            if not state.aim then
+                resetAim()
+            end
+
+            if state.aim and state.showFOV and not ensureCircle() then
+                notify("Nao foi possivel criar o circulo FOV. Consulte o console.")
+            end
+
+            if circle then
+                circle.Visible = state.aim and state.showFOV
+            end
+        end
+    })
+
+    aimInput = Aim:AddBind({
+        Name = "Segurar para mirar",
+        Default = "MouseButton2"
+    })
+
+    Aim:AddToggle({
+        Name = "Team check",
+        Default = true,
+        Callback = function(v)
+            state.teamCheck = v
+        end
+    })
+
+    Aim:AddSlider({
+        Name = "Distancia maxima",
+        Min = 0,
+        Max = 5000,
+        Default = 0,
+        Increment = 50,
+        ValueName = "studs (0 = sem limite)",
+        Callback = function(v)
+            state.maxDistance = v
+        end
+    })
+
+    Aim:AddToggle({
+        Name = "Mostrar circulo FOV",
+        Default = true,
+        Callback = function(v)
+            state.showFOV = v
+
+            if v and state.aim and not ensureCircle() then
+                notify("Nao foi possivel criar o circulo FOV. Consulte o console.")
+            end
+
+            if circle then
+                circle.Visible = v and state.aim
+            end
+        end
+    })
+
+    Aim:AddSlider({
+        Name = "Raio do FOV",
+        Min = 25,
+        Max = 600,
+        Default = 150,
+        Increment = 1,
+        ValueName = "px",
+        Callback = function(v)
+            state.radius = v
+        end
+    })
+
+    Aim:AddSlider({
+        Name = "Forca da mira",
+        Min = 1,
+        Max = 100,
+        Default = 35,
+        Increment = 1,
+        ValueName = "%",
+        Callback = function(v)
+            state.smooth = v / 100
+        end
+    })
+
+    lightControl.install(Window)
+
+    local ManualTP = Window:MakeTab({Name = "TP Jogadores"})
+    local manualOffset = 5
+
+    ManualTP:AddSection({Name = "TELEPORTE MANUAL"})
+
+    ManualTP:AddParagraph(
+        "Selecao inteligente",
+        "Lista por distancia atual, do mais proximo ao mais distante. Selecione pelo nome e confirme. Nao segue jogadores nem executa ataques."
+    )
+
+    ManualTP:AddSlider({
+        Name = "Distancia atras do jogador",
+        Min = 3,
+        Max = 15,
+        Default = 5,
+        Increment = 1,
+        ValueName = "studs",
+        Callback = function(v)
+            manualOffset = v
+        end
+    })
+
+    ManualTP:AddPlayerPicker({
+        Callback = function(target)
+            if destroyed or not target or target == me or target.Parent ~= Players then return end
+
+            local character, targetCharacter = me.Character, target.Character
+            local ownRoot = character and character:FindFirstChild("HumanoidRootPart")
+            local ownHum = character and character:FindFirstChildOfClass("Humanoid")
+            local targetRoot = targetCharacter and targetCharacter:FindFirstChild("HumanoidRootPart")
+            local targetHum = targetCharacter and targetCharacter:FindFirstChildOfClass("Humanoid")
+
+            if not ownRoot or not ownHum or ownHum.Health <= 0 or ownHum.SeatPart then
+                notify("Seu personagem precisa estar disponivel e fora de um assento.")
+                return
+            end
+
+            if not targetRoot or not targetHum or targetHum.Health <= 0 then
+                notify("O personagem selecionado ainda nao esta carregado ou esta renascendo.")
+                return
+            end
+
+            -- A posicao e calculada no clique, usando a orientacao atual do personagem.
+            local forward = targetRoot.CFrame.LookVector
+            forward = Vector3.new(forward.X,0,forward.Z)
+
+            if forward.Magnitude < 0.001 then
+                notify("Orientacao do personagem indisponivel.")
+                return
+            end
+
+            forward = forward.Unit
+
+            local destination = targetRoot.Position - forward * manualOffset
+
+            local params = RaycastParams.new()
+            params.FilterType = Enum.RaycastFilterType.Exclude
+            params.FilterDescendantsInstances = {character,targetCharacter}
+            params.RespectCanCollide = true
+
+            if Workspace:Raycast(targetRoot.Position, destination-targetRoot.Position,params) then
+                notify("Posicao atras do jogador bloqueada. Teleporte cancelado.")
+                return
+            end
+
+            -- Apenas altera o proprio personagem; nao envia cliques ou ataques.
+            -- A experiencia pode recusar a movimentacao do cliente.
+            local ok, err = pcall(function()
+                ownRoot.CFrame = CFrame.lookAt(destination,destination+forward)
+                ownRoot.AssemblyLinearVelocity = Vector3.zero
+                ownRoot.AssemblyAngularVelocity = Vector3.zero
+            end)
+
+            if not ok then
+                notify("Falha no teleporte: "..tostring(err))
+            else
+                notify("Teleporte solicitado para @"..target.Name..".")
+            end
+        end
+    })
+
+    local Settings = Window:MakeTab({
+        Name = "Configuracoes",
+        Icon = "rbxassetid://4483345998",
+        PremiumOnly = false
+    })
+
+    Settings:AddParagraph(
+        "PC",
+        "O atalho da janela pode ser alterado em Aparencia (padrao: Insert). Clique no atalho e pressione uma tecla ou botao do mouse. Esc limpa. Para o botao esquerdo, clique outra vez no mesmo atalho."
+    )
+
+    Settings:AddParagraph(
+        "Busca e histórico",
+        "Busque uma opção no topo e clique no resultado para ir até ela. Desfazer recupera os últimos 30 ajustes desta sessão. Arrastar uma barra conta como um ajuste."
+    )
+
+    Settings:AddSection({Name = "PERFIL DE CONTROLE (SOMENTE PAINEL)"})
+
+    local controlProfile = "PC"
+
+    local function chooseControlProfile(value)
+        controlProfile = value
+
+        notify(
+            "Perfil de controle do painel: " .. value ..
+            ". Isso nao altera nem oculta a plataforma informada pelo Roblox ao jogo."
+        )
     end
-    if circle or (state.aim and state.showFOV) then
-        local ok, err = pcall(renderCircle,camera)
-        if not ok then issue("FOV",err) end
-    end
-end)
-connect(UIS.InputEnded, function(input)
-    if aimInput:Matches(input) then resetAim() end
-end)
-connect(UIS.WindowFocusReleased, function()
-    hasFocus = false
-    resetAim()
-end)
-connect(UIS.WindowFocused, function() hasFocus = true end)
-connect(me.CharacterRemoving, function()
-    resetAim()
-    lock.character, lock.camera = nil, nil
-    sight.FilterDescendantsInstances = {}
-end)
-OrionLib:Init()
-ready = true
-lightControl.refresh()
+
+    Settings:AddParagraph(
+        "Simular dispositivo",
+        "Escolha um perfil de referência para organizar seus controles. PC, Console, Celular e Secreto são apenas perfis locais do painel; não falsificam o tipo de dispositivo, não mudam a telemetria do Roblox e não garantem compatibilidade de entrada."
+    )
+
+    Settings:AddButton({
+        Name = "Perfil: PC",
+        Callback = function()
+            chooseControlProfile("PC")
+        end
+    })
+
+    Settings:AddButton({
+        Name = "Perfil: Console",
+        Callback = function()
+            chooseControlProfile("Console")
+        end
+    })
+
+    Settings:AddButton({
+        Name = "Perfil: Celular",
+        Callback = function()
+            chooseControlProfile("Celular")
+        end
+    })
+
+    Settings:AddButton({
+        Name = "Perfil: Secreto (somente local)",
+        Callback = function()
+            chooseControlProfile("Secreto")
+        end
+    })
+
+    Settings:AddButton({
+        Name = "Encerrar painel",
+        Callback = controller.Destroy
+    })
+
+    connect(Players.PlayerAdded, track)
+    connect(Players.PlayerRemoving, untrack)
+
+    connect(RunService.RenderStepped, function(dt)
+        if destroyed or not ready then return end
+
+        local camera = Workspace.CurrentCamera
+
+        sampleFrame(dt)
+
+        if state.espOpacity > 0 and anyESP() then
+            local ok, err = pcall(updateESP,camera,dt)
+            if not ok then issue("ESP",err) end
+        end
+
+        if circle or (state.aim and state.showFOV) then
+            local ok, err = pcall(renderCircle,camera)
+            if not ok then issue("FOV",err) end
+        end
+    end)
+
+    connect(UIS.InputEnded, function(input)
+        if aimInput:Matches(input) then
+            resetAim()
+        end
+    end)
+
+    connect(UIS.WindowFocusReleased, function()
+        hasFocus = false
+        resetAim()
+    end)
+
+    connect(UIS.WindowFocused, function()
+        hasFocus = true
+    end)
+
+    connect(me.CharacterRemoving, function()
+        resetAim()
+
+        lock.character, lock.camera = nil, nil
+        sight.FilterDescendantsInstances = {}
+    end)
+
+    OrionLib:Init()
+    ready = true
+
+    lightControl.refresh()
 end
+
 local initialized, initError = pcall(startPanel)
+
 if not initialized then
     controller.Destroy()
     error("[LKZ 4.0][inicializacao] " .. tostring(initError),0)
@@ -2910,24 +5849,43 @@ end
 -- Uma falha de registro da camera nao pode interromper a criacao das abas ou dos atalhos.
 local function cameraStep(dt)
     if destroyed or not ready then return end
+
     local ok, err = pcall(aimFrame,dt,aimInput)
-    if not ok then resetAim() issue("camera",err) end
+
+    if not ok then
+        resetAim()
+        issue("camera",err)
+    end
 end
+
 local bound, reason = pcall(function()
-    RunService:BindToRenderStep(aimStepName, Enum.RenderPriority.Camera.Value + 1, cameraStep)
+    RunService:BindToRenderStep(
+        aimStepName,
+        Enum.RenderPriority.Camera.Value + 1,
+        cameraStep
+    )
 end)
+
 aimBound = bound
+
 if not bound then
     issue("camera", "Usando RenderStepped. " .. tostring(reason))
     connect(RunService.RenderStepped,cameraStep)
 end
+
 if OrionLib.StartOpening then
     local ok,err=pcall(OrionLib.StartOpening)
     if not ok then issue("abertura",err) end
 end
+
 print("[LKZ 4.0] Painel pronto.")
-if dirty then saveNow() end
+
+if dirty then
+    saveNow()
+end
+
 task.delay(1, retryProfile)
+
 -- Tenta novamente quando uma gravacao anterior falhou ou ficou pendente.
 task.spawn(function()
     while not closed do
