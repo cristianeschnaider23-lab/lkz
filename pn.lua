@@ -3,7 +3,7 @@
 -- Opcional para pastas isoladas: cole o JSON de Aparencia > Exportar perfil
 -- entre os delimitadores abaixo. Usado somente onde ainda nao existe perfil da conta.
 -- Versao desta compilacao: mantenha este numero igual ao version.txt em cada publicacao.
-local LKZ_BUILD_VERSION = "1.0.15"
+local LKZ_BUILD_VERSION = "1.0.16"
 local portableProfile = [====[
 {"count":60,"revision":46,"schema":2,"values":{"ESP:Transparencia do preenchimento":45,"ESP:bind:Atalho: ESP Skeleton":"None","ESP:RGB nos elementos ESP":true,"ESP:bind:Atalho: Ativar ESP RGB":"None","ESP:ESP Distancia":false,"Aimbot:Forca da mira":50,"Ataque TP:Duracao do clique direito":1,"ESP:bind:Atalho: ESP Distancia":"None","Aparencia:bind:Atalho: Animação de abertura":"None","Aparencia:Cursor LKZ habilitado V2":true,"ESP:bind:Atalho: ESP Name":"None","Ataque TP:Distancia do alvo":4,"Iluminação:Intensidade do brilho":40,"Iluminação:bind:Atalho: Brilho extra":"None","ESP:Velocidade RGB":12,"Aparencia:Animação de abertura":true,"Ataque TP:Ignorar aliados no TP":true,"Aparencia:bind:Atalho: Animacao do fundo":"None","Ataque TP:bind:Atalho: Ignorar aliados no TP":"None","ESP:ESP Skeleton":true,"ESP:bind:Atalho: ESP Vida":"None","Aparencia:Poeira no fundo":true,"ESP:ESP Line":false,"Aimbot:Mostrar circulo FOV":false,"Aparencia:Velocidade da animacao":100,"Aimbot:Ativar Aimbot":true,"Iluminação:bind:Atalho: Sempre de dia":"None","Aimbot:bind:Segurar para mirar":"MouseButton2","Aimbot:bind:Atalho: Identificar aliado e inimigo":"None","ESP:Opacidade geral do ESP":100,"TP Jogadores:Distancia atras do jogador":5,"Ataque TP:Ativar ataque TP":false,"ESP:Ativar ESP RGB":true,"ESP:bind:Atalho: Ignorar aliados no ESP":"None","Aparencia:Escala do painel":100,"Aparencia:Usar mouse personalizado LKZ":true,"Iluminação:Brilho extra":false,"ESP:Espessura das linhas ESP":1,"Aimbot:Team check":true,"Aparencia:bind:Mostrar / ocultar janela":"Insert","Aimbot:bind:Atalho: Ativar Aimbot":"None","Ataque TP:Intervalo entre tentativas":600,"Aimbot:Distancia maxima":0,"Aparencia:Animacao do fundo":true,"Aparencia:bind:Atalho: Poeira no fundo":"None","Aparencia:Quantidade de particulas":24,"Aimbot:bind:Atalho: Mostrar circulo FOV":"None","ESP:ESP Name":true,"ESP:Identificar aliado e inimigo":true,"Aimbot:Raio do FOV":150,"Ataque TP:bind:Atalho: Ativar ataque TP":"None","Iluminação:Sempre de dia":false,"ESP:bind:Atalho: RGB nos elementos ESP":"None","ESP:Ignorar aliados no ESP":false,"Aparencia:bind:Atalho: Usar mouse personalizado LKZ":"None","Aimbot:bind:Atalho: Team check":"None","Aparencia:Tamanho do cursor LKZ V2":30,"ESP:bind:Atalho: ESP Line":"None","Aparencia:Tamanho do mouse LKZ":30,"ESP:ESP Vida":false}}
 ]====]
@@ -83,6 +83,9 @@ local LKZ_UPDATE_SESSION = {}
 env.LKZ_AutoUpdaterSession = LKZ_UPDATE_SESSION
 local LKZ_VERSION_URL = "https://raw.githubusercontent.com/cristianeschnaider23-lab/lkz/refs/heads/main/version.txt"
 local LKZ_SCRIPT_URL = "https://raw.githubusercontent.com/cristianeschnaider23-lab/lkz/refs/heads/main/pn.lua"
+-- Segunda origem de leitura; ajuda quando uma borda/CDN ainda entrega uma cópia antiga.
+local LKZ_ALT_VERSION_URL = "https://github.com/cristianeschnaider23-lab/lkz/raw/refs/heads/main/version.txt"
+local LKZ_ALT_SCRIPT_URL = "https://github.com/cristianeschnaider23-lab/lkz/raw/refs/heads/main/pn.lua"
 local LKZ_UPDATE_UI = function() end
 local LKZ_SHOW_UPDATE_NOTICE = function() return nil end
 
@@ -104,6 +107,127 @@ local function issue(area, message)
     if reported[area] and now - reported[area] < 10 then return end
     reported[area] = now
     warn("[LKZ 4.0][" .. area .. "] " .. tostring(message))
+end
+
+-- Verificação de atualização no início da execução, antes de montar todas as abas.
+-- Assim, uma publicação nova é aplicada sem esperar a inicialização completa do painel.
+do
+    local function bootstrapHttpGet(url)
+        local nonce=HttpService:GenerateGUID(false)
+        local separator=url:find("?",1,true) and "&" or "?"
+        local requestUrl=url..separator.."lkz_nocache="..nonce.."&lkz_time="..tostring(os.time())
+        local requestFunction=nil
+
+        if type(env.request)=="function" then
+            requestFunction=env.request
+        elseif type(env.http_request)=="function" then
+            requestFunction=env.http_request
+        elseif type(env.syn)=="table" and type(env.syn.request)=="function" then
+            requestFunction=env.syn.request
+        elseif type(env.fluxus)=="table" and type(env.fluxus.request)=="function" then
+            requestFunction=env.fluxus.request
+        end
+
+        if requestFunction then
+            local requestOK,response=pcall(requestFunction,{
+                Url=requestUrl,
+                Method="GET",
+                Headers={
+                    ["Cache-Control"]="no-cache, no-store, max-age=0, must-revalidate",
+                    ["Pragma"]="no-cache",
+                    ["Expires"]="0"
+                }
+            })
+
+            if requestOK then
+                if type(response)=="table" and type(response.Body)=="string"
+                    and response.Body~="" then
+                    local statusCode=tonumber(response.StatusCode)
+                    if not statusCode or (statusCode>=200 and statusCode<300) then
+                        return response.Body
+                    end
+                elseif type(response)=="string" and response~="" then
+                    return response
+                end
+            end
+        end
+
+        local ok,result=pcall(function()
+            return game:HttpGet(requestUrl)
+        end)
+
+        if ok and type(result)=="string" and result~="" then
+            return result
+        end
+    end
+
+    local function cleanVersion(value)
+        return tostring(value or ""):gsub("^%s+",""):gsub("%s+$","")
+    end
+
+    local function validVersion(value)
+        return type(value)=="string" and #value<=32
+            and value:match("^%d+%.%d+%.%d+$")~=nil
+    end
+
+    local function newerVersion(candidate,current)
+        local function parts(value)
+            local a,b,c=value:match("^(%d+)%.(%d+)%.(%d+)$")
+            return {tonumber(a),tonumber(b),tonumber(c)}
+        end
+        local a,b=parts(candidate),parts(current)
+        if not a[1] or not b[1] then return false end
+        for i=1,3 do
+            if a[i]~=b[i] then return a[i]>b[i] end
+        end
+        return false
+    end
+
+    local endpoints={
+        {version=LKZ_VERSION_URL,script=LKZ_SCRIPT_URL},
+        {version=LKZ_ALT_VERSION_URL,script=LKZ_ALT_SCRIPT_URL}
+    }
+    local latestVersion,scriptUrl=nil,nil
+
+    for _,endpoint in ipairs(endpoints) do
+        local raw=bootstrapHttpGet(endpoint.version)
+        local candidate=cleanVersion(raw)
+        if validVersion(candidate)
+            and (not latestVersion or newerVersion(candidate,latestVersion)) then
+            latestVersion=candidate
+            scriptUrl=endpoint.script
+        end
+    end
+
+    if latestVersion and newerVersion(latestVersion,LKZ_BUILD_VERSION) then
+        local source=bootstrapHttpGet(scriptUrl)
+        local candidateVersion=type(source)=="string"
+            and source:match('local%s+LKZ_BUILD_VERSION%s*=%s*"([^"]+)"')
+            or nil
+
+        if candidateVersion~=latestVersion then
+            local fallbackUrl=scriptUrl==LKZ_SCRIPT_URL and LKZ_ALT_SCRIPT_URL or LKZ_SCRIPT_URL
+            source=bootstrapHttpGet(fallbackUrl)
+            candidateVersion=type(source)=="string"
+                and source:match('local%s+LKZ_BUILD_VERSION%s*=%s*"([^"]+)"')
+                or nil
+        end
+
+        if type(source)=="string" and #source<=600000
+            and source:find("-- LKZ Painel PC",1,true)
+            and candidateVersion==latestVersion
+            and type(loadstring)=="function" then
+            local compileOK,compiled=pcall(loadstring,source)
+            if compileOK and type(compiled)=="function" then
+                local runOK,runError=pcall(compiled)
+                if runOK and env.LKZ_AutoUpdaterSession~=LKZ_UPDATE_SESSION then
+                    return
+                elseif not runOK then
+                    warn("[LKZ Atualizador] Atualização inicial não iniciou: "..tostring(runError))
+                end
+            end
+        end
+    end
 end
 
 -- Encerra a instancia anterior antes de carregar os dados.
@@ -758,16 +882,9 @@ do
     local cursorEnabled, cursorSize = true, 30
     local cursorGui, cursorImage, cursorScale = nil, nil, nil
     local originalMouseIconEnabled = nil
-    local cursorAuraEnabled, lastAuraPosition, lastAuraTime = true, nil, 0
-    local activeAuraParticles = {}
     local cursorAccentObjects, cursorGlowObjects = {}, {}
     local cursorLastThemeUpdate = 0
     local cursorLastThemeHue = nil
-
-    -- Chama procedural em camadas, com limite para preservar o desempenho.
-    local auraParticleLimit = 24
-    local auraSpawnInterval = 0.022
-    local auraLifetime = 0.54
 
     local cursorThemeHues = {
         ["Vermelho LKZ"]=0.995,["Roxo Neon"]=0.765,["Rosa Neon"]=0.925,
@@ -804,13 +921,6 @@ do
         for _,object in ipairs(cursorGlowObjects) do
             if object and object.Parent then object.BackgroundColor3=accent end
         end
-    end
-
-    local function clearCursorAura()
-        for _,particle in ipairs(activeAuraParticles) do
-            if particle and particle.Parent then particle:Destroy() end
-        end
-        table.clear(activeAuraParticles)
     end
 
     local function refreshCustomCursor()
@@ -910,8 +1020,6 @@ do
             cursorGui = nil
             cursorImage = nil
         end
-
-        clearCursorAura()
 
         if originalMouseIconEnabled ~= nil then
             pcall(function()
@@ -2378,175 +2486,15 @@ do
         cursorImage,cursorScale=makeCursorArtwork(cursorGui)
         updateCursorTheme(true)
 
-        local function emitCursorAura(position,movement)
-            if not cursorAuraEnabled or not cursorGui or not cursorGui.Enabled then return end
-
-            local now=os.clock()
-            if now-lastAuraTime<auraSpawnInterval then return end
-            lastAuraTime=now
-
-            for i=#activeAuraParticles,1,-1 do
-                local particle=activeAuraParticles[i]
-                if not particle or not particle.Parent then
-                    table.remove(activeAuraParticles,i)
-                end
-            end
-
-            if #activeAuraParticles>=auraParticleLimit then return end
-
-            local direction=Vector2.new(0,-1)
-            if movement and movement.Magnitude>.01 then
-                direction=-movement.Unit
-                direction=(direction+Vector2.new(0,-.38)).Unit
-            end
-            local side=Vector2.new(-direction.Y,direction.X)
-            local puffCount=(#activeAuraParticles%3==0 and 2 or 1)
-            local themeColor=getCursorThemeColor()
-            local tweenService=game:GetService("TweenService")
-
-            for puffIndex=1,puffCount do
-                if #activeAuraParticles>=auraParticleLimit then break end
-
-                local width=math.random(9,15)
-                local height=math.random(20,31)
-                local spread=math.random(-7,7)
-                local startOffset=direction*math.random(-3,5)+side*spread
-                local start=position+startOffset
-                local drift=direction*math.random(14,25)+Vector2.new(math.random(-7,7),-math.random(5,13))
-                local finish=start+drift
-                local life=auraLifetime+math.random(-8,10)/100
-                local rotation=math.random(-24,24)
-
-                local flame=make("Frame",{
-                    Name="LKZ_ObsidianFlame",
-                    AnchorPoint=Vector2.new(.5,.5),
-                    Position=UDim2.fromOffset(start.X,start.Y),
-                    Size=UDim2.fromOffset(width,height),
-                    Rotation=rotation,
-                    BackgroundColor3=Color3.fromRGB(3,4,9),
-                    BackgroundTransparency=.16,
-                    BorderSizePixel=0,
-                    ZIndex=994,
-                    Active=false,
-                    Selectable=false
-                },cursorGui)
-                round(flame,math.floor(width*.48))
-                local outerStroke=edge(flame,themeColor,.12,1.35)
-                tint(flame,90,{
-                    {0,9,10,18},
-                    {.42,27,29,43},
-                    {.76,4,5,12},
-                    {1,1,2,7}
-                },{
-                    {0,.05},{.24,.08},{.72,.30},{1,1}
-                })
-
-                local ember=make("Frame",{
-                    Name="ThemeFlame",
-                    AnchorPoint=Vector2.new(.5,.5),
-                    Position=UDim2.new(.5,0,.48,0),
-                    Size=UDim2.new(.52,0,.68,0),
-                    BackgroundColor3=themeColor,
-                    BackgroundTransparency=.12,
-                    BorderSizePixel=0,
-                    ZIndex=995
-                },flame)
-                round(ember,10)
-                tint(ember,90,{
-                    {0,255,255,255},
-                    {.25,255,220,174},
-                    {.62,255,90,112},
-                    {1,28,5,31}
-                },{
-                    {0,1},{.14,.22},{.72,.56},{1,1}
-                })
-
-                local hotCore=make("Frame",{
-                    Name="HotCore",
-                    AnchorPoint=Vector2.new(.5,.5),
-                    Position=UDim2.new(.5,0,.56,0),
-                    Size=UDim2.new(.20,0,.39,0),
-                    BackgroundColor3=Color3.fromRGB(255,204,132),
-                    BackgroundTransparency=.08,
-                    BorderSizePixel=0,
-                    ZIndex=996
-                },flame)
-                round(hotCore,8)
-                tint(hotCore,90,nil,{
-                    {0,1},{.18,.10},{.8,.42},{1,1}
-                })
-
-                local spark=make("Frame",{
-                    Name="FireSpark",
-                    AnchorPoint=Vector2.new(.5,.5),
-                    Position=UDim2.new(.5,math.random(-3,3),.12,0),
-                    Size=UDim2.fromOffset(2,math.random(4,7)),
-                    Rotation=math.random(-35,35),
-                    BackgroundColor3=Color3.fromRGB(255,232,190),
-                    BorderSizePixel=0,
-                    ZIndex=997
-                },flame)
-                round(spark,4)
-
-                table.insert(activeAuraParticles,flame)
-
-                local endWidth=width*(1.15+math.random(0,30)/100)
-                local endHeight=height*(1.25+math.random(0,38)/100)
-                local info=TweenInfo.new(life,Enum.EasingStyle.Quad,Enum.EasingDirection.Out)
-                tweenService:Create(flame,info,{
-                    Position=UDim2.fromOffset(finish.X,finish.Y),
-                    Size=UDim2.fromOffset(endWidth,endHeight),
-                    Rotation=rotation+math.random(-32,32),
-                    BackgroundTransparency=1
-                }):Play()
-                tweenService:Create(outerStroke,info,{Transparency=1}):Play()
-                tweenService:Create(ember,info,{
-                    Position=UDim2.new(.5,math.random(-2,2),.24,-3),
-                    Size=UDim2.new(.72,0,.88,0),
-                    BackgroundTransparency=1
-                }):Play()
-                tweenService:Create(hotCore,info,{
-                    Position=UDim2.new(.5,0,.30,-4),
-                    Size=UDim2.new(.32,0,.52,0),
-                    BackgroundTransparency=1
-                }):Play()
-                tweenService:Create(spark,info,{
-                    Position=UDim2.new(.5,math.random(-5,5),-.14,-8),
-                    BackgroundTransparency=1,
-                    Rotation=spark.Rotation+math.random(-50,50)
-                }):Play()
-
-                task.delay(life+.05,function()
-                    for index,item in ipairs(activeAuraParticles) do
-                        if item==flame then
-                            table.remove(activeAuraParticles,index)
-                            break
-                        end
-                    end
-                    if flame and flame.Parent then flame:Destroy() end
-                end)
-            end
-        end
-
         on(game:GetService("RunService").RenderStepped,function()
             refreshCustomCursor()
 
             if cursorEnabled and cursorGui and cursorGui.Enabled and cursorImage then
                 local mouse=UIS:GetMouseLocation()
-                local movement = lastAuraPosition and (mouse - lastAuraPosition) or Vector2.zero
-
-                -- Emissao proporcional ao movimento; cursor fica limpo quando o jogador para.
                 updateCursorTheme(false)
 
-                if movement.Magnitude >= .75 then
-                    emitCursorAura(mouse,movement)
-                end
-
-                lastAuraPosition=mouse
                 -- A ponta do cursor vetorial coincide exatamente com a posição real do mouse.
                 cursorImage.Position=UDim2.fromOffset(mouse.X,mouse.Y)
-            else
-                lastAuraPosition = nil
             end
         end)
 
@@ -4954,8 +4902,6 @@ do
 
                 if s.Name == "Usar mouse personalizado LKZ" then
                     key = "Aparencia:Cursor LKZ habilitado V2"
-                elseif s.Name == "Aura de fogo LKZ" then
-                    key = "Aparencia:Aura preta do mouse"
                 end
 
                 local saved = preferences[key]
@@ -5924,24 +5870,6 @@ do
             visual:AddParagraph(
                 "Mouse LKZ",
                 "O cursor LKZ acompanha o mouse enquanto o jogo permite ponteiro livre. Em jogos FPS que travam o mouse no centro, ele some automaticamente e respeita o controle do jogo."
-            )
-
-            visual:AddSection({Name="AURA DO MOUSE"})
-
-            visual:AddToggle({
-                Name="Aura de fogo LKZ",
-                Default=true,
-                Callback=function(v)
-                    cursorAuraEnabled=v==true
-                    if not cursorAuraEnabled then
-                        clearCursorAura()
-                    end
-                end
-            })
-
-            visual:AddParagraph(
-                "Chama Obsidiana",
-                "Uma trilha de fogo escuro com núcleo quente, bordas cromáticas na cor do tema e pequenas faíscas. A chama acompanha o movimento do cursor, desaparece quando você para e respeita o limite de partículas."
             )
 
             visual:AddToggle({
@@ -8134,6 +8062,7 @@ end)
 -- ============================================================
 
 local lkzUpdateBusy = false
+local lkzLastMirrorCheck = 0
 
 local function lkzTrim(value)
     return tostring(value or ""):gsub("^%s+",""):gsub("%s+$","")
@@ -8167,8 +8096,9 @@ local function lkzHttpGet(url)
             Url=requestUrl,
             Method="GET",
             Headers={
-                ["Cache-Control"]="no-cache, no-store, max-age=0",
-                ["Pragma"]="no-cache"
+                ["Cache-Control"]="no-cache, no-store, max-age=0, must-revalidate",
+                ["Pragma"]="no-cache",
+                ["Expires"]="0"
             }
         })
 
@@ -8227,13 +8157,24 @@ local function lkzCheckForUpdate()
 
     local ok, err=pcall(function()
         local versionRaw=lkzHttpGet(LKZ_VERSION_URL)
-
-        if not versionRaw then
-            lkzSetUpdateStatus("SEM CONEXÃO",LKZ_BUILD_VERSION)
-            return
-        end
-
         local latestVersion=lkzTrim(versionRaw)
+        local scriptURL=LKZ_SCRIPT_URL
+
+        -- Confere a segunda origem periodicamente para contornar cache antigo da primeira.
+        if not lkzValidVersion(latestVersion)
+            or not lkzVersionIsNewer(latestVersion,LKZ_BUILD_VERSION)
+            and os.clock()-lkzLastMirrorCheck>=2 then
+            lkzLastMirrorCheck=os.clock()
+            local mirrorRaw=lkzHttpGet(LKZ_ALT_VERSION_URL)
+            local mirrorVersion=lkzTrim(mirrorRaw)
+
+            if lkzValidVersion(mirrorVersion)
+                and (not lkzValidVersion(latestVersion)
+                    or lkzVersionIsNewer(mirrorVersion,latestVersion)) then
+                latestVersion=mirrorVersion
+                scriptURL=LKZ_ALT_SCRIPT_URL
+            end
+        end
 
         if not lkzValidVersion(latestVersion) then
             lkzSetUpdateStatus("SEM CONEXÃO",LKZ_BUILD_VERSION)
@@ -8250,7 +8191,7 @@ local function lkzCheckForUpdate()
         lkzSetUpdateStatus("ATUALIZANDO",latestVersion)
 
         -- Só baixa o arquivo completo quando o identificador mudou.
-        local source=lkzHttpGet(LKZ_SCRIPT_URL)
+        local source=lkzHttpGet(scriptURL)
 
         if not source or #source>600000 then
             lkzSetUpdateStatus("FALHA NA ATUALIZAÇÃO",latestVersion)
@@ -8266,6 +8207,19 @@ local function lkzCheckForUpdate()
 
         -- Evita reiniciar com version.txt publicado antes do pn.lua correspondente.
         local candidateVersion=source:match('local%s+LKZ_BUILD_VERSION%s*=%s*"([^"]+)"')
+
+        if candidateVersion~=latestVersion then
+            local fallbackScriptURL=scriptURL==LKZ_SCRIPT_URL and LKZ_ALT_SCRIPT_URL or LKZ_SCRIPT_URL
+            local fallbackSource=lkzHttpGet(fallbackScriptURL)
+            local fallbackVersion=type(fallbackSource)=="string"
+                and fallbackSource:match('local%s+LKZ_BUILD_VERSION%s*=%s*"([^"]+)"')
+                or nil
+
+            if fallbackVersion==latestVersion then
+                source=fallbackSource
+                candidateVersion=fallbackVersion
+            end
+        end
 
         if candidateVersion~=latestVersion then
             lkzSetUpdateStatus("PUBLICAÇÃO PENDENTE",latestVersion)
@@ -8332,10 +8286,10 @@ local function lkzCheckForUpdate()
     end
 end
 
--- Primeira checagem quase imediata; depois consulta sem cache a cada 0,75 segundo.
-local LKZ_UPDATE_INTERVAL = .75
+-- A primeira checagem ocorre logo que o painel termina de montar; depois monitora a cada 0,5 s.
+local LKZ_UPDATE_INTERVAL = .5
 task.spawn(function()
-    task.wait(.05)
+    task.wait(.01)
 
     while not closed and env.LKZ_AutoUpdaterSession==LKZ_UPDATE_SESSION do
         local started=os.clock()
