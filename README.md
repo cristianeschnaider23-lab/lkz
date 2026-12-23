@@ -1,1 +1,2 @@
 # lkz
+para fins experimentais
