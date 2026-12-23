@@ -3,7 +3,7 @@
 -- Opcional para pastas isoladas: cole o JSON de Aparencia > Exportar perfil
 -- entre os delimitadores abaixo. Usado somente onde ainda nao existe perfil da conta.
 -- Versao desta compilacao: mantenha este numero igual ao version.txt em cada publicacao.
-local LKZ_BUILD_VERSION = "1.0.7"
+local LKZ_BUILD_VERSION = "1.0.8"
 local portableProfile = [====[
 {"count":60,"revision":46,"schema":2,"values":{"ESP:Transparencia do preenchimento":45,"ESP:bind:Atalho: ESP Skeleton":"None","ESP:RGB nos elementos ESP":true,"ESP:bind:Atalho: Ativar ESP RGB":"None","ESP:ESP Distancia":false,"Aimbot:Forca da mira":50,"Ataque TP:Duracao do clique direito":1,"ESP:bind:Atalho: ESP Distancia":"None","Aparencia:bind:Atalho: Animação de abertura":"None","Aparencia:Cursor LKZ habilitado V2":true,"ESP:bind:Atalho: ESP Name":"None","Ataque TP:Distancia do alvo":4,"Iluminação:Intensidade do brilho":40,"Iluminação:bind:Atalho: Brilho extra":"None","ESP:Velocidade RGB":12,"Aparencia:Animação de abertura":true,"Ataque TP:Ignorar aliados no TP":true,"Aparencia:bind:Atalho: Animacao do fundo":"None","Ataque TP:bind:Atalho: Ignorar aliados no TP":"None","ESP:ESP Skeleton":true,"ESP:bind:Atalho: ESP Vida":"None","Aparencia:Poeira no fundo":true,"ESP:ESP Line":false,"Aimbot:Mostrar circulo FOV":false,"Aparencia:Velocidade da animacao":100,"Aimbot:Ativar Aimbot":true,"Iluminação:bind:Atalho: Sempre de dia":"None","Aimbot:bind:Segurar para mirar":"MouseButton2","Aimbot:bind:Atalho: Identificar aliado e inimigo":"None","ESP:Opacidade geral do ESP":100,"TP Jogadores:Distancia atras do jogador":5,"Ataque TP:Ativar ataque TP":false,"ESP:Ativar ESP RGB":true,"ESP:bind:Atalho: Ignorar aliados no ESP":"None","Aparencia:Escala do painel":100,"Aparencia:Usar mouse personalizado LKZ":true,"Iluminação:Brilho extra":false,"ESP:Espessura das linhas ESP":1,"Aimbot:Team check":true,"Aparencia:bind:Mostrar / ocultar janela":"Insert","Aimbot:bind:Atalho: Ativar Aimbot":"None","Ataque TP:Intervalo entre tentativas":600,"Aimbot:Distancia maxima":0,"Aparencia:Animacao do fundo":true,"Aparencia:bind:Atalho: Poeira no fundo":"None","Aparencia:Quantidade de particulas":24,"Aimbot:bind:Atalho: Mostrar circulo FOV":"None","ESP:ESP Name":true,"ESP:Identificar aliado e inimigo":true,"Aimbot:Raio do FOV":150,"Ataque TP:bind:Atalho: Ativar ataque TP":"None","Iluminação:Sempre de dia":false,"ESP:bind:Atalho: RGB nos elementos ESP":"None","ESP:Ignorar aliados no ESP":false,"Aparencia:bind:Atalho: Usar mouse personalizado LKZ":"None","Aimbot:bind:Atalho: Team check":"None","Aparencia:Tamanho do cursor LKZ V2":30,"ESP:bind:Atalho: ESP Line":"None","Aparencia:Tamanho do mouse LKZ":30,"ESP:ESP Vida":false}}
 ]====]
@@ -3208,7 +3208,7 @@ do
                 ClipsDescendants=true,
                 Visible=false,
                 Active=false,
-                ZIndex=40
+                ZIndex=1
             },frame)
 
             local studioDivider=slab(frame,"Divider",8,36,290,1,white,.12,42)
@@ -3337,10 +3337,10 @@ do
             )
             if not okStudioFlow then issue("fundo R6",errStudioFlow) end
 
-            -- Mantém as fitas por trás do cabeçalho, da prévia e dos controles.
+            -- As ondas ficam no nível inferior; nenhuma fita pode cobrir o cartão ou o R6.
             for _,object in ipairs(studioBackdrop:GetDescendants()) do
                 if object:IsA("GuiObject") then
-                    object.ZIndex=40
+                    object.ZIndex=1
                 end
             end
 
@@ -3348,17 +3348,17 @@ do
                 Name="R6PreviewCanvas",
                 Position=UDim2.fromOffset(8,42),
                 Size=UDim2.fromOffset(canvasWidth,canvasHeight),
-                BackgroundColor3=rgb(48,37,45),
-                BackgroundTransparency=.035,
+                BackgroundColor3=rgb(72,56,68),
+                BackgroundTransparency=.24,
                 BorderSizePixel=0,
                 ClipsDescendants=true,
                 ZIndex=45
             },frame)
             round(canvas,10)
             tint(canvas,90,{
-                {0,77,42,55},
-                {.5,42,35,48},
-                {1,72,29,46}
+                {0,104,65,83},
+                {.5,72,56,76},
+                {1,99,48,75}
             })
             local canvasEdge=edge(canvas,rgb(140,41,59),.34,1)
             tint(canvasEdge,0,{
@@ -3460,7 +3460,7 @@ do
                 AnchorPoint=Vector2.new(.5,.5),
                 BackgroundTransparency=1,
                 BorderSizePixel=0,
-                ZIndex=48
+                ZIndex=60
             },canvas)
 
             local modelScale=make("UIScale",{Scale=.68},model)
@@ -3477,9 +3477,9 @@ do
                     Size=size,
                     Position=position,
                     BackgroundColor3=Color3.fromRGB(255,255,255),
-                    BackgroundTransparency=.13,
+                    BackgroundTransparency=.04,
                     BorderSizePixel=0,
-                    ZIndex=49
+                    ZIndex=61
                 },model)
 
                 local stroke = make("UIStroke",{
@@ -3516,8 +3516,8 @@ do
                 Font=Enum.Font.GothamBold,
                 TextSize=22,
                 TextColor3=Color3.fromRGB(255,255,255),
-                TextTransparency=.08,
-                ZIndex=52
+                TextTransparency=.04,
+                ZIndex=64
             },torso)
 
             local chestStroke = make("UIStroke",{
@@ -3568,7 +3568,7 @@ do
                     TextYAlignment=Enum.TextYAlignment.Center,
                     Visible=false,
                     Active=true,
-                    ZIndex=56
+                    ZIndex=66
                 },canvas)
             end
 
@@ -3585,7 +3585,7 @@ do
                 BorderSizePixel=0,
                 Visible=false,
                 Active=true,
-                ZIndex=55
+                ZIndex=66
             },canvas)
             round(healthBarPreview,3)
             local healthOutline=edge(healthBarPreview,rgb(0,0,0),.12,1)
@@ -3595,7 +3595,7 @@ do
                 Size=UDim2.fromScale(.74,1),
                 BackgroundColor3=rgb(104,226,91),
                 BorderSizePixel=0,
-                ZIndex=56
+                ZIndex=67
             },healthBarPreview)
             round(healthFillPreview,3)
 
@@ -3607,7 +3607,7 @@ do
                 BackgroundTransparency=.12,
                 BorderSizePixel=0,
                 Visible=false,
-                ZIndex=52
+                ZIndex=65
             },canvas)
 
             local tracerHandle=make("Frame",{
@@ -3619,7 +3619,7 @@ do
                 BorderSizePixel=0,
                 Active=true,
                 Visible=false,
-                ZIndex=58
+                ZIndex=68
             },canvas)
             round(tracerHandle,6)
             local tracerHandleOutline=edge(tracerHandle,rgb(255,232,235),.08,1.1)
@@ -3642,7 +3642,7 @@ do
                     BackgroundTransparency=.06,
                     BorderSizePixel=0,
                     Visible=false,
-                    ZIndex=53
+                    ZIndex=63
                 },model)
                 round(line,2)
                 skeletonLines[#skeletonLines+1]=line
@@ -3769,7 +3769,7 @@ do
                 TextColor3=rgb(255,168,182),
                 TextXAlignment=Enum.TextXAlignment.Center,
                 TextYAlignment=Enum.TextYAlignment.Center,
-                ZIndex=55
+                ZIndex=56
             },frame)
 
             local footer = make("TextLabel",{
