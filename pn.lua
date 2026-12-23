@@ -4191,7 +4191,7 @@ do
                 dragInstruction.Text="POSIÇÃO SALVA NO ESP"
             end
 
-            -- Arraste pelo cabeçalho. A posição fica memorizada em relação ao painel            -- Arraste pelo cabeçalho. A posição fica memorizada em relação ao painel
+            -- Arraste pelo cabeçalho. A posição fica memorizada em relação ao painel
             -- para continuar acompanhando o painel principal quando ele for movido.
             on(header.InputBegan,function(input)
                 if input.UserInputType~=Enum.UserInputType.MouseButton1
