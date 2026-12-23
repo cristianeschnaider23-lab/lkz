@@ -2,6 +2,8 @@
 -- Use somente em experiencias em que esses recursos sao autorizados.
 -- Opcional para pastas isoladas: cole o JSON de Aparencia > Exportar perfil
 -- entre os delimitadores abaixo. Usado somente onde ainda nao existe perfil da conta.
+-- Versao desta compilacao: mantenha este numero igual ao version.txt em cada publicacao.
+local LKZ_BUILD_VERSION = "1.0.1"
 local portableProfile = [====[
 {"count":60,"revision":46,"schema":2,"values":{"ESP:Transparencia do preenchimento":45,"ESP:bind:Atalho: ESP Skeleton":"None","ESP:RGB nos elementos ESP":true,"ESP:bind:Atalho: Ativar ESP RGB":"None","ESP:ESP Distancia":false,"Aimbot:Forca da mira":50,"Ataque TP:Duracao do clique direito":1,"ESP:bind:Atalho: ESP Distancia":"None","Aparencia:bind:Atalho: Animação de abertura":"None","Aparencia:Cursor LKZ habilitado V2":true,"ESP:bind:Atalho: ESP Name":"None","Ataque TP:Distancia do alvo":4,"Iluminação:Intensidade do brilho":40,"Iluminação:bind:Atalho: Brilho extra":"None","ESP:Velocidade RGB":12,"Aparencia:Animação de abertura":true,"Ataque TP:Ignorar aliados no TP":true,"Aparencia:bind:Atalho: Animacao do fundo":"None","Ataque TP:bind:Atalho: Ignorar aliados no TP":"None","ESP:ESP Skeleton":true,"ESP:bind:Atalho: ESP Vida":"None","Aparencia:Poeira no fundo":true,"ESP:ESP Line":false,"Aimbot:Mostrar circulo FOV":false,"Aparencia:Velocidade da animacao":100,"Aimbot:Ativar Aimbot":true,"Iluminação:bind:Atalho: Sempre de dia":"None","Aimbot:bind:Segurar para mirar":"MouseButton2","Aimbot:bind:Atalho: Identificar aliado e inimigo":"None","ESP:Opacidade geral do ESP":100,"TP Jogadores:Distancia atras do jogador":5,"Ataque TP:Ativar ataque TP":false,"ESP:Ativar ESP RGB":true,"ESP:bind:Atalho: Ignorar aliados no ESP":"None","Aparencia:Escala do painel":100,"Aparencia:Usar mouse personalizado LKZ":true,"Iluminação:Brilho extra":false,"ESP:Espessura das linhas ESP":1,"Aimbot:Team check":true,"Aparencia:bind:Mostrar / ocultar janela":"Insert","Aimbot:bind:Atalho: Ativar Aimbot":"None","Ataque TP:Intervalo entre tentativas":600,"Aimbot:Distancia maxima":0,"Aparencia:Animacao do fundo":true,"Aparencia:bind:Atalho: Poeira no fundo":"None","Aparencia:Quantidade de particulas":24,"Aimbot:bind:Atalho: Mostrar circulo FOV":"None","ESP:ESP Name":true,"ESP:Identificar aliado e inimigo":true,"Aimbot:Raio do FOV":150,"Ataque TP:bind:Atalho: Ativar ataque TP":"None","Iluminação:Sempre de dia":false,"ESP:bind:Atalho: RGB nos elementos ESP":"None","ESP:Ignorar aliados no ESP":false,"Aparencia:bind:Atalho: Usar mouse personalizado LKZ":"None","Aimbot:bind:Atalho: Team check":"None","Aparencia:Tamanho do cursor LKZ V2":30,"ESP:bind:Atalho: ESP Line":"None","Aparencia:Tamanho do mouse LKZ":30,"ESP:ESP Vida":false}}
 ]====]
@@ -67,6 +69,14 @@ if type(getgenv) == "function" then
     local ok, result = pcall(getgenv)
     if ok and type(result) == "table" then env = result end
 end
+
+-- LKZ AUTO UPDATER: cada instancia assume um token; a instancia anterior encerra seu verificador.
+local LKZ_UPDATE_SESSION = {}
+env.LKZ_AutoUpdaterSession = LKZ_UPDATE_SESSION
+local LKZ_VERSION_URL = "https://raw.githubusercontent.com/cristianeschnaider23-lab/lkz/refs/heads/main/version.txt"
+local LKZ_SCRIPT_URL = "https://raw.githubusercontent.com/cristianeschnaider23-lab/lkz/refs/heads/main/pn.lua"
+local LKZ_UPDATE_UI = function() end
+local LKZ_SHOW_UPDATE_NOTICE = function() return nil end
 
 local function writeShared(key, value)
     return pcall(function() env[key] = value end)
@@ -356,7 +366,7 @@ end
 
 local function report()
     if type(readfile) ~= "function" or type(writefile) ~= "function" then
-        setStatus("SOMENTE RAM | Sem arquivos locais. Exporte o perfil antes de sair.","Só RAM","error")
+        setStatus("ARMAZENAMENTO LOCAL INDISPONÍVEL | Exporte seu perfil para guardar os ajustes.","Exportar","error")
     elseif uncertain then
         setStatus("LEITURA PENDENTE | Arquivo protegido. Vou tentar novamente.","Verificar","error")
     elseif dirty then
@@ -471,7 +481,7 @@ local function commit()
     end
 
     if not a and not b then
-        setStatus("GRAVAÇÃO PENDENTE | Sem confirmação em disco. Exporte o perfil antes de sair.","Só RAM","error")
+        setStatus("FALHA AO SALVAR | Não foi possível confirmar o arquivo local. Exporte seu perfil.","Exportar","error")
         return false
     end
 
@@ -512,7 +522,7 @@ local function saveNow(force)
 
         if not ok then
             issue("perfil",success)
-            setStatus("ERRO LOCAL | Não foi possível confirmar o arquivo. Nova tentativa automática.","Só RAM","error")
+            setStatus("FALHA AO SALVAR | Nova tentativa automática em andamento.","Pendente","error")
         end
 
         if not ok or not success then
@@ -2604,6 +2614,215 @@ do
             idle=rgb(216,192,201)
         }
 
+        -- LKZ RELEASE UI: indicador neon de atualização no topo e versão no rodapé.
+        local updateStatusDot=make("Frame",{
+            Name="LKZ_UpdateStatusDot",
+            Position=px(508,52),
+            Size=px(7,7),
+            BackgroundColor3=rgb(255,190,105),
+            BackgroundTransparency=.04,
+            BorderSizePixel=0,
+            ZIndex=9
+        },window)
+        round(updateStatusDot,5)
+        local updateStatusGlow=edge(updateStatusDot,rgb(105,255,170),.22,1.5)
+
+        local updateStatusText=captionAt(
+            window,
+            "VERIFICANDO",
+            520,
+            48,
+            91,
+            15,
+            8,
+            true,
+            rgb(255,206,132)
+        )
+        updateStatusText.Name="LKZ_UpdateStatusText"
+        updateStatusText.TextTruncate=Enum.TextTruncate.AtEnd
+
+        local updateVersionLabel=make("TextLabel",{
+            Name="LKZ_ReleaseVersion",
+            Position=px(487,416),
+            Size=px(165,14),
+            BackgroundTransparency=1,
+            BorderSizePixel=0,
+            Font=Enum.Font.GothamBold,
+            TextSize=10,
+            Text="LKZ PC  •  v"..LKZ_BUILD_VERSION,
+            TextColor3=white,
+            TextStrokeColor3=rgb(25,5,13),
+            TextStrokeTransparency=.45,
+            TextXAlignment=Enum.TextXAlignment.Right,
+            TextYAlignment=Enum.TextYAlignment.Center,
+            Active=false,
+            ZIndex=9
+        },window)
+        tint(updateVersionLabel,0,{
+            {0,255,91,112},
+            {.45,255,214,211},
+            {1,187,12,48}
+        })
+
+        local updatePulseTween, updateGlowTween
+        local function setUpdateVisual(statusName, version)
+            local styles={
+                ["VERIFICANDO"]={label="VERIFICANDO",color=rgb(255,194,112)},
+                ["ATUALIZADO"]={label="ATUALIZADO",color=rgb(70,255,145)},
+                ["ATUALIZANDO"]={label="ATUALIZANDO",color=rgb(255,81,107)},
+                ["SEM CONEXÃO"]={label="SEM CONEXÃO",color=rgb(255,190,112)},
+                ["PUBLICAÇÃO PENDENTE"]={label="PUBLICAÇÃO PENDENTE",color=rgb(255,190,112)},
+                ["FALHA NA ATUALIZAÇÃO"]={label="FALHA NA ATUALIZAÇÃO",color=rgb(255,105,120)}
+            }
+            local style=styles[statusName] or styles["VERIFICANDO"]
+
+            if updatePulseTween then
+                pcall(function() updatePulseTween:Cancel() end)
+                updatePulseTween=nil
+            end
+            if updateGlowTween then
+                pcall(function() updateGlowTween:Cancel() end)
+                updateGlowTween=nil
+            end
+
+            updateStatusText.Text=style.label
+            updateStatusText.TextColor3=style.color
+            updateStatusDot.BackgroundColor3=style.color
+            updateStatusDot.BackgroundTransparency=.04
+            updateStatusGlow.Color=style.color
+            updateStatusGlow.Transparency=.2
+
+            if version and tostring(version)~="" then
+                updateVersionLabel.Text="LKZ PC  •  v"..tostring(version)
+            end
+
+            if statusName=="ATUALIZADO" then
+                local pulseInfo=TweenInfo.new(.9,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true)
+                updatePulseTween=game:GetService("TweenService"):Create(
+                    updateStatusDot,
+                    pulseInfo,
+                    {BackgroundTransparency=.58}
+                )
+                updateGlowTween=game:GetService("TweenService"):Create(
+                    updateStatusGlow,
+                    pulseInfo,
+                    {Transparency=.72}
+                )
+                updatePulseTween:Play()
+                updateGlowTween:Play()
+            end
+        end
+
+        LKZ_UPDATE_UI=setUpdateVisual
+        setUpdateVisual("VERIFICANDO",LKZ_BUILD_VERSION)
+
+        -- Janela de atualização: aparece somente depois de validar a versão e compilar o arquivo novo.
+        LKZ_SHOW_UPDATE_NOTICE=function(version)
+            if not root or not window then return nil end
+
+            if not window.Visible then
+                if self._setPanelVisible then
+                    self._setPanelVisible(true)
+                else
+                    window.Visible=true
+                    root.Enabled=true
+                end
+            end
+
+            local card=make("Frame",{
+                Name="LKZ_UpdateNotice",
+                AnchorPoint=Vector2.new(.5,.5),
+                Position=UDim2.fromScale(.5,.5),
+                Size=UDim2.fromOffset(330,108),
+                BackgroundColor3=rgb(24,7,15),
+                BackgroundTransparency=.04,
+                BorderSizePixel=0,
+                ZIndex=700
+            },window)
+            round(card,12)
+            tint(card,24,{
+                {0,65,8,25},
+                {.5,22,8,17},
+                {1,73,5,22}
+            })
+            local rim=edge(card,rgb(255,65,91),.12,1.3)
+
+            local heading=make("TextLabel",{
+                Name="Heading",
+                Position=UDim2.fromOffset(17,12),
+                Size=UDim2.new(1,-34,0,22),
+                BackgroundTransparency=1,
+                BorderSizePixel=0,
+                Font=Enum.Font.GothamBlack,
+                Text="NOVA ATUALIZAÇÃO LKZ",
+                TextColor3=rgb(255,105,126),
+                TextSize=14,
+                TextXAlignment=Enum.TextXAlignment.Left,
+                ZIndex=701
+            },card)
+
+            local body=make("TextLabel",{
+                Name="Message",
+                Position=UDim2.fromOffset(17,38),
+                Size=UDim2.new(1,-34,0,24),
+                BackgroundTransparency=1,
+                BorderSizePixel=0,
+                Font=Enum.Font.GothamMedium,
+                Text="Instalando a versão "..tostring(version).."...",
+                TextColor3=rgb(238,218,225),
+                TextSize=11,
+                TextXAlignment=Enum.TextXAlignment.Left,
+                ZIndex=701
+            },card)
+
+            local track=make("Frame",{
+                Name="ProgressTrack",
+                Position=UDim2.fromOffset(17,77),
+                Size=UDim2.new(1,-34,0,5),
+                BackgroundColor3=rgb(62,32,43),
+                BorderSizePixel=0,
+                ZIndex=701
+            },card)
+            round(track,4)
+
+            local fill=make("Frame",{
+                Name="ProgressFill",
+                Size=UDim2.new(0,0,1,0),
+                BackgroundColor3=rgb(255,55,83),
+                BorderSizePixel=0,
+                ZIndex=702
+            },track)
+            round(fill,4)
+            tint(fill,0,{
+                {0,255,42,75},
+                {.55,255,105,112},
+                {1,255,193,173}
+            })
+
+            pcall(function()
+                game:GetService("TweenService"):Create(
+                    card,
+                    TweenInfo.new(.22,Enum.EasingStyle.Quint,Enum.EasingDirection.Out),
+                    {Size=UDim2.fromOffset(350,116)}
+                ):Play()
+
+                game:GetService("TweenService"):Create(
+                    fill,
+                    TweenInfo.new(.8,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),
+                    {Size=UDim2.fromScale(1,1)}
+                ):Play()
+            end)
+
+            local notice={}
+            function notice:SetMessage(message)
+                if body and body.Parent then body.Text=tostring(message) end
+            end
+            function notice:Destroy()
+                if card and card.Parent then card:Destroy() end
+            end
+            return notice
+        end
+
         local close,mark,outline,wash=button(window,"X",px(34,34),px(615,15))
         mark.Visible=false
         wash.Color=ColorSequence.new(rgb(79,14,28),rgb(45,11,20))
@@ -4036,7 +4255,7 @@ do
 
             visual:AddParagraph(
                 "Configuracoes",
-                "Perfil separado pelo UserId da conta Roblox e compartilhado entre jogos. Trocar de jogo mantém seus ajustes; trocar de conta carrega outro perfil. Salvo ou Conta confirma a revisão em disco. Só RAM indica que é preciso exportar."
+                "Perfil separado pelo UserId da conta Roblox e compartilhado entre jogos. Trocar de jogo mantém seus ajustes; trocar de conta carrega outro perfil. Salvo ou Conta confirma a revisão em disco. Quando o armazenamento local do executor não está disponível, exporte o perfil JSON para guardar seus ajustes entre sessões."
             )
 
             visual:AddConfigProfile()
@@ -5891,5 +6110,172 @@ task.spawn(function()
     while not closed do
         task.wait(5)
         retryProfile()
+    end
+end)
+
+
+-- ============================================================
+-- LKZ AUTO UPDATER V1
+-- Consulta apenas version.txt a cada 30 segundos.
+-- pn.lua só é baixado quando a versão publicada é diferente.
+-- ============================================================
+
+local lkzUpdateBusy = false
+
+local function lkzTrim(value)
+    return tostring(value or ""):gsub("^%s+",""):gsub("%s+$","")
+end
+
+local function lkzValidVersion(value)
+    return type(value)=="string"
+        and #value<=32
+        and value:match("^%d+%.%d+%.%d+$")~=nil
+end
+
+local function lkzHttpGet(url)
+    local cacheBuster=tostring(math.floor(os.clock()*1000))
+    local requestUrl=url.."?lkz="..cacheBuster
+    local ok, result=pcall(function()
+        return game:HttpGet(requestUrl)
+    end)
+
+    if not ok or type(result)~="string" or result=="" then
+        return nil
+    end
+
+    return result
+end
+
+local function lkzSetUpdateStatus(statusName, version)
+    LKZ_UPDATE_UI(statusName,version)
+end
+
+local function lkzCheckForUpdate()
+    if lkzUpdateBusy or closed or env.LKZ_AutoUpdaterSession~=LKZ_UPDATE_SESSION then
+        return
+    end
+
+    lkzUpdateBusy=true
+
+    local ok, err=pcall(function()
+        local versionRaw=lkzHttpGet(LKZ_VERSION_URL)
+
+        if not versionRaw then
+            lkzSetUpdateStatus("SEM CONEXÃO",LKZ_BUILD_VERSION)
+            return
+        end
+
+        local latestVersion=lkzTrim(versionRaw)
+
+        if not lkzValidVersion(latestVersion) then
+            lkzSetUpdateStatus("SEM CONEXÃO",LKZ_BUILD_VERSION)
+            issue("atualizador","version.txt vazio ou fora do formato X.Y.Z.")
+            return
+        end
+
+        if latestVersion==LKZ_BUILD_VERSION then
+            lkzSetUpdateStatus("ATUALIZADO",latestVersion)
+            return
+        end
+
+        -- A versão remota é exibida enquanto a nova publicação é preparada.
+        lkzSetUpdateStatus("ATUALIZANDO",latestVersion)
+
+        -- Só baixa o arquivo completo quando o identificador mudou.
+        local source=lkzHttpGet(LKZ_SCRIPT_URL)
+
+        if not source or #source>600000 then
+            lkzSetUpdateStatus("FALHA NA ATUALIZAÇÃO",latestVersion)
+            issue("atualizador","Download do pn.lua falhou ou excedeu o limite de tamanho.")
+            return
+        end
+
+        if not source:find("-- LKZ Painel PC",1,true) then
+            lkzSetUpdateStatus("FALHA NA ATUALIZAÇÃO",latestVersion)
+            issue("atualizador","O arquivo baixado não parece ser o pn.lua do LKZ.")
+            return
+        end
+
+        -- Evita reiniciar com version.txt publicado antes do pn.lua correspondente.
+        local candidateVersion=source:match('local%s+LKZ_BUILD_VERSION%s*=%s*"([^"]+)"')
+
+        if candidateVersion~=latestVersion then
+            lkzSetUpdateStatus("PUBLICAÇÃO PENDENTE",latestVersion)
+            issue("atualizador","version.txt mudou, mas o pn.lua ainda não contém a mesma versão.")
+            return
+        end
+
+        if type(loadstring)~="function" then
+            lkzSetUpdateStatus("FALHA NA ATUALIZAÇÃO",latestVersion)
+            issue("atualizador","Este executor não disponibilizou loadstring.")
+            return
+        end
+
+        local compileOK, compiled=pcall(loadstring,source)
+
+        if not compileOK or type(compiled)~="function" then
+            lkzSetUpdateStatus("FALHA NA ATUALIZAÇÃO",latestVersion)
+            issue("atualizador","Falha ao compilar a nova versão: "..tostring(compiled))
+            return
+        end
+
+        local notice=LKZ_SHOW_UPDATE_NOTICE(latestVersion)
+
+        if notice and notice.SetMessage then
+            notice:SetMessage("Download validado. Reiniciando o painel...")
+        end
+
+        task.wait(.85)
+
+        if closed or env.LKZ_AutoUpdaterSession~=LKZ_UPDATE_SESSION then
+            if notice and notice.Destroy then notice:Destroy() end
+            return
+        end
+
+        -- O novo script assume a sessão e chama Destroy() na instância anterior.
+        local runOK, runError=pcall(compiled)
+
+        if not runOK then
+            lkzSetUpdateStatus("FALHA NA ATUALIZAÇÃO",latestVersion)
+            issue("atualizador","A nova versão não iniciou: "..tostring(runError))
+
+            if notice and notice.SetMessage then
+                notice:SetMessage("Falha ao iniciar. O painel antigo pode precisar ser executado novamente.")
+            end
+
+            return
+        end
+
+        -- Se o script compilado não assumiu a sessão, não escondemos a falha.
+        if env.LKZ_AutoUpdaterSession==LKZ_UPDATE_SESSION and not closed then
+            lkzSetUpdateStatus("FALHA NA ATUALIZAÇÃO",latestVersion)
+
+            if notice and notice.SetMessage then
+                notice:SetMessage("A nova versão não assumiu o painel. Execute novamente o LKZ.")
+            end
+        end
+    end)
+
+    lkzUpdateBusy=false
+
+    if not ok then
+        lkzSetUpdateStatus("SEM CONEXÃO",LKZ_BUILD_VERSION)
+        issue("atualizador",err)
+    end
+end
+
+-- Primeira checagem após o painel terminar de carregar; depois, intervalo de 30 segundos.
+task.spawn(function()
+    task.wait(3)
+
+    while not closed and env.LKZ_AutoUpdaterSession==LKZ_UPDATE_SESSION do
+        local started=os.clock()
+
+        if not lkzUpdateBusy then
+            lkzCheckForUpdate()
+        end
+
+        local remaining=math.max(1,30-(os.clock()-started))
+        task.wait(remaining)
     end
 end)
