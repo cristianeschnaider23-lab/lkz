@@ -83,9 +83,9 @@ local LKZ_UPDATE_SESSION = {}
 env.LKZ_AutoUpdaterSession = LKZ_UPDATE_SESSION
 local LKZ_VERSION_URL = "https://raw.githubusercontent.com/cristianeschnaider23-lab/lkz/refs/heads/main/version.txt"
 local LKZ_SCRIPT_URL = "https://raw.githubusercontent.com/cristianeschnaider23-lab/lkz/refs/heads/main/pn.lua"
--- Segunda origem de leitura; ajuda quando uma borda/CDN ainda entrega uma cópia antiga.
-local LKZ_ALT_VERSION_URL = "https://github.com/cristianeschnaider23-lab/lkz/raw/refs/heads/main/version.txt"
-local LKZ_ALT_SCRIPT_URL = "https://github.com/cristianeschnaider23-lab/lkz/raw/refs/heads/main/pn.lua"
+-- Segunda rota de leitura; ajuda quando uma borda/CDN ainda entrega uma cópia antiga.
+local LKZ_ALT_VERSION_URL = "https://raw.githubusercontent.com/cristianeschnaider23-lab/lkz/main/version.txt"
+local LKZ_ALT_SCRIPT_URL = "https://raw.githubusercontent.com/cristianeschnaider23-lab/lkz/main/pn.lua"
 local LKZ_UPDATE_UI = function() end
 local LKZ_SHOW_UPDATE_NOTICE = function() return nil end
 
