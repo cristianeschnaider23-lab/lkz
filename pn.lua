@@ -3,7 +3,7 @@
 -- Opcional para pastas isoladas: cole o JSON de Aparencia > Exportar perfil
 -- entre os delimitadores abaixo. Usado somente onde ainda nao existe perfil da conta.
 -- Versao desta compilacao: mantenha este numero igual ao version.txt em cada publicacao.
-local LKZ_BUILD_VERSION = "1.0.16"
+local LKZ_BUILD_VERSION = "1.0.17"
 local portableProfile = [====[
 {"count":60,"revision":46,"schema":2,"values":{"ESP:Transparencia do preenchimento":45,"ESP:bind:Atalho: ESP Skeleton":"None","ESP:RGB nos elementos ESP":true,"ESP:bind:Atalho: Ativar ESP RGB":"None","ESP:ESP Distancia":false,"Aimbot:Forca da mira":50,"Ataque TP:Duracao do clique direito":1,"ESP:bind:Atalho: ESP Distancia":"None","Aparencia:bind:Atalho: Animação de abertura":"None","Aparencia:Cursor LKZ habilitado V2":true,"ESP:bind:Atalho: ESP Name":"None","Ataque TP:Distancia do alvo":4,"Iluminação:Intensidade do brilho":40,"Iluminação:bind:Atalho: Brilho extra":"None","ESP:Velocidade RGB":12,"Aparencia:Animação de abertura":true,"Ataque TP:Ignorar aliados no TP":true,"Aparencia:bind:Atalho: Animacao do fundo":"None","Ataque TP:bind:Atalho: Ignorar aliados no TP":"None","ESP:ESP Skeleton":true,"ESP:bind:Atalho: ESP Vida":"None","Aparencia:Poeira no fundo":true,"ESP:ESP Line":false,"Aimbot:Mostrar circulo FOV":false,"Aparencia:Velocidade da animacao":100,"Aimbot:Ativar Aimbot":true,"Iluminação:bind:Atalho: Sempre de dia":"None","Aimbot:bind:Segurar para mirar":"MouseButton2","Aimbot:bind:Atalho: Identificar aliado e inimigo":"None","ESP:Opacidade geral do ESP":100,"TP Jogadores:Distancia atras do jogador":5,"Ataque TP:Ativar ataque TP":false,"ESP:Ativar ESP RGB":true,"ESP:bind:Atalho: Ignorar aliados no ESP":"None","Aparencia:Escala do painel":100,"Aparencia:Usar mouse personalizado LKZ":true,"Iluminação:Brilho extra":false,"ESP:Espessura das linhas ESP":1,"Aimbot:Team check":true,"Aparencia:bind:Mostrar / ocultar janela":"Insert","Aimbot:bind:Atalho: Ativar Aimbot":"None","Ataque TP:Intervalo entre tentativas":600,"Aimbot:Distancia maxima":0,"Aparencia:Animacao do fundo":true,"Aparencia:bind:Atalho: Poeira no fundo":"None","Aparencia:Quantidade de particulas":24,"Aimbot:bind:Atalho: Mostrar circulo FOV":"None","ESP:ESP Name":true,"ESP:Identificar aliado e inimigo":true,"Aimbot:Raio do FOV":150,"Ataque TP:bind:Atalho: Ativar ataque TP":"None","Iluminação:Sempre de dia":false,"ESP:bind:Atalho: RGB nos elementos ESP":"None","ESP:Ignorar aliados no ESP":false,"Aparencia:bind:Atalho: Usar mouse personalizado LKZ":"None","Aimbot:bind:Atalho: Team check":"None","Aparencia:Tamanho do cursor LKZ V2":30,"ESP:bind:Atalho: ESP Line":"None","Aparencia:Tamanho do mouse LKZ":30,"ESP:ESP Vida":false}}
 ]====]
@@ -56,7 +56,7 @@ local controlDescriptions = {
     ["Forca da mira"] = "Universal: valores maiores orientam a camera mais rapidamente para o alvo.",
     ["Animacao do fundo"] = "Pausa ou retoma as ondas, as faíscas e os reflexos do painel.",
     ["Velocidade da animacao"] = "Controla a velocidade das ondas e dos reflexos do letreiro LKZ.",
-    ["Escala do painel"] = "Ajusta o tamanho da janela, dos ícones e dos textos.",
+    ["Escala do painel"] = "Ajusta o tamanho geral da interface. A escala automatica detecta a area util do Roblox e o controle manual funciona como ajuste fino.",
     ["Centralizar janela"] = "Painel: reposiciona a janela no centro da tela.",
     ["Salvar configuracoes agora"] = "Painel: grava as opcoes atuais no arquivo local do executor.",
     ["Encerrar painel"] = "Painel: remove a interface, os destaques e as conexoes ativas."
@@ -2575,6 +2575,73 @@ do
 
         -- A janela original e preservada; apenas passa a ser desenhada pelo grupo.
         window.Parent = panelCanvas
+
+        -- Escala adaptativa: usa o viewport real do Roblox, sem transformar a interface em imagem.
+        -- Isso mantem textos e elementos vetoriais nitidos e dimensiona a janela para cada tela.
+        local panelResponsiveScale = make("UIScale",{Scale=1},window)
+        local panelUserScale = tonumber(preferences["Aparencia:Escala do painel"]) or 100
+        if panelUserScale ~= panelUserScale or math.abs(panelUserScale) == math.huge then
+            panelUserScale = 100
+        end
+        panelUserScale = math.clamp(panelUserScale,70,120)
+
+        local function applyPanelResponsiveScale()
+            if not panelResponsiveScale or not panelResponsiveScale.Parent then return end
+
+            local camera = workspace.CurrentCamera
+            local viewport = camera and camera.ViewportSize
+
+            if not viewport or viewport.X <= 0 or viewport.Y <= 0 then
+                panelResponsiveScale.Scale = panelUserScale / 100
+                return
+            end
+
+            local insetY = 0
+            pcall(function()
+                local inset = game:GetService("GuiService"):GetGuiInset()
+                insetY = math.max(0,inset.Y)
+            end)
+
+            local availableWidth = math.max(1,viewport.X-40)
+            local availableHeight = math.max(1,viewport.Y-math.max(48,insetY+32))
+
+            -- Referencia de 1280x720: 1920x1080 sobe para 150% automaticamente.
+            local resolutionScale = math.clamp(
+                math.min(viewport.X/1280,viewport.Y/720),
+                0.78,
+                1.50
+            )
+
+            -- Nunca deixa o painel ultrapassar a area util da tela.
+            local fitScale = math.min(availableWidth/664,availableHeight/436)
+            local finalScale = math.min(
+                resolutionScale*(panelUserScale/100),
+                fitScale
+            )
+
+            panelResponsiveScale.Scale = math.max(0.25,finalScale)
+        end
+
+        local panelViewportConnection = nil
+        local function bindPanelViewport()
+            if panelViewportConnection then
+                panelViewportConnection:Disconnect()
+                panelViewportConnection = nil
+            end
+
+            local camera = workspace.CurrentCamera
+            if camera then
+                panelViewportConnection = camera:GetPropertyChangedSignal("ViewportSize"):Connect(
+                    applyPanelResponsiveScale
+                )
+                table.insert(listeners,panelViewportConnection)
+            end
+
+            applyPanelResponsiveScale()
+        end
+
+        on(workspace:GetPropertyChangedSignal("CurrentCamera"),bindPanelViewport)
+        bindPanelViewport()
 
         local panelTweenService = game:GetService("TweenService")
 
@@ -5920,15 +5987,15 @@ do
                 Increment = 5,
                 ValueName = "%",
                 Callback = function(v)
-                    local scale = window:FindFirstChildOfClass("UIScale")
-
-                    if not scale then
-                        scale = make("UIScale", {}, window)
-                    end
-
-                    scale.Scale = v / 100
+                    panelUserScale = math.clamp(tonumber(v) or 100,70,120)
+                    applyPanelResponsiveScale()
                 end
             })
+
+            visual:AddParagraph(
+                "Escala automatica",
+                "A interface detecta a resolucao util do Roblox e se ajusta sozinha. Em 1920x1080 ela fica maior; em telas menores, reduz apenas o necessario para caber. O ajuste manual acima continua salvo no seu perfil."
+            )
 
             visual:AddButton({
                 Name = "Centralizar janela",
