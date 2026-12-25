@@ -3,7 +3,7 @@
 -- Opcional para pastas isoladas: cole o JSON de Aparencia > Exportar perfil
 -- entre os delimitadores abaixo. Usado somente onde ainda nao existe perfil da conta.
 -- Versao desta compilacao: mantenha este numero igual ao version.txt em cada publicacao.
-local LKZ_BUILD_VERSION = "1.0.17"
+local LKZ_BUILD_VERSION = "1.0.18"
 local portableProfile = [====[
 {"count":60,"revision":46,"schema":2,"values":{"ESP:Transparencia do preenchimento":45,"ESP:bind:Atalho: ESP Skeleton":"None","ESP:RGB nos elementos ESP":true,"ESP:bind:Atalho: Ativar ESP RGB":"None","ESP:ESP Distancia":false,"Aimbot:Forca da mira":50,"Ataque TP:Duracao do clique direito":1,"ESP:bind:Atalho: ESP Distancia":"None","Aparencia:bind:Atalho: Animação de abertura":"None","Aparencia:Cursor LKZ habilitado V2":true,"ESP:bind:Atalho: ESP Name":"None","Ataque TP:Distancia do alvo":4,"Iluminação:Intensidade do brilho":40,"Iluminação:bind:Atalho: Brilho extra":"None","ESP:Velocidade RGB":12,"Aparencia:Animação de abertura":true,"Ataque TP:Ignorar aliados no TP":true,"Aparencia:bind:Atalho: Animacao do fundo":"None","Ataque TP:bind:Atalho: Ignorar aliados no TP":"None","ESP:ESP Skeleton":true,"ESP:bind:Atalho: ESP Vida":"None","Aparencia:Poeira no fundo":true,"ESP:ESP Line":false,"Aimbot:Mostrar circulo FOV":false,"Aparencia:Velocidade da animacao":100,"Aimbot:Ativar Aimbot":true,"Iluminação:bind:Atalho: Sempre de dia":"None","Aimbot:bind:Segurar para mirar":"MouseButton2","Aimbot:bind:Atalho: Identificar aliado e inimigo":"None","ESP:Opacidade geral do ESP":100,"TP Jogadores:Distancia atras do jogador":5,"Ataque TP:Ativar ataque TP":false,"ESP:Ativar ESP RGB":true,"ESP:bind:Atalho: Ignorar aliados no ESP":"None","Aparencia:Escala do painel":100,"Aparencia:Usar mouse personalizado LKZ":true,"Iluminação:Brilho extra":false,"ESP:Espessura das linhas ESP":1,"Aimbot:Team check":true,"Aparencia:bind:Mostrar / ocultar janela":"Insert","Aimbot:bind:Atalho: Ativar Aimbot":"None","Ataque TP:Intervalo entre tentativas":600,"Aimbot:Distancia maxima":0,"Aparencia:Animacao do fundo":true,"Aparencia:bind:Atalho: Poeira no fundo":"None","Aparencia:Quantidade de particulas":24,"Aimbot:bind:Atalho: Mostrar circulo FOV":"None","ESP:ESP Name":true,"ESP:Identificar aliado e inimigo":true,"Aimbot:Raio do FOV":150,"Ataque TP:bind:Atalho: Ativar ataque TP":"None","Iluminação:Sempre de dia":false,"ESP:bind:Atalho: RGB nos elementos ESP":"None","ESP:Ignorar aliados no ESP":false,"Aparencia:bind:Atalho: Usar mouse personalizado LKZ":"None","Aimbot:bind:Atalho: Team check":"None","Aparencia:Tamanho do cursor LKZ V2":30,"ESP:bind:Atalho: ESP Line":"None","Aparencia:Tamanho do mouse LKZ":30,"ESP:ESP Vida":false}}
 ]====]
@@ -866,167 +866,50 @@ do
     local bindingCapture = nil
     local notice
 
-    -- ============================================================
-    -- LKZ ADD-ON: ESTADO DA ANIMACAO DO PAINEL E DO MOUSE
-    -- ============================================================
-
-    local panelCanvas = nil
+    -- Estado do painel e ponteiro: cursor personalizado removido permanentemente.
     local panelShown = false
     local panelTargetVisible = false
     local panelMouseSnapshot = nil
     local panelTween = nil
     local panelRenderStepName = "LKZ_PanelMouseUnlock_" .. accountId
     local panelRenderBound = false
-
-    -- Cursor LKZ vetorial: desenhado em tempo real, sem PNG/asset externo.
-    local cursorEnabled, cursorSize = true, 30
     local cursorGui, cursorImage, cursorScale = nil, nil, nil
     local originalMouseIconEnabled = nil
-    local cursorAccentObjects, cursorGlowObjects = {}, {}
-    local cursorLastThemeUpdate = 0
-    local cursorLastThemeHue = nil
-
-    local cursorThemeHues = {
-        ["Vermelho LKZ"]=0.995,["Roxo Neon"]=0.765,["Rosa Neon"]=0.925,
-        ["Magenta"]=0.835,["Verde Matrix"]=0.365,["Azul Eletrico"]=0.615,
-        ["Ciano Ice"]=0.515,["Turquesa"]=0.465,["Laranja Fusion"]=0.075,
-        ["Dourado Chrome"]=0.125,["Indigo"]=0.685
-    }
-
-    local function getCursorThemeColor()
-        local theme=tostring(preferences["Aparencia:Paleta de cores"] or "Vermelho LKZ")
-        local hue
-        if theme=="RGB Dinâmico" then
-            local speed=tonumber(preferences["Aparencia:Velocidade RGB do painel"]) or 100
-            hue=(os.clock()*math.clamp(speed,10,200)/100*.14)%1
-        else
-            hue=cursorThemeHues[theme] or cursorThemeHues["Vermelho LKZ"]
-        end
-        return Color3.fromHSV(hue,.92,1),hue
-    end
-
-    local function updateCursorTheme(force)
-        if not cursorImage or not cursorImage.Parent then return end
-        local now=os.clock()
-        if not force and now-cursorLastThemeUpdate<1/30 then return end
-        cursorLastThemeUpdate=now
-
-        local accent,hue=getCursorThemeColor()
-        if not force and cursorLastThemeHue and math.abs(hue-cursorLastThemeHue)<.002 then return end
-        cursorLastThemeHue=hue
-
-        for _,object in ipairs(cursorAccentObjects) do
-            if object and object.Parent then object.BackgroundColor3=accent end
-        end
-        for _,object in ipairs(cursorGlowObjects) do
-            if object and object.Parent then object.BackgroundColor3=accent end
-        end
-    end
 
     local function refreshCustomCursor()
-        -- Respeita o modo de mouse do jogo: em FPS, LockCenter/LockCurrentPosition
-        -- significa que o jogo controla o cursor e o LKZ deve desaparecer.
-        local behavior = UIS.MouseBehavior
-        local gameHasLockedMouse = behavior == Enum.MouseBehavior.LockCenter
-            or behavior == Enum.MouseBehavior.LockCurrentPosition
-
-        local active = cursorEnabled and not gameHasLockedMouse
-            and cursorImage ~= nil and cursorGui ~= nil
-
-        if cursorGui then cursorGui.Enabled = active end
-
-        if active then
-            if originalMouseIconEnabled == nil then
-                originalMouseIconEnabled = UIS.MouseIconEnabled
-            end
-
-            -- Oculta o cursor nativo somente enquanto o LKZ substitui o ponteiro.
-            pcall(function() UIS.MouseIconEnabled = false end)
-        elseif gameHasLockedMouse then
-            -- Nao restaura um valor antigo por cima do estado FPS definido pelo jogo.
-            originalMouseIconEnabled = nil
-        elseif originalMouseIconEnabled ~= nil then
-            -- Ao desligar o cursor LKZ em modo livre, devolve o estado nativo.
-            pcall(function() UIS.MouseIconEnabled = originalMouseIconEnabled end)
-            originalMouseIconEnabled = nil
-        end
-    end
-
-    -- LKZ ADD-ON: atualizacao otimizada e compatibilidade com o painel aberto.
-    -- Evita escritas repetidas em MouseIconEnabled e mantem o cursor visivel
-    -- quando o usuario desativa o cursor LKZ mas continua com o painel aberto.
-    refreshCustomCursor = function()
-        local behavior = UIS.MouseBehavior
-
-        if panelShown and behavior ~= Enum.MouseBehavior.Default then
-            pcall(function()
-                UIS.MouseBehavior = Enum.MouseBehavior.Default
-            end)
-
-            behavior = UIS.MouseBehavior
+        -- Não há arte/overlay de cursor LKZ. O painel usa sempre o ponteiro nativo.
+        if cursorGui and cursorGui.Enabled then
+            pcall(function() cursorGui.Enabled = false end)
         end
 
-        local gameHasLockedMouse = behavior == Enum.MouseBehavior.LockCenter
-            or behavior == Enum.MouseBehavior.LockCurrentPosition
-
-        local active = cursorEnabled
-            and not gameHasLockedMouse
-            and cursorImage ~= nil
-            and cursorGui ~= nil
-
-        if cursorGui and cursorGui.Enabled ~= active then
-            cursorGui.Enabled = active
-        end
-
-        if active then
-            if originalMouseIconEnabled == nil then
-                originalMouseIconEnabled = UIS.MouseIconEnabled
-            end
-
-            if UIS.MouseIconEnabled then
+        if panelShown then
+            if UIS.MouseBehavior ~= Enum.MouseBehavior.Default then
                 pcall(function()
-                    UIS.MouseIconEnabled = false
+                    UIS.MouseBehavior = Enum.MouseBehavior.Default
                 end)
             end
 
-        elseif panelShown then
-            if UIS.MouseIconEnabled == false then
+            if not UIS.MouseIconEnabled then
                 pcall(function()
                     UIS.MouseIconEnabled = true
-                end)
-            end
-
-        elseif gameHasLockedMouse then
-            originalMouseIconEnabled = nil
-
-        elseif originalMouseIconEnabled ~= nil then
-            local restore = originalMouseIconEnabled
-            originalMouseIconEnabled = nil
-
-            if UIS.MouseIconEnabled ~= restore then
-                pcall(function()
-                    UIS.MouseIconEnabled = restore
                 end)
             end
         end
     end
 
     local function stopCustomCursor()
-        cursorEnabled = false
-        refreshCustomCursor()
-
         if cursorGui then
-            cursorGui:Destroy()
+            pcall(function() cursorGui:Destroy() end)
             cursorGui = nil
-            cursorImage = nil
         end
 
-        if originalMouseIconEnabled ~= nil then
-            pcall(function()
-                UIS.MouseIconEnabled = originalMouseIconEnabled
-            end)
+        cursorImage, cursorScale = nil, nil
+        originalMouseIconEnabled = nil
 
-            originalMouseIconEnabled = nil
+        if panelShown then
+            pcall(function()
+                UIS.MouseIconEnabled = true
+            end)
         end
     end
 
@@ -2374,129 +2257,7 @@ do
 
         self.Root = root
 
-        cursorGui = make("ScreenGui",{
-            Name="LKZ_CustomCursor",
-            Enabled=false,
-            ResetOnSpawn=false,
-            IgnoreGuiInset=true,
-            ZIndexBehavior=Enum.ZIndexBehavior.Sibling,
-            DisplayOrder=10000
-        }, localGui)
-
-        -- LKZ ADD-ON: o cursor fica acima do painel para nao desaparecer atras dele.
-        pcall(function()
-            cursorGui.DisplayOrder = 2147483647
-        end)
-
-        local function cursorSegment(parent,name,a,b,thickness,color,zIndex,transparency)
-            local delta=b-a
-            local segment=make("Frame",{
-                Name=name,
-                AnchorPoint=Vector2.new(.5,.5),
-                Position=UDim2.fromOffset((a.X+b.X)*.5,(a.Y+b.Y)*.5),
-                Size=UDim2.fromOffset(delta.Magnitude+1,thickness),
-                Rotation=math.deg(math.atan2(delta.Y,delta.X)),
-                BackgroundColor3=color,
-                BackgroundTransparency=transparency or 0,
-                BorderSizePixel=0,
-                ZIndex=zIndex,
-                Active=false,
-                Selectable=false
-            },parent)
-            round(segment,math.max(1,thickness*.5))
-            return segment
-        end
-
-        local function makeCursorArtwork(parent)
-            local rootFrame=make("Frame",{
-                Name="LKZ_ChromeCursor",
-                BackgroundTransparency=1,
-                BorderSizePixel=0,
-                Size=UDim2.fromOffset(30,34),
-                Position=UDim2.fromOffset(0,0),
-                AnchorPoint=Vector2.new(0,0),
-                Active=false,
-                Selectable=false,
-                ZIndex=999
-            },parent)
-
-            local scale=make("UIScale",{Scale=cursorSize/30},rootFrame)
-            local accent=getCursorThemeColor()
-            local path={
-                Vector2.new(1,1),Vector2.new(4,27),Vector2.new(10.5,20),
-                Vector2.new(16,31),Vector2.new(21,28),Vector2.new(15,17),
-                Vector2.new(27,16),Vector2.new(1,1)
-            }
-
-            for i=1,#path-1 do
-                local glow=cursorSegment(rootFrame,"ChromeGlow",path[i],path[i+1],6,accent,999,.68)
-                cursorGlowObjects[#cursorGlowObjects+1]=glow
-            end
-
-            for i=1,#path-1 do
-                cursorSegment(rootFrame,"ObsidianEdge",path[i],path[i+1],4.4,Color3.fromRGB(2,3,7),1000,0)
-            end
-
-            local inner={
-                Vector2.new(3,5),Vector2.new(5.5,23.5),Vector2.new(10.8,17.7),
-                Vector2.new(16.7,27.5),Vector2.new(18.3,26.3),Vector2.new(12.4,15.1),
-                Vector2.new(23.2,14.8),Vector2.new(3,5)
-            }
-            for i=1,#inner-1 do
-                local line=cursorSegment(rootFrame,"ChromaticRim",inner[i],inner[i+1],1.9,accent,1001,0)
-                cursorAccentObjects[#cursorAccentObjects+1]=line
-            end
-
-            cursorSegment(rootFrame,"SilverReflection",Vector2.new(4,6),Vector2.new(8,17),1.25,Color3.fromRGB(245,249,255),1002,.08)
-
-            local rivet=make("Frame",{
-                Name="ChromeRivet",
-                AnchorPoint=Vector2.new(.5,.5),
-                Position=UDim2.fromOffset(4.2,4.6),
-                Size=UDim2.fromOffset(3.2,3.2),
-                BackgroundColor3=Color3.fromRGB(255,255,255),
-                BorderSizePixel=0,
-                ZIndex=1003
-            },rootFrame)
-            round(rivet,4)
-            edge(rivet,Color3.fromRGB(1,3,8),.05,1)
-
-            local pulse=make("Frame",{
-                Name="CursorPulse",
-                AnchorPoint=Vector2.new(.5,.5),
-                Position=UDim2.fromOffset(18.5,6.5),
-                Size=UDim2.fromOffset(3.2,3.2),
-                BackgroundColor3=accent,
-                BorderSizePixel=0,
-                ZIndex=1002
-            },rootFrame)
-            round(pulse,4)
-            cursorAccentObjects[#cursorAccentObjects+1]=pulse
-
-            local pulseStroke=edge(pulse,Color3.fromRGB(255,255,255),.2,.7)
-            game:GetService("TweenService"):Create(
-                pulseStroke,
-                TweenInfo.new(.75,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true),
-                {Transparency=.82}
-            ):Play()
-
-            return rootFrame,scale
-        end
-
-        cursorImage,cursorScale=makeCursorArtwork(cursorGui)
-        updateCursorTheme(true)
-
-        on(game:GetService("RunService").RenderStepped,function()
-            refreshCustomCursor()
-
-            if cursorEnabled and cursorGui and cursorGui.Enabled and cursorImage then
-                local mouse=UIS:GetMouseLocation()
-                updateCursorTheme(false)
-
-                -- A ponta do cursor vetorial coincide exatamente com a posição real do mouse.
-                cursorImage.Position=UDim2.fromOffset(mouse.X,mouse.Y)
-            end
-        end)
+        -- Cursor LKZ removido: nenhum overlay personalizado e criado.
 
         -- LKZ ADD-ON: forca o desbloqueio do mouse enquanto o painel esta aberto.
         -- Executa depois dos estagios normais de camera e entrada do jogo.
@@ -2558,23 +2319,8 @@ do
 
         round(window,15)
 
-        -- ============================================================
-        -- LKZ ADD-ON: CANVASGROUP PARA FADE IN / FADE OUT
-        -- O painel mantem suas medidas e sua posicao originais.
-        -- ============================================================
-
-        panelCanvas = make("CanvasGroup",{
-            Name="LKZ_PanelFade",
-            Size=UDim2.fromScale(1,1),
-            Position=UDim2.fromScale(0,0),
-            BackgroundTransparency=1,
-            GroupTransparency=0,
-            Active=false,
-            ZIndex=1
-        },root)
-
-        -- A janela original e preservada; apenas passa a ser desenhada pelo grupo.
-        window.Parent = panelCanvas
+        -- A janela fica diretamente no ScreenGui, sem CanvasGroup intermediario.
+        -- Textos, linhas e gradientes seguem renderizacao nativa do Roblox.
 
         -- Escala adaptativa: usa o viewport real do Roblox, sem transformar a interface em imagem.
         -- Isso mantem textos e elementos vetoriais nitidos e dimensiona a janela para cada tela.
@@ -2685,99 +2431,32 @@ do
             visible = visible == true
 
             if closed then return false end
-
-            if visible == panelTargetVisible and not panelTween then
+            if visible == panelTargetVisible and panelShown == visible then
                 return false
             end
 
             if visible then
                 capturePanelMouse()
-
                 panelShown = true
                 panelTargetVisible = true
-
                 root.Enabled = true
                 window.Visible = true
-
                 forcePanelMouse()
             else
                 panelTargetVisible = false
 
-                -- O mouse continua liberado durante o fade de fechamento.
-                -- A restauracao acontece somente quando a animacao terminar.
                 if not panelShown then
                     return false
                 end
+
+                panelShown = false
+                window.Visible = false
+                restorePanelMouse()
             end
 
             pcall(r6PreviewRefreshVisibility)
 
-            if panelTween then
-                pcall(function()
-                    panelTween:Cancel()
-                end)
-
-                panelTween = nil
-            end
-
-            if immediate then
-                panelCanvas.GroupTransparency = visible and 0 or 1
-
-                if visible then
-                    panelShown = true
-                    window.Visible = true
-                    forcePanelMouse()
-                else
-                    panelShown = false
-                    window.Visible = false
-                    restorePanelMouse()
-                end
-
-                return true
-            end
-
-            local tween = panelTweenService:Create(
-                panelCanvas,
-                TweenInfo.new(
-                    0.24,
-                    Enum.EasingStyle.Quad,
-                    visible and Enum.EasingDirection.Out or Enum.EasingDirection.In
-                ),
-                {
-                    GroupTransparency = visible and 0 or 1
-                }
-            )
-
-            panelTween = tween
-
-            local completedConnection
-
-            completedConnection = tween.Completed:Connect(function(playbackState)
-                if completedConnection then
-                    completedConnection:Disconnect()
-                    completedConnection = nil
-                end
-
-                if panelTween ~= tween then return end
-
-                panelTween = nil
-
-                if playbackState ~= Enum.PlaybackState.Completed then
-                    return
-                end
-
-                if visible then
-                    panelShown = true
-                    window.Visible = true
-                    forcePanelMouse()
-                else
-                    panelShown = false
-                    window.Visible = false
-                    restorePanelMouse()
-                end
-            end)
-
-            tween:Play()
+            -- Sem fade rasterizado de grupo: abrir/fechar nao reduz a nitidez do texto.
             return true
         end
 
@@ -5909,34 +5588,9 @@ do
 
             visual:AddSection({Name="CURSOR DO MOUSE"})
 
-            visual:AddToggle({
-                Name="Usar mouse personalizado LKZ",
-                Default=true,
-                Callback=function(v)
-                    cursorEnabled=v==true
-                    refreshCustomCursor()
-                end
-            })
-
-            safeAppearanceSlider(visual,{
-                Name="Tamanho do mouse LKZ",
-                Min=24,
-                Max=96,
-                Default=30,
-                Increment=2,
-                ValueName="px",
-                Callback=function(v)
-                    cursorSize=v
-
-                    if cursorScale then
-                        cursorScale.Scale=cursorSize/30
-                    end
-                end
-            })
-
             visual:AddParagraph(
-                "Mouse LKZ",
-                "O cursor LKZ acompanha o mouse enquanto o jogo permite ponteiro livre. Em jogos FPS que travam o mouse no centro, ele some automaticamente e respeita o controle do jogo."
+                "Ponteiro padrao do Roblox",
+                "O cursor personalizado LKZ foi removido. O painel usa o ponteiro nativo do Roblox, sem desenho por cima, mantendo o formato e o comportamento padrao do jogo."
             )
 
             visual:AddToggle({
