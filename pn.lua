@@ -3,7 +3,7 @@
 -- Opcional para pastas isoladas: cole o JSON de Aparencia > Exportar perfil
 -- entre os delimitadores abaixo. Usado somente onde ainda nao existe perfil da conta.
 -- Versao desta compilacao: mantenha este numero igual ao version.txt em cada publicacao.
-local LKZ_BUILD_VERSION = "1.0.19"
+local LKZ_BUILD_VERSION = "1.0.20"
 local portableProfile = [====[
 {"count":60,"revision":46,"schema":2,"values":{"ESP:Transparencia do preenchimento":45,"ESP:bind:Atalho: ESP Skeleton":"None","ESP:RGB nos elementos ESP":true,"ESP:bind:Atalho: Ativar ESP RGB":"None","ESP:ESP Distancia":false,"Aimbot:Forca da mira":50,"Ataque TP:Duracao do clique direito":1,"ESP:bind:Atalho: ESP Distancia":"None","Aparencia:bind:Atalho: Animação de abertura":"None","Aparencia:Cursor LKZ habilitado V2":true,"ESP:bind:Atalho: ESP Name":"None","Ataque TP:Distancia do alvo":4,"Iluminação:Intensidade do brilho":40,"Iluminação:bind:Atalho: Brilho extra":"None","ESP:Velocidade RGB":12,"Aparencia:Animação de abertura":true,"Ataque TP:Ignorar aliados no TP":true,"Aparencia:bind:Atalho: Animacao do fundo":"None","Ataque TP:bind:Atalho: Ignorar aliados no TP":"None","ESP:ESP Skeleton":true,"ESP:bind:Atalho: ESP Vida":"None","Aparencia:Poeira no fundo":true,"ESP:ESP Line":false,"Aimbot:Mostrar circulo FOV":false,"Aparencia:Velocidade da animacao":100,"Aimbot:Ativar Aimbot":true,"Iluminação:bind:Atalho: Sempre de dia":"None","Aimbot:bind:Segurar para mirar":"MouseButton2","Aimbot:bind:Atalho: Identificar aliado e inimigo":"None","ESP:Opacidade geral do ESP":100,"TP Jogadores:Distancia atras do jogador":5,"Ataque TP:Ativar ataque TP":false,"ESP:Ativar ESP RGB":true,"ESP:bind:Atalho: Ignorar aliados no ESP":"None","Aparencia:Escala do painel":100,"Aparencia:Usar mouse personalizado LKZ":true,"Iluminação:Brilho extra":false,"ESP:Espessura das linhas ESP":1,"Aimbot:Team check":true,"Aparencia:bind:Mostrar / ocultar janela":"Insert","Aimbot:bind:Atalho: Ativar Aimbot":"None","Ataque TP:Intervalo entre tentativas":600,"Aimbot:Distancia maxima":0,"Aparencia:Animacao do fundo":true,"Aparencia:bind:Atalho: Poeira no fundo":"None","Aparencia:Quantidade de particulas":24,"Aimbot:bind:Atalho: Mostrar circulo FOV":"None","ESP:ESP Name":true,"ESP:Identificar aliado e inimigo":true,"Aimbot:Raio do FOV":150,"Ataque TP:bind:Atalho: Ativar ataque TP":"None","Iluminação:Sempre de dia":false,"ESP:bind:Atalho: RGB nos elementos ESP":"None","ESP:Ignorar aliados no ESP":false,"Aparencia:bind:Atalho: Usar mouse personalizado LKZ":"None","Aimbot:bind:Atalho: Team check":"None","Aparencia:Tamanho do cursor LKZ V2":30,"ESP:bind:Atalho: ESP Line":"None","Aparencia:Tamanho do mouse LKZ":30,"ESP:ESP Vida":false}}
 ]====]
@@ -1115,6 +1115,12 @@ do
         elseif kind=="Find" then
             dot(7,7,10,true)
             line(11,11,16,16)
+
+        elseif kind=="Outros" then
+            dot(5,5,3,true)
+            dot(13,5,3,true)
+            dot(5,13,3,true)
+            dot(13,13,3,true)
 
         elseif kind=="Undo" then
             line(2,7,7,2)
@@ -5050,6 +5056,14 @@ do
 
                 local ok, err = pcall(refresh)
                 if not ok then issue("lista",err) end
+
+                return {
+                    GetSelected = function()
+                        if selectedId then
+                            return Players:GetPlayerByUserId(selectedId)
+                        end
+                    end
+                }
             end
 
             function tab:AddConfigProfile()
@@ -7209,6 +7223,10 @@ function controller.Destroy()
         pcall(controller.CancelTeleportBurst)
     end
 
+    if controller.StopGhost then
+        pcall(controller.StopGhost, "destroy")
+    end
+
     lightControl.stop()
 
     if aimBound then
@@ -7950,9 +7968,26 @@ local function startPanel()
 
     controller.CancelTeleportBurst = tpCancelBurst
 
-    ManualTP:AddPlayerPicker({
+    local tpPicker = ManualTP:AddPlayerPicker({
         Callback = function(target)
             if destroyed or not target or target == me or target.Parent ~= Players then return end
+            tpTeleport(target)
+        end
+    })
+
+    ManualTP:AddBind({
+        Name = "Atalho: Teleportar para selecionado",
+        Default = "None",
+        Callback = function()
+            if destroyed then return end
+
+            local target = tpPicker and tpPicker.GetSelected and tpPicker.GetSelected()
+
+            if not target or target == me or target.Parent ~= Players then
+                notify("Selecione um jogador na lista para usar o atalho de teleporte.")
+                return
+            end
+
             tpTeleport(target)
         end
     })
@@ -8073,6 +8108,503 @@ local function startPanel()
         Default = true,
         Callback = function(v)
             tpBurst.anchored = v
+        end
+    })
+
+    -- ============================================================
+    -- ABA OUTROS | MODO GHOST
+    -- ============================================================
+    local Outros = Window:MakeTab({Name = "Outros"})
+
+    local ghostState = {
+        exitOnDamage = true,
+        visibleModel = true,
+        speed = 60
+    }
+    local ghostRun = nil
+    local ghostRenderStepName = "LKZ_GhostRender_" .. accountId
+    local ghostStop
+
+    local function ghostPanelOpen()
+        local rootGui = OrionLib.Root
+        local shell = rootGui and rootGui:FindFirstChild("Shell")
+        return shell ~= nil and shell.Visible == true
+    end
+
+    local function ghostSpotBlocked(point, character, model)
+        local ignore = {character}
+        if model then ignore[#ignore + 1] = model end
+
+        local overlap = OverlapParams.new()
+        overlap.FilterType = Enum.RaycastFilterType.Exclude
+        overlap.FilterDescendantsInstances = ignore
+        overlap.MaxParts = 30
+
+        local parts = Workspace:GetPartBoundsInRadius(point, 1.8, overlap)
+
+        for _, part in ipairs(parts) do
+            if part.CanCollide and part.Transparency < 1 then
+                return true
+            end
+        end
+
+        local rayParams = RaycastParams.new()
+        rayParams.FilterType = Enum.RaycastFilterType.Exclude
+        rayParams.FilterDescendantsInstances = ignore
+        rayParams.RespectCanCollide = true
+
+        if not Workspace:Raycast(point, Vector3.new(0, -1000, 0), rayParams) then
+            return true
+        end
+
+        return false
+    end
+
+    local function ghostSetModelTransparency(model, visible)
+        if not model then return end
+
+        for _, item in ipairs(model:GetDescendants()) do
+            if item:IsA("BasePart") then
+                pcall(function()
+                    item.Transparency = visible and 0.55 or 1
+                    item.LocalTransparencyModifier = 0
+                end)
+            end
+        end
+    end
+
+    local function ghostBuildModel(character)
+        local wasArchivable = character.Archivable
+        pcall(function() character.Archivable = true end)
+        local ok, model = pcall(function()
+            return character:Clone()
+        end)
+        pcall(function() character.Archivable = wasArchivable end)
+
+        if not ok or not model then return nil end
+
+        model.Name = "LKZ_GhostAvatar"
+
+        for _, item in ipairs(model:GetDescendants()) do
+            if item:IsA("LuaSourceContainer") or item:IsA("ForceField") or item:IsA("Sound")
+                or item:IsA("BillboardGui") or item:IsA("Highlight") or item:IsA("SelectionBox")
+                or item:IsA("ParticleEmitter") or item:IsA("Trail") or item:IsA("Beam") then
+                pcall(function() item:Destroy() end)
+            end
+        end
+
+        for _, item in ipairs(model:GetDescendants()) do
+            if item:IsA("BasePart") then
+                pcall(function()
+                    item.Anchored = true
+                    item.CanCollide = false
+                    item.CanTouch = false
+                    item.CanQuery = false
+                    item.Massless = true
+                    item.CastShadow = false
+                    item.LocalTransparencyModifier = 0
+                end)
+            end
+        end
+
+        ghostSetModelTransparency(model, ghostState.visibleModel)
+
+        local cloneHumanoid = model:FindFirstChildOfClass("Humanoid")
+
+        if cloneHumanoid then
+            pcall(function()
+                cloneHumanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+                cloneHumanoid.NameDisplayDistance = 0
+                cloneHumanoid.HealthDisplayDistance = 0
+                cloneHumanoid.WalkSpeed = 0
+                cloneHumanoid.JumpPower = 0
+                cloneHumanoid.JumpHeight = 0
+                cloneHumanoid.PlatformStand = true
+            end)
+        end
+
+        model.PrimaryPart = model:FindFirstChild("HumanoidRootPart") or model:FindFirstChildWhichIsA("BasePart")
+        return model
+    end
+
+    local function ghostRender(run, dt)
+        if destroyed or ghostRun ~= run then return end
+
+        if Workspace.CurrentCamera ~= run.camera or not run.camera.Parent then
+            ghostStop("auto")
+            return
+        end
+
+        if me.Character ~= run.character or not run.humanoid or run.humanoid.Health <= 0
+            or not run.root or not run.root.Parent then
+            ghostStop("auto")
+            return
+        end
+
+        -- Mantem o corpo real fixo na posicao de origem para os outros jogadores.
+        pcall(function()
+            if not run.root.Anchored then
+                run.root.Anchored = true
+            end
+
+            run.root.CFrame = run.originRootCF
+            run.root.AssemblyLinearVelocity = Vector3.zero
+            run.root.AssemblyAngularVelocity = Vector3.zero
+        end)
+
+        local panelOpen = ghostPanelOpen()
+        local typing = UIS:GetFocusedTextBox() ~= nil
+        local menuOpen = false
+        pcall(function() menuOpen = GuiService.MenuIsOpen == true end)
+        local paused = panelOpen or typing or menuOpen
+
+        if not paused then
+            if UIS.MouseBehavior ~= Enum.MouseBehavior.LockCenter then
+                pcall(function() UIS.MouseBehavior = Enum.MouseBehavior.LockCenter end)
+            end
+
+            local delta = UIS:GetMouseDelta()
+            local sensitivity = 0.003
+            run.yaw = run.yaw - delta.X * sensitivity
+            run.pitch = math.clamp(run.pitch - delta.Y * sensitivity, -1.52, 1.52)
+        elseif UIS.MouseBehavior == Enum.MouseBehavior.LockCenter then
+            pcall(function() UIS.MouseBehavior = Enum.MouseBehavior.Default end)
+        end
+
+        local orientation = CFrame.fromOrientation(run.pitch, run.yaw, 0)
+
+        if not paused then
+            local move = Vector3.zero
+            local forward, right = orientation.LookVector, orientation.RightVector
+
+            if UIS:IsKeyDown(Enum.KeyCode.W) then move = move + forward end
+            if UIS:IsKeyDown(Enum.KeyCode.S) then move = move - forward end
+            if UIS:IsKeyDown(Enum.KeyCode.D) then move = move + right end
+            if UIS:IsKeyDown(Enum.KeyCode.A) then move = move - right end
+            if UIS:IsKeyDown(Enum.KeyCode.Space) or UIS:IsKeyDown(Enum.KeyCode.E) then
+                move = move + Vector3.new(0, 1, 0)
+            end
+            if UIS:IsKeyDown(Enum.KeyCode.LeftControl) or UIS:IsKeyDown(Enum.KeyCode.Q) then
+                move = move - Vector3.new(0, 1, 0)
+            end
+
+            if move.Magnitude > 0 then
+                local speed = math.clamp(tonumber(ghostState.speed) or 60, 5, 600)
+
+                if UIS:IsKeyDown(Enum.KeyCode.LeftShift) then
+                    speed = speed * 2.5
+                end
+
+                run.rootPos = run.rootPos + move.Unit * speed * math.clamp(dt, 0, 0.1)
+            end
+        end
+
+        pcall(function()
+            run.camera.CameraType = Enum.CameraType.Scriptable
+            run.camera.CFrame = CFrame.new(run.rootPos + run.camOffset) * orientation
+        end)
+
+        if run.ghostModel and run.ghostModel.Parent then
+            pcall(function()
+                run.ghostModel:PivotTo(CFrame.new(run.rootPos) * CFrame.fromOrientation(0, run.yaw, 0))
+            end)
+        end
+    end
+
+    ghostStop = function(reason)
+        local run = ghostRun
+        if not run then return end
+        ghostRun = nil
+
+        if run.renderBound then
+            pcall(function() RunService:UnbindFromRenderStep(ghostRenderStepName) end)
+        end
+
+        if run.renderConnection then
+            pcall(function() run.renderConnection:Disconnect() end)
+            run.renderConnection = nil
+        end
+
+        if run.healthConnection then
+            pcall(function() run.healthConnection:Disconnect() end)
+            run.healthConnection = nil
+        end
+
+        local character = run.character
+        local root = run.root
+        local humanoid = run.humanoid
+        local alive = character and me.Character == character and root and root.Parent
+            and humanoid and humanoid.Health > 0
+
+        local destination = nil
+        local fallback = false
+
+        if alive then
+            destination = run.rootPos
+
+            if ghostSpotBlocked(destination, character, run.ghostModel) then
+                local found = nil
+
+                for i = 1, 16 do
+                    local candidate = destination + Vector3.new(0, i, 0)
+
+                    if not ghostSpotBlocked(candidate, character, run.ghostModel) then
+                        found = candidate
+                        break
+                    end
+                end
+
+                if found then
+                    destination = found
+                else
+                    destination = run.originRootCF.Position
+                    fallback = true
+                end
+            end
+        end
+
+        if run.ghostModel then
+            pcall(function() run.ghostModel:Destroy() end)
+            run.ghostModel = nil
+        end
+
+        if run.camera then
+            pcall(function()
+                run.camera.CameraType = run.savedCamType
+                run.camera.CameraSubject = run.savedCamSubject
+            end)
+        end
+
+        if run.savedBehavior ~= nil then
+            pcall(function() UIS.MouseBehavior = run.savedBehavior end)
+        end
+
+        for _, item in ipairs(run.transparency or {}) do
+            pcall(function()
+                if item.part and item.part.Parent then
+                    item.part.LocalTransparencyModifier = item.value
+                end
+            end)
+        end
+
+        if root and root.Parent then
+            if alive and destination then
+                local finalCF = CFrame.new(destination) * CFrame.fromOrientation(0, run.yaw, 0)
+
+                pcall(function() root.Anchored = false end)
+                pcall(function() character:PivotTo(finalCF) end)
+                pcall(function()
+                    root.CFrame = finalCF
+                    root.AssemblyLinearVelocity = Vector3.zero
+                    root.AssemblyAngularVelocity = Vector3.zero
+                end)
+            else
+                pcall(function() root.Anchored = run.savedAnchored == true end)
+            end
+        end
+
+        if reason ~= "destroy" then
+            if not alive then
+                notify("Ghost desativado.")
+            elseif fallback then
+                notify("Destino do ghost bloqueado ou fora do mapa. Voce voltou para a posicao original.")
+            elseif reason == "dano" then
+                notify("Ghost desativado: seu corpo levou dano.")
+            else
+                notify("Ghost desativado. Voce apareceu na nova posicao.")
+            end
+        end
+    end
+
+    local function ghostActivate()
+        if destroyed or ghostRun then return true end
+
+        local character = me.Character
+        local root = character and character:FindFirstChild("HumanoidRootPart")
+        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+        local camera = Workspace.CurrentCamera
+
+        if not character or not root or not humanoid or humanoid.Health <= 0 then
+            notify("Ghost: seu personagem precisa estar disponivel.")
+            return false
+        end
+
+        if not camera then
+            notify("Ghost: camera indisponivel.")
+            return false
+        end
+
+        if humanoid.SeatPart then
+            notify("Ghost: saia do assento antes de ativar.")
+            return false
+        end
+
+        local originRootCF = root.CFrame
+        local originCamCF = camera.CFrame
+        local look = originCamCF.LookVector
+
+        local run = {
+            character = character,
+            root = root,
+            humanoid = humanoid,
+            camera = camera,
+            originRootCF = originRootCF,
+            rootPos = originRootCF.Position,
+            camOffset = originCamCF.Position - originRootCF.Position,
+            yaw = math.atan2(-look.X, -look.Z),
+            pitch = math.asin(math.clamp(look.Y, -1, 1)),
+            savedCamType = camera.CameraType,
+            savedCamSubject = camera.CameraSubject,
+            savedBehavior = UIS.MouseBehavior,
+            savedAnchored = root.Anchored == true,
+            transparency = {},
+            ghostModel = nil,
+            lastHealth = humanoid.Health,
+            renderBound = false,
+            renderConnection = nil,
+            healthConnection = nil
+        }
+
+        run.ghostModel = ghostBuildModel(character)
+
+        if run.ghostModel then
+            run.ghostModel.Parent = camera
+
+            if run.ghostModel.PrimaryPart then
+                pcall(function() run.ghostModel:PivotTo(originRootCF) end)
+            end
+        end
+
+        -- Oculta o corpo real somente na tela local e guarda o estado original.
+        for _, item in ipairs(character:GetDescendants()) do
+            if item:IsA("BasePart") then
+                local ok, value = pcall(function() return item.LocalTransparencyModifier end)
+
+                if ok then
+                    run.transparency[#run.transparency + 1] = {part = item, value = value}
+                    pcall(function() item.LocalTransparencyModifier = 1 end)
+                end
+            end
+        end
+
+        pcall(function()
+            root.Anchored = true
+            root.AssemblyLinearVelocity = Vector3.zero
+            root.AssemblyAngularVelocity = Vector3.zero
+            humanoid:Move(Vector3.zero, false)
+        end)
+
+        pcall(function()
+            camera.CameraType = Enum.CameraType.Scriptable
+            camera.CFrame = originCamCF
+        end)
+
+        ghostRun = run
+
+        run.healthConnection = humanoid.HealthChanged:Connect(function(newHealth)
+            if ghostRun ~= run then return end
+
+            if newHealth < run.lastHealth and ghostState.exitOnDamage then
+                ghostStop("dano")
+            end
+
+            run.lastHealth = newHealth
+        end)
+
+        local function step(dt)
+            if destroyed or ghostRun ~= run then return end
+
+            local ok, err = pcall(ghostRender, run, dt)
+
+            if not ok then
+                issue("ghost", err)
+                ghostStop("erro")
+            end
+        end
+
+        local bound = pcall(function()
+            RunService:BindToRenderStep(ghostRenderStepName, Enum.RenderPriority.Camera.Value + 2, step)
+        end)
+
+        if bound then
+            run.renderBound = true
+        else
+            run.renderConnection = RunService.RenderStepped:Connect(step)
+        end
+
+        notify("Modo Ghost ativado. W A S D voa, Espaco sobe, Ctrl desce, Shift acelera. Feche o painel (Insert) para controlar a camera.")
+        return true
+    end
+
+    local function ghostRequest(enable)
+        if enable then
+            if ghostRun then return true end
+            return ghostActivate()
+        end
+
+        if ghostRun then
+            ghostStop("manual")
+        end
+
+        return true
+    end
+
+    controller.StopGhost = ghostStop
+
+    Outros:AddSection({Name = "MODO GHOST"})
+
+    Outros:AddParagraph(
+        "Como usar",
+        "Ao ativar, seu corpo fica parado na posicao original para os outros jogadores enquanto voce voa livremente atravessando paredes. Feche o painel (Insert) para controlar a camera com o mouse. W/A/S/D move, Espaco/E sobe, Ctrl/Q desce e Shift acelera. Ao desligar, o destino e validado e seu personagem aparece la; se estiver dentro de uma parede ou fora do mapa, voce volta para a posicao original."
+    )
+
+    local ghostToggle
+
+    ghostToggle = Outros:AddToggle({
+        Name = "Modo Ghost",
+        Default = false,
+        Callback = function(v)
+            local ok = ghostRequest(v)
+
+            if not ok and v and not ghostRun and ghostToggle then
+                task.defer(function()
+                    if ghostToggle and not ghostRun then
+                        ghostToggle:Set(false)
+                    end
+                end)
+            end
+        end
+    })
+
+    Outros:AddToggle({
+        Name = "Sair do ghost ao levar dano",
+        Default = true,
+        Callback = function(v)
+            ghostState.exitOnDamage = v
+        end
+    })
+
+    Outros:AddToggle({
+        Name = "Mostrar corpo ghost",
+        Default = true,
+        Callback = function(v)
+            ghostState.visibleModel = v
+
+            if ghostRun then
+                ghostSetModelTransparency(ghostRun.ghostModel, v)
+            end
+        end
+    })
+
+    Outros:AddSlider({
+        Name = "Velocidade do ghost",
+        Min = 10,
+        Max = 300,
+        Default = 60,
+        Increment = 5,
+        ValueName = "studs/s",
+        Callback = function(v)
+            ghostState.speed = v
         end
     })
 

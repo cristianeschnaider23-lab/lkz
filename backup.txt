@@ -3,7 +3,7 @@
 -- Opcional para pastas isoladas: cole o JSON de Aparencia > Exportar perfil
 -- entre os delimitadores abaixo. Usado somente onde ainda nao existe perfil da conta.
 -- Versao desta compilacao: mantenha este numero igual ao version.txt em cada publicacao.
-local LKZ_BUILD_VERSION = "1.0.18"
+local LKZ_BUILD_VERSION = "1.0.19"
 local portableProfile = [====[
 {"count":60,"revision":46,"schema":2,"values":{"ESP:Transparencia do preenchimento":45,"ESP:bind:Atalho: ESP Skeleton":"None","ESP:RGB nos elementos ESP":true,"ESP:bind:Atalho: Ativar ESP RGB":"None","ESP:ESP Distancia":false,"Aimbot:Forca da mira":50,"Ataque TP:Duracao do clique direito":1,"ESP:bind:Atalho: ESP Distancia":"None","Aparencia:bind:Atalho: Animação de abertura":"None","Aparencia:Cursor LKZ habilitado V2":true,"ESP:bind:Atalho: ESP Name":"None","Ataque TP:Distancia do alvo":4,"Iluminação:Intensidade do brilho":40,"Iluminação:bind:Atalho: Brilho extra":"None","ESP:Velocidade RGB":12,"Aparencia:Animação de abertura":true,"Ataque TP:Ignorar aliados no TP":true,"Aparencia:bind:Atalho: Animacao do fundo":"None","Ataque TP:bind:Atalho: Ignorar aliados no TP":"None","ESP:ESP Skeleton":true,"ESP:bind:Atalho: ESP Vida":"None","Aparencia:Poeira no fundo":true,"ESP:ESP Line":false,"Aimbot:Mostrar circulo FOV":false,"Aparencia:Velocidade da animacao":100,"Aimbot:Ativar Aimbot":true,"Iluminação:bind:Atalho: Sempre de dia":"None","Aimbot:bind:Segurar para mirar":"MouseButton2","Aimbot:bind:Atalho: Identificar aliado e inimigo":"None","ESP:Opacidade geral do ESP":100,"TP Jogadores:Distancia atras do jogador":5,"Ataque TP:Ativar ataque TP":false,"ESP:Ativar ESP RGB":true,"ESP:bind:Atalho: Ignorar aliados no ESP":"None","Aparencia:Escala do painel":100,"Aparencia:Usar mouse personalizado LKZ":true,"Iluminação:Brilho extra":false,"ESP:Espessura das linhas ESP":1,"Aimbot:Team check":true,"Aparencia:bind:Mostrar / ocultar janela":"Insert","Aimbot:bind:Atalho: Ativar Aimbot":"None","Ataque TP:Intervalo entre tentativas":600,"Aimbot:Distancia maxima":0,"Aparencia:Animacao do fundo":true,"Aparencia:bind:Atalho: Poeira no fundo":"None","Aparencia:Quantidade de particulas":24,"Aimbot:bind:Atalho: Mostrar circulo FOV":"None","ESP:ESP Name":true,"ESP:Identificar aliado e inimigo":true,"Aimbot:Raio do FOV":150,"Ataque TP:bind:Atalho: Ativar ataque TP":"None","Iluminação:Sempre de dia":false,"ESP:bind:Atalho: RGB nos elementos ESP":"None","ESP:Ignorar aliados no ESP":false,"Aparencia:bind:Atalho: Usar mouse personalizado LKZ":"None","Aimbot:bind:Atalho: Team check":"None","Aparencia:Tamanho do cursor LKZ V2":30,"ESP:bind:Atalho: ESP Line":"None","Aparencia:Tamanho do mouse LKZ":30,"ESP:ESP Vida":false}}
 ]====]
@@ -7204,6 +7204,11 @@ function controller.Destroy()
     if destroyed then return end
 
     destroyed = true
+
+    if controller.CancelTeleportBurst then
+        pcall(controller.CancelTeleportBurst)
+    end
+
     lightControl.stop()
 
     if aimBound then
@@ -7537,55 +7542,348 @@ local function startPanel()
         end
     })
 
-    ManualTP:AddPlayerPicker({
-        Callback = function(target)
-            if destroyed or not target or target == me or target.Parent ~= Players then return end
+    -- TELEPORTE MULTIPLO: dispara varios metodos em sequencia rapida, com intervalo
+    -- em milissegundos, repetindo durante a duracao escolhida. Varios metodos podem
+    -- agir ao mesmo tempo para ajudar em jogos que bloqueiam o teleporte comum.
+    local tpTweenService = game:GetService("TweenService")
+    local tpBurst = {
+        enabled = true,
+        follow = true,
+        interval = 5,
+        duration = 600,
+        cframe = true,
+        pivot = true,
+        position = true,
+        primary = true,
+        tween = true,
+        velocity = true,
+        body = true,
+        walk = true,
+        anchored = true
+    }
+    local tpSerial, tpActive = 0, nil
 
-            local character, targetCharacter = me.Character, target.Character
-            local ownRoot = character and character:FindFirstChild("HumanoidRootPart")
-            local ownHum = character and character:FindFirstChildOfClass("Humanoid")
-            local targetRoot = targetCharacter and targetCharacter:FindFirstChild("HumanoidRootPart")
-            local targetHum = targetCharacter and targetCharacter:FindFirstChildOfClass("Humanoid")
+    local function tpOwnParts()
+        local character = me.Character
+        local root = character and character:FindFirstChild("HumanoidRootPart")
+        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+        return character, root, humanoid
+    end
 
-            if not ownRoot or not ownHum or ownHum.Health <= 0 or ownHum.SeatPart then
-                notify("Seu personagem precisa estar disponivel e fora de um assento.")
-                return
+    local function tpRestore(run)
+        if not run or run.cleaned then return end
+        run.cleaned = true
+        run.stopped = true
+
+        if run.tween then
+            pcall(function() run.tween:Cancel() end)
+            run.tween = nil
+        end
+
+        if run.bodyPosition then
+            pcall(function() run.bodyPosition:Destroy() end)
+            run.bodyPosition = nil
+        end
+
+        if run.bodyGyro then
+            pcall(function() run.bodyGyro:Destroy() end)
+            run.bodyGyro = nil
+        end
+
+        if run.anchoredRoot then
+            pcall(function() run.anchoredRoot.Anchored = false end)
+            run.anchoredRoot = nil
+        end
+
+        if run.walkBoosted and run.humanoid and run.originalWalkSpeed ~= nil then
+            pcall(function()
+                if run.humanoid.WalkSpeed >= run.boostedSpeed then
+                    run.humanoid.WalkSpeed = run.originalWalkSpeed
+                end
+            end)
+            run.walkBoosted = false
+        end
+
+        if run.token == tpSerial and run.root and run.root.Parent then
+            pcall(function()
+                run.root.AssemblyLinearVelocity = Vector3.zero
+                run.root.AssemblyAngularVelocity = Vector3.zero
+            end)
+        end
+    end
+
+    local function tpDestinationFor(target)
+        local character, root, humanoid = tpOwnParts()
+
+        if not root or not humanoid or humanoid.Health <= 0 or humanoid.SeatPart then
+            return nil, "Seu personagem precisa estar disponivel e fora de um assento."
+        end
+
+        local targetCharacter = target.Character
+        local targetRoot = targetCharacter and targetCharacter:FindFirstChild("HumanoidRootPart")
+        local targetHumanoid = targetCharacter and targetCharacter:FindFirstChildOfClass("Humanoid")
+
+        if not targetRoot or not targetHumanoid or targetHumanoid.Health <= 0 then
+            return nil, "O personagem selecionado ainda nao esta carregado ou esta renascendo."
+        end
+
+        -- A posicao e calculada usando a orientacao atual do alvo.
+        local forward = targetRoot.CFrame.LookVector
+        forward = Vector3.new(forward.X,0,forward.Z)
+
+        if forward.Magnitude < 0.001 then
+            return nil, "Orientacao do personagem indisponivel."
+        end
+
+        forward = forward.Unit
+
+        local destination = targetRoot.Position - forward * manualOffset
+
+        local params = RaycastParams.new()
+        params.FilterType = Enum.RaycastFilterType.Exclude
+        params.FilterDescendantsInstances = {character,targetCharacter}
+        params.RespectCanCollide = true
+
+        if Workspace:Raycast(targetRoot.Position, destination-targetRoot.Position,params) then
+            -- Se o ponto atras estiver bloqueado, testa outras posicoes ao redor do alvo.
+            local right = targetRoot.CFrame.RightVector
+            local alternatives = {
+                targetRoot.Position + forward * manualOffset,
+                targetRoot.Position + right * manualOffset,
+                targetRoot.Position - right * manualOffset,
+                targetRoot.Position + Vector3.new(0,manualOffset,0)
+            }
+            local free = false
+
+            for _, candidate in ipairs(alternatives) do
+                if not Workspace:Raycast(targetRoot.Position, candidate-targetRoot.Position,params) then
+                    destination = candidate
+                    free = true
+                    break
+                end
             end
 
-            if not targetRoot or not targetHum or targetHum.Health <= 0 then
-                notify("O personagem selecionado ainda nao esta carregado ou esta renascendo.")
-                return
+            if not free then
+                return nil, "Posicao atras do jogador bloqueada. Teleporte cancelado."
+            end
+        end
+
+        return CFrame.lookAt(destination,destination+forward), character, root, humanoid, targetCharacter
+    end
+
+    local tpMethods = {
+        {
+            id = "cframe",
+            apply = function(run, dest)
+                run.root.CFrame = dest
+                run.root.AssemblyLinearVelocity = Vector3.zero
+                run.root.AssemblyAngularVelocity = Vector3.zero
+            end
+        },
+        {
+            id = "pivot",
+            apply = function(run, dest)
+                run.char:PivotTo(dest)
+            end
+        },
+        {
+            id = "position",
+            apply = function(run, dest)
+                run.root.Position = dest.Position
+                pcall(function() run.char:MoveTo(dest.Position) end)
+            end
+        },
+        {
+            id = "primary",
+            apply = function(run, dest)
+                run.char:SetPrimaryPartCFrame(dest)
+            end
+        },
+        {
+            id = "tween",
+            apply = function(run, dest)
+                if run.tween then
+                    pcall(function() run.tween:Cancel() end)
+                end
+
+                local seconds = math.clamp(tpBurst.interval / 1000 * 2, 0.02, 0.12)
+                local tween = tpTweenService:Create(
+                    run.root,
+                    TweenInfo.new(seconds, Enum.EasingStyle.Linear, Enum.EasingDirection.Out),
+                    {CFrame = dest}
+                )
+                run.tween = tween
+                tween:Play()
+            end
+        },
+        {
+            id = "velocity",
+            apply = function(run, dest)
+                local delta = dest.Position - run.root.Position
+
+                if delta.Magnitude > 1.5 then
+                    local speed = math.min(delta.Magnitude * 60, 20000)
+                    run.root.AssemblyLinearVelocity = delta.Unit * speed
+                    run.root.AssemblyAngularVelocity = Vector3.zero
+                else
+                    run.root.AssemblyLinearVelocity = Vector3.zero
+                end
+            end
+        },
+        {
+            id = "body",
+            apply = function(run, dest)
+                if run.bodyPosition and run.bodyPosition.Parent == run.root
+                    and run.bodyGyro and run.bodyGyro.Parent == run.root then
+                    run.bodyPosition.Position = dest.Position
+                    run.bodyGyro.CFrame = dest
+                    return
+                end
+
+                if run.bodyPosition then pcall(function() run.bodyPosition:Destroy() end) end
+                if run.bodyGyro then pcall(function() run.bodyGyro:Destroy() end) end
+
+                local bodyPosition = Instance.new("BodyPosition")
+                bodyPosition.Name = "LKZ_TP_BodyPosition"
+                bodyPosition.MaxForce = Vector3.new(1e6,1e6,1e6)
+                bodyPosition.P = 12500
+                bodyPosition.D = 500
+                bodyPosition.Position = dest.Position
+                bodyPosition.Parent = run.root
+
+                local bodyGyro = Instance.new("BodyGyro")
+                bodyGyro.Name = "LKZ_TP_BodyGyro"
+                bodyGyro.MaxTorque = Vector3.new(1e6,1e6,1e6)
+                bodyGyro.P = 12500
+                bodyGyro.D = 500
+                bodyGyro.CFrame = dest
+                bodyGyro.Parent = run.root
+
+                run.bodyPosition, run.bodyGyro = bodyPosition, bodyGyro
+            end
+        },
+        {
+            id = "walk",
+            apply = function(run, dest)
+                if not run.walkBoosted then
+                    run.originalWalkSpeed = run.humanoid.WalkSpeed
+                    run.boostedSpeed = math.max(run.originalWalkSpeed or 16, 1000)
+                    run.humanoid.WalkSpeed = run.boostedSpeed
+                    run.walkBoosted = true
+                end
+
+                run.humanoid:MoveTo(dest.Position)
+            end
+        },
+        {
+            id = "anchored",
+            apply = function(run, dest)
+                local root = run.root
+                local serial = (run.anchorSerial or 0) + 1
+                run.anchorSerial = serial
+                run.anchoredRoot = root
+                root.Anchored = true
+
+                task.delay(math.clamp(tpBurst.interval / 1000 * 2, 0.008, 0.03), function()
+                    if run.anchorSerial == serial and run.anchoredRoot == root then
+                        if root.Parent then
+                            pcall(function() root.Anchored = false end)
+                        end
+
+                        run.anchoredRoot = nil
+                    end
+                end)
+
+                root.CFrame = dest
+            end
+        }
+    }
+
+    local function tpRunBurst(run, methods)
+        local interval = math.clamp(tonumber(tpBurst.interval) or 5, 1, 500) / 1000
+        local duration = math.clamp(tonumber(tpBurst.duration) or 600, 50, 10000) / 1000
+        local started = os.clock()
+        local failReason = nil
+
+        while not run.stopped and not destroyed and tpSerial == run.token do
+            if run.cycles > 0 and os.clock() - started >= duration then break end
+
+            local dest = run.dest
+
+            if tpBurst.follow then
+                local fresh, info, root, humanoid = tpDestinationFor(run.target)
+
+                if not fresh then
+                    failReason = info
+                    break
+                end
+
+                if root ~= run.root then
+                    failReason = "O seu personagem foi alterado durante a rajada."
+                    break
+                end
+
+                run.char, run.root, run.humanoid = info, root, humanoid
+                run.dest, dest = fresh, fresh
+            else
+                local character, root, humanoid = tpOwnParts()
+
+                if not root or not humanoid or humanoid.Health <= 0 or humanoid.SeatPart or character ~= run.char then
+                    failReason = "Seu personagem precisa estar disponivel e fora de um assento."
+                    break
+                end
             end
 
-            -- A posicao e calculada no clique, usando a orientacao atual do personagem.
-            local forward = targetRoot.CFrame.LookVector
-            forward = Vector3.new(forward.X,0,forward.Z)
+            for index, method in ipairs(methods) do
+                local delay = (index - 1) * interval
 
-            if forward.Magnitude < 0.001 then
-                notify("Orientacao do personagem indisponivel.")
-                return
+                local function fire()
+                    if run.stopped or destroyed or tpSerial ~= run.token then return end
+                    pcall(method.apply, run, dest)
+                end
+
+                if delay <= 0 then
+                    fire()
+                else
+                    task.delay(delay, fire)
+                end
             end
 
-            forward = forward.Unit
+            run.cycles = run.cycles + 1
+            task.wait(math.max(1/30, (#methods - 1) * interval + 0.02))
+        end
 
-            local destination = targetRoot.Position - forward * manualOffset
+        run.stopped = true
 
-            local params = RaycastParams.new()
-            params.FilterType = Enum.RaycastFilterType.Exclude
-            params.FilterDescendantsInstances = {character,targetCharacter}
-            params.RespectCanCollide = true
+        if tpActive == run then
+            tpActive = nil
+        end
 
-            if Workspace:Raycast(targetRoot.Position, destination-targetRoot.Position,params) then
-                notify("Posicao atras do jogador bloqueada. Teleporte cancelado.")
-                return
+        tpRestore(run)
+
+        if not destroyed and tpSerial == run.token then
+            if failReason then
+                notify(failReason)
+            else
+                notify("Teleporte multiplo concluido para @"..run.target.Name.." ("..run.cycles.." ciclo(s)).")
             end
+        end
+    end
 
-            -- Apenas altera o proprio personagem; nao envia cliques ou ataques.
-            -- A experiencia pode recusar a movimentacao do cliente.
+    local function tpTeleport(target)
+        local destination, info, root, humanoid = tpDestinationFor(target)
+
+        if not destination then
+            notify(type(info) == "string" and info or "Nao foi possivel calcular o destino do teleporte.")
+            return
+        end
+
+        if not tpBurst.enabled then
+            -- Caminho original: um unico teleporte direto por CFrame.
             local ok, err = pcall(function()
-                ownRoot.CFrame = CFrame.lookAt(destination,destination+forward)
-                ownRoot.AssemblyLinearVelocity = Vector3.zero
-                ownRoot.AssemblyAngularVelocity = Vector3.zero
+                root.CFrame = destination
+                root.AssemblyLinearVelocity = Vector3.zero
+                root.AssemblyAngularVelocity = Vector3.zero
             end)
 
             if not ok then
@@ -7593,6 +7891,188 @@ local function startPanel()
             else
                 notify("Teleporte solicitado para @"..target.Name..".")
             end
+
+            return
+        end
+
+        local methods = {}
+
+        for _, method in ipairs(tpMethods) do
+            if tpBurst[method.id] then
+                methods[#methods + 1] = method
+            end
+        end
+
+        if #methods == 0 then
+            methods[1] = tpMethods[1]
+        end
+
+        tpSerial = tpSerial + 1
+        local token = tpSerial
+
+        if tpActive then
+            tpRestore(tpActive)
+            tpActive = nil
+        end
+
+        local run = {
+            token = token,
+            target = target,
+            dest = destination,
+            char = info,
+            root = root,
+            humanoid = humanoid,
+            stopped = false,
+            cycles = 0
+        }
+        tpActive = run
+
+        notify("Rajada de teleporte iniciada para @"..target.Name.." ("..#methods.." metodos).")
+
+        task.spawn(function()
+            local ok, err = pcall(tpRunBurst, run, methods)
+            if not ok then
+                tpRestore(run)
+                if tpActive == run then tpActive = nil end
+                issue("teleporte", err)
+            end
+        end)
+    end
+
+    local function tpCancelBurst()
+        tpSerial = tpSerial + 1
+
+        if tpActive then
+            tpRestore(tpActive)
+            tpActive = nil
+        end
+    end
+
+    controller.CancelTeleportBurst = tpCancelBurst
+
+    ManualTP:AddPlayerPicker({
+        Callback = function(target)
+            if destroyed or not target or target == me or target.Parent ~= Players then return end
+            tpTeleport(target)
+        end
+    })
+
+    ManualTP:AddSection({Name = "TELEPORTE MULTIPLO (RAJADA)"})
+
+    ManualTP:AddParagraph(
+        "Rajada em milissegundos",
+        "Dispara varios metodos de teleporte em sequencia, com intervalo em milissegundos, repetindo durante a duracao escolhida. Todos os metodos ativos podem agir ao mesmo tempo. Desligue a rajada para usar o teleporte direto original."
+    )
+
+    ManualTP:AddToggle({
+        Name = "Rajada de metodos",
+        Default = true,
+        Callback = function(v)
+            tpBurst.enabled = v
+        end
+    })
+
+    ManualTP:AddToggle({
+        Name = "Seguir alvo na rajada",
+        Default = true,
+        Callback = function(v)
+            tpBurst.follow = v
+        end
+    })
+
+    ManualTP:AddSlider({
+        Name = "Intervalo entre metodos",
+        Min = 1,
+        Max = 200,
+        Default = 5,
+        Increment = 1,
+        ValueName = "ms",
+        Callback = function(v)
+            tpBurst.interval = v
+        end
+    })
+
+    ManualTP:AddSlider({
+        Name = "Duracao da rajada",
+        Min = 50,
+        Max = 5000,
+        Default = 600,
+        Increment = 50,
+        ValueName = "ms",
+        Callback = function(v)
+            tpBurst.duration = v
+        end
+    })
+
+    ManualTP:AddToggle({
+        Name = "Metodo CFrame direto",
+        Default = true,
+        Callback = function(v)
+            tpBurst.cframe = v
+        end
+    })
+
+    ManualTP:AddToggle({
+        Name = "Metodo PivotTo",
+        Default = true,
+        Callback = function(v)
+            tpBurst.pivot = v
+        end
+    })
+
+    ManualTP:AddToggle({
+        Name = "Metodo Posicao direta",
+        Default = true,
+        Callback = function(v)
+            tpBurst.position = v
+        end
+    })
+
+    ManualTP:AddToggle({
+        Name = "Metodo PrimaryPartCFrame",
+        Default = true,
+        Callback = function(v)
+            tpBurst.primary = v
+        end
+    })
+
+    ManualTP:AddToggle({
+        Name = "Metodo Tween",
+        Default = true,
+        Callback = function(v)
+            tpBurst.tween = v
+        end
+    })
+
+    ManualTP:AddToggle({
+        Name = "Metodo Velocidade",
+        Default = true,
+        Callback = function(v)
+            tpBurst.velocity = v
+        end
+    })
+
+    ManualTP:AddToggle({
+        Name = "Metodo BodyPosition",
+        Default = true,
+        Callback = function(v)
+            tpBurst.body = v
+        end
+    })
+
+    ManualTP:AddToggle({
+        Name = "Metodo MoveTo",
+        Default = true,
+        Callback = function(v)
+            tpBurst.walk = v
+        end
+    })
+
+    ManualTP:AddToggle({
+        Name = "Metodo CFrame ancorado",
+        Default = true,
+        Callback = function(v)
+            tpBurst.anchored = v
         end
     })
 
