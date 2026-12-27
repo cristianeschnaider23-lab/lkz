@@ -3,7 +3,7 @@
 -- Opcional para pastas isoladas: cole o JSON de Aparencia > Exportar perfil
 -- entre os delimitadores abaixo. Usado somente onde ainda nao existe perfil da conta.
 -- Versao desta compilacao: mantenha este numero igual ao version.txt em cada publicacao.
-local LKZ_BUILD_VERSION = "1.0.22"
+local LKZ_BUILD_VERSION = "1.0.23"
 local portableProfile = [====[
 {"count":60,"revision":46,"schema":2,"values":{"ESP:Transparencia do preenchimento":45,"ESP:bind:Atalho: ESP Skeleton":"None","ESP:RGB nos elementos ESP":true,"ESP:bind:Atalho: Ativar ESP RGB":"None","ESP:ESP Distancia":false,"Aimbot:Forca da mira":50,"Ataque TP:Duracao do clique direito":1,"ESP:bind:Atalho: ESP Distancia":"None","Aparencia:bind:Atalho: Animação de abertura":"None","Aparencia:Cursor LKZ habilitado V2":true,"ESP:bind:Atalho: ESP Name":"None","Ataque TP:Distancia do alvo":4,"Iluminação:Intensidade do brilho":40,"Iluminação:bind:Atalho: Brilho extra":"None","ESP:Velocidade RGB":12,"Aparencia:Animação de abertura":true,"Ataque TP:Ignorar aliados no TP":true,"Aparencia:bind:Atalho: Animacao do fundo":"None","Ataque TP:bind:Atalho: Ignorar aliados no TP":"None","ESP:ESP Skeleton":true,"ESP:bind:Atalho: ESP Vida":"None","Aparencia:Poeira no fundo":true,"ESP:ESP Line":false,"Aimbot:Mostrar circulo FOV":false,"Aparencia:Velocidade da animacao":100,"Aimbot:Ativar Aimbot":true,"Iluminação:bind:Atalho: Sempre de dia":"None","Aimbot:bind:Segurar para mirar":"MouseButton2","Aimbot:bind:Atalho: Identificar aliado e inimigo":"None","ESP:Opacidade geral do ESP":100,"TP Jogadores:Distancia atras do jogador":5,"Ataque TP:Ativar ataque TP":false,"ESP:Ativar ESP RGB":true,"ESP:bind:Atalho: Ignorar aliados no ESP":"None","Aparencia:Escala do painel":100,"Aparencia:Usar mouse personalizado LKZ":true,"Iluminação:Brilho extra":false,"ESP:Espessura das linhas ESP":1,"Aimbot:Team check":true,"Aparencia:bind:Mostrar / ocultar janela":"Insert","Aimbot:bind:Atalho: Ativar Aimbot":"None","Ataque TP:Intervalo entre tentativas":600,"Aimbot:Distancia maxima":0,"Aparencia:Animacao do fundo":true,"Aparencia:bind:Atalho: Poeira no fundo":"None","Aparencia:Quantidade de particulas":24,"Aimbot:bind:Atalho: Mostrar circulo FOV":"None","ESP:ESP Name":true,"ESP:Identificar aliado e inimigo":true,"Aimbot:Raio do FOV":150,"Ataque TP:bind:Atalho: Ativar ataque TP":"None","Iluminação:Sempre de dia":false,"ESP:bind:Atalho: RGB nos elementos ESP":"None","ESP:Ignorar aliados no ESP":false,"Aparencia:bind:Atalho: Usar mouse personalizado LKZ":"None","Aimbot:bind:Atalho: Team check":"None","Aparencia:Tamanho do cursor LKZ V2":30,"ESP:bind:Atalho: ESP Line":"None","Aparencia:Tamanho do mouse LKZ":30,"ESP:ESP Vida":false}}
 ]====]
@@ -861,6 +861,10 @@ do
     local r6PreviewUpdatePosition = function() end
     local selectedTabName = nil
     local listeners, tabs = {}, {}
+    local activePage, activePageIndex = nil, nil
+    local pageScaleLookup = {}
+    local pageTweens = {}
+    local tabScrollTween = nil
     local animationEnabled, animationSpeed = true, 1
     local dustEnabled, dustAmount = true, 24
     local bindingCapture = nil
@@ -1482,7 +1486,9 @@ do
         on(game:GetService("RunService").Heartbeat,step)
     end
 
-    local function button(parent, value, size, position)
+    local uiTweenService = game:GetService("TweenService")
+
+    local function button(parent, value, size, position, skipThemeHover)
         local b = make("TextButton", {
             Text = value,
             Size = size,
@@ -1535,6 +1541,121 @@ do
         end)
 
         local border=edge(b,rgb(143,83,99),.6)
+
+        -- LKZ HOVER GLOW: ao passar o mouse, o botao ganha brilho interno e um
+        -- contorno extra na cor do tema ativo. Os objetos sao criados no primeiro
+        -- hover para nao pesar a interface, e as cores vermelhas sao recolocadas
+        -- automaticamente pela paleta atual (inclusive RGB Dinamico).
+        if not skipThemeHover then
+            local hoverFx, hoverRest = nil, nil
+            local hoverTweens = {}
+
+            local function cancelHoverTweens()
+                for index = #hoverTweens, 1, -1 do
+                    local tw = hoverTweens[index]
+                    hoverTweens[index] = nil
+                    if tw then pcall(function() tw:Cancel() end) end
+                end
+            end
+
+            local function playHoverTween(object, info, goal)
+                local ok, tw = pcall(function()
+                    return uiTweenService:Create(object, info, goal)
+                end)
+                if ok and tw then
+                    hoverTweens[#hoverTweens + 1] = tw
+                    tw:Play()
+                end
+            end
+
+            local function ensureHoverFx()
+                if hoverFx and hoverFx.glow and hoverFx.glow.Parent then
+                    return hoverFx
+                end
+
+                local glow = make("Frame", {
+                    Name = "LKZ_HoverGlow",
+                    Size = UDim2.fromScale(1,1),
+                    BackgroundColor3 = rgb(255,74,92),
+                    BackgroundTransparency = 1,
+                    BorderSizePixel = 0,
+                    Active = false,
+                    ZIndex = b.ZIndex
+                }, b)
+
+                round(glow,8)
+
+                local glowWash = tint(glow,25,{
+                    {0,255,118,130},
+                    {.5,255,42,74},
+                    {1,255,96,110}
+                })
+
+                local glowStroke = edge(glow,rgb(255,84,100),1,2)
+                local glowScale = make("UIScale",{Scale=1},glow)
+
+                hoverFx = {
+                    glow = glow,
+                    wash = glowWash,
+                    stroke = glowStroke,
+                    scale = glowScale
+                }
+
+                on(b:GetPropertyChangedSignal("ZIndex"), function()
+                    if hoverFx and hoverFx.glow and hoverFx.glow.Parent then
+                        hoverFx.glow.ZIndex = b.ZIndex
+                    end
+                end)
+
+                return hoverFx
+            end
+
+            on(b.MouseEnter, function()
+                if closed then return end
+
+                cancelHoverTweens()
+
+                local fx = ensureHoverFx()
+                hoverRest = {
+                    borderColor = border.Color,
+                    borderTransparency = border.Transparency,
+                    borderThickness = border.Thickness
+                }
+
+                local info = TweenInfo.new(0.16,Enum.EasingStyle.Quad,Enum.EasingDirection.Out)
+                local visibleBody = b.BackgroundTransparency < 0.85
+                local restAlpha = hoverRest.borderTransparency or 0.6
+
+                playHoverTween(fx.scale, info, { Scale = 1.035 })
+                playHoverTween(fx.stroke, info, { Transparency = 0.04, Thickness = 2.6 })
+                playHoverTween(fx.glow, info, { BackgroundTransparency = visibleBody and 0.84 or 1 })
+                playHoverTween(border, info, {
+                    Color = rgb(255,86,102),
+                    Transparency = math.min(restAlpha, 0.05),
+                    Thickness = 1.7
+                })
+            end)
+
+            on(b.MouseLeave, function()
+                cancelHoverTweens()
+
+                local fx = hoverFx
+                if not fx or not fx.glow or not fx.glow.Parent then return end
+
+                local rest = hoverRest or {}
+                local info = TweenInfo.new(0.22,Enum.EasingStyle.Quad,Enum.EasingDirection.Out)
+
+                playHoverTween(fx.scale, info, { Scale = 1 })
+                playHoverTween(fx.stroke, info, { Transparency = 1, Thickness = 2 })
+                playHoverTween(fx.glow, info, { BackgroundTransparency = 1 })
+                playHoverTween(border, info, {
+                    Color = rest.borderColor or rgb(143,83,99),
+                    Transparency = rest.borderTransparency or 0.6,
+                    Thickness = rest.borderThickness or 1
+                })
+                hoverRest = nil
+            end)
+        end
 
         return b,caption,border,wash
     end
@@ -2786,7 +2907,26 @@ do
             end
         end)
 
-        navigation=slab(window,"Navigation",14,78,154,344,white,1,5)
+        -- LKZ TAB SCROLL: a barra de abas agora e uma lista rolavel que termina
+        -- antes do indicador de versao/atualizacao, deixando aquele espaco livre.
+        -- O scroll funciona com a roda do mouse e a barra fina usa a cor do tema.
+        navigation = make("ScrollingFrame", {
+            Name = "Navigation",
+            Position = px(14,78),
+            Size = px(154,296),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            ScrollBarThickness = 3,
+            ScrollBarImageColor3 = rgb(229,40,64),
+            ScrollBarImageTransparency = 0.2,
+            CanvasSize = UDim2.new(),
+            AutomaticCanvasSize = Enum.AutomaticSize.Y,
+            ScrollingDirection = Enum.ScrollingDirection.Y,
+            ElasticBehavior = Enum.ElasticBehavior.Never,
+            ClipsDescendants = true,
+            Active = true,
+            ZIndex = 5
+        }, window)
 
         make("UIListLayout",{
             Padding=UDim.new(0,5),
@@ -2794,6 +2934,7 @@ do
         },navigation)
 
         content=slab(window,"Pages",182,78,474,344,white,1,5)
+        content.ClipsDescendants = true
 
         local dragging, startMouse, startPosition
 
@@ -2922,14 +3063,155 @@ do
             return (out:gsub("\195[\128-\191]",plain))
         end
 
-        local function selectPage(page)
+        local function cancelPageTweens(page)
+            local list = pageTweens[page]
+            if not list then return end
+
+            for _, tw in ipairs(list) do
+                pcall(function() tw:Cancel() end)
+            end
+
+            pageTweens[page] = nil
+        end
+
+        -- Mantem a aba selecionada visivel dentro do scroll lateral.
+        local function ensureTabVisible(item)
+            if not item or not item.order or not navigation then return end
+
+            local viewHeight = navigation.AbsoluteSize.Y
+            if viewHeight <= 0 then return end
+
+            local rowHeight = 43
+            local top = (item.order - 1) * rowHeight
+            local bottom = top + 38
+            local currentY = navigation.CanvasPosition.Y
+            local targetY = currentY
+
+            if top < currentY then
+                targetY = top
+            elseif bottom > currentY + viewHeight then
+                targetY = bottom - viewHeight
+            end
+
+            local totalHeight = math.max(0, #tabs * rowHeight - 5)
+            targetY = math.clamp(targetY, 0, math.max(0, totalHeight - viewHeight))
+
+            if math.abs(targetY - currentY) < 0.5 then return end
+
+            if tabScrollTween then
+                pcall(function() tabScrollTween:Cancel() end)
+                tabScrollTween = nil
+            end
+
+            local ok, tw = pcall(function()
+                return uiTweenService:Create(
+                    navigation,
+                    TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+                    { CanvasPosition = Vector2.new(0, targetY) }
+                )
+            end)
+
+            if ok and tw then
+                tabScrollTween = tw
+                tw:Play()
+            end
+        end
+
+        local function selectPage(page, instant)
             cancelBind()
 
+            local newIndex = nil
+
+            for index,item in ipairs(tabs) do
+                if item.page == page then
+                    newIndex = index
+                    break
+                end
+            end
+
+            local previousPage, previousIndex = activePage, activePageIndex or 1
+            local direction = (newIndex and newIndex < previousIndex) and -1 or 1
+            local animate = not instant and previousPage ~= nil and previousPage ~= page and newIndex ~= nil
+
             for _,item in ipairs(tabs) do
-                local chosen=item.page==page
-                item.page.Visible=chosen
-                item.paint(chosen)
-                if chosen then selectedTabName=item.name end
+                local chosen = item.page == page
+
+                if chosen then
+                    item.page.Visible = true
+                    selectedTabName = item.name
+                    item.paint(true, animate)
+                else
+                    item.page.Visible = false
+                    item.paint(false, false)
+                end
+            end
+
+            if page then
+                cancelPageTweens(page)
+
+                local scaleObject = pageScaleLookup[page]
+
+                if animate then
+                    -- Entrada suave: a pagina desliza na direcao da aba escolhida
+                    -- e cresce levemente ate o tamanho final.
+                    page.Position = px(direction * 18, 0)
+                    if scaleObject then scaleObject.Scale = 0.985 end
+
+                    local tweens = {}
+                    local okPos, twPos = pcall(function()
+                        return uiTweenService:Create(
+                            page,
+                            TweenInfo.new(0.26, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+                            { Position = px(0, 0) }
+                        )
+                    end)
+
+                    if okPos and twPos then
+                        tweens[#tweens + 1] = twPos
+                        twPos:Play()
+                    else
+                        page.Position = px(0, 0)
+                    end
+
+                    if scaleObject then
+                        local okScale, twScale = pcall(function()
+                            return uiTweenService:Create(
+                                scaleObject,
+                                TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+                                { Scale = 1 }
+                            )
+                        end)
+
+                        if okScale and twScale then
+                            tweens[#tweens + 1] = twScale
+                            twScale:Play()
+                        else
+                            scaleObject.Scale = 1
+                        end
+                    end
+
+                    pageTweens[page] = tweens
+
+                    task.delay(0.34, function()
+                        if pageTweens[page] == tweens then
+                            pageTweens[page] = nil
+                        end
+                    end)
+                else
+                    page.Position = px(0, 0)
+                    if scaleObject then scaleObject.Scale = 1 end
+                end
+            end
+
+            activePage, activePageIndex = page, newIndex
+
+            if newIndex then
+                for _,item in ipairs(tabs) do
+                    if item.page == page then
+                        ensureTabVisible(item)
+                        break
+                    end
+                end
             end
 
             pcall(r6PreviewRefreshVisibility)
@@ -4238,17 +4520,21 @@ do
                 Visible = #tabs == 0
             },content)
 
+            local pageScale = make("UIScale",{Scale=1},page)
+            pageScaleLookup[page] = pageScale
+
             make("UIListLayout",{
                 Padding = UDim.new(0,6),
                 SortOrder = Enum.SortOrder.LayoutOrder
             },page)
 
-            local selector,label,border,wash=button(navigation,settings.Name,px(154,38))
-            selector.LayoutOrder=#tabs+1
+            local selector,label,border,_wash=button(navigation,settings.Name,px(151,38),nil,true)
+            local tabOrder = #tabs + 1
+            selector.LayoutOrder = tabOrder
             selector.AutoButtonColor=false
 
-            label.Position=px(39,0)
-            label.Size=px(113,38)
+            label.Position=px(37,0)
+            label.Size=px(110,38)
             label.TextXAlignment=Enum.TextXAlignment.Left
             label.TextSize=13
             label.Text=({Inicio="Início",Configuracoes="Configurações",Aparencia="Aparência"})[settings.Name] or settings.Name
@@ -4256,50 +4542,152 @@ do
             symbol(selector,settings.Name,11,10,rgb(255,205,204))
 
             local rail=slab(selector,"Rail",1,9,3,20,rgb(255,224,208),0,4,2)
+            local railScale=make("UIScale",{Scale=0},rail)
 
-            local hot=ColorSequence.new({
-                ColorSequenceKeypoint.new(0,rgb(231,16,43)),
-                ColorSequenceKeypoint.new(.56,rgb(158,6,27)),
-                ColorSequenceKeypoint.new(1,rgb(81,8,22))
+            -- LKZ TAB FX: contorno/brilho na cor do tema e camada quente animada.
+            local halo=make("Frame",{
+                Name="TabHoverGlow",
+                Size=UDim2.fromScale(1,1),
+                BackgroundTransparency=1,
+                BorderSizePixel=0,
+                Active=false,
+                ZIndex=selector.ZIndex
+            },selector)
+
+            round(halo,8)
+
+            local haloStroke=edge(halo,rgb(255,84,100),1,2)
+            local haloScale=make("UIScale",{Scale=1},halo)
+
+            local hotLayer=make("Frame",{
+                Name="TabHot",
+                Size=UDim2.fromScale(1,1),
+                BackgroundColor3=white,
+                BackgroundTransparency=1,
+                BorderSizePixel=0,
+                Active=false,
+                ZIndex=selector.ZIndex
+            },selector)
+
+            round(hotLayer,8)
+            tint(hotLayer,8,{
+                {0,231,16,43},
+                {.56,158,6,27},
+                {1,81,8,22}
             })
 
-            local cold=ColorSequence.new(rgb(27,18,25),rgb(15,11,18))
-            local over=ColorSequence.new(rgb(90,14,32),rgb(35,11,23))
+            local tabTweens={}
+
+            local function tabTween(key,object,info,goal)
+                local current=tabTweens[key]
+
+                if current then
+                    pcall(function() current:Cancel() end)
+                    tabTweens[key]=nil
+                end
+
+                if not object then return end
+
+                local ok,tw=pcall(function()
+                    return uiTweenService:Create(object,info,goal)
+                end)
+
+                if ok and tw then
+                    tabTweens[key]=tw
+                    tw:Play()
+                end
+            end
 
             local selected,hover=false,false
+            local lastChosen,lastHover=nil,nil
 
-            local function paint(chosen)
+            local function paint(chosen,animate)
                 selected=chosen
-                wash.Rotation=8
-                wash.Color=chosen and hot or (hover and over or cold)
-                selector.BackgroundTransparency=chosen and .04 or (hover and .09 or .22)
-                border.Color=chosen and rgb(255,68,80) or (hover and rgb(210,48,69) or rgb(122,72,90))
-                border.Transparency=chosen and .15 or (hover and .38 or .77)
-                label.TextColor3=(chosen or hover) and white or rgb(226,212,220)
+
+                local hovered=hover
+
+                if lastChosen==chosen and lastHover==hovered then return end
+
+                local instant=(lastChosen==nil) or animate==false
+                lastChosen,lastHover=chosen,hovered
+
+                local hotTarget=chosen and (hovered and 0.02 or 0.08) or (hovered and 0.42 or 1)
+                local backgroundTarget=chosen and 0.04 or (hovered and 0.09 or 0.22)
+                local borderColor=hovered and rgb(255,96,110) or (chosen and rgb(255,68,80) or rgb(122,72,90))
+                local borderTarget=chosen and 0.12 or (hovered and 0.05 or 0.72)
+                local borderThickness=hovered and 1.8 or (chosen and 1.5 or 1)
+                local labelColor=(chosen or hovered) and white or rgb(226,212,220)
+                local haloTransparency=hovered and 0.05 or (chosen and 0.35 or 1)
+                local haloThickness=hovered and 2.6 or 2.1
+                local haloScaleTarget=hovered and 1.035 or (chosen and 1.012 or 1)
+                local railTarget=chosen and 1 or 0
+
+                label.TextColor3=labelColor
                 label.Font=chosen and Enum.Font.GothamBold or Enum.Font.GothamMedium
-                rail.Visible=chosen
+                rail.Visible=chosen or hovered
+
+                if instant then
+                    for _,key in ipairs({"hot","bg","border","halo","scale","rail"}) do
+                        local current=tabTweens[key]
+
+                        if current then
+                            pcall(function() current:Cancel() end)
+                            tabTweens[key]=nil
+                        end
+                    end
+
+                    hotLayer.BackgroundTransparency=hotTarget
+                    selector.BackgroundTransparency=backgroundTarget
+                    border.Color=borderColor
+                    border.Transparency=borderTarget
+                    border.Thickness=borderThickness
+                    haloStroke.Transparency=haloTransparency
+                    haloStroke.Thickness=haloThickness
+                    haloScale.Scale=haloScaleTarget
+                    railScale.Scale=railTarget
+                    return
+                end
+
+                local fast=TweenInfo.new(0.16,Enum.EasingStyle.Quad,Enum.EasingDirection.Out)
+                local smooth=TweenInfo.new(0.26,Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
+
+                tabTween("hot",hotLayer,smooth,{BackgroundTransparency=hotTarget})
+                tabTween("bg",selector,fast,{BackgroundTransparency=backgroundTarget})
+                tabTween("border",border,fast,{
+                    Color=borderColor,
+                    Transparency=borderTarget,
+                    Thickness=borderThickness
+                })
+                tabTween("halo",haloStroke,fast,{Transparency=haloTransparency,Thickness=haloThickness})
+                tabTween("scale",haloScale,smooth,{Scale=haloScaleTarget})
+                tabTween("rail",railScale,smooth,{Scale=railTarget})
             end
 
             if selector.MouseEnter and selector.MouseLeave then
                 on(selector.MouseEnter,function()
                     hover=true
-                    paint(selected)
+                    paint(selected,true)
                 end)
 
                 on(selector.MouseLeave,function()
                     hover=false
-                    paint(selected)
+                    paint(selected,true)
                 end)
             end
 
-            paint(#tabs==0)
+            paint(#tabs==0,false)
 
             table.insert(tabs,{
                 name=settings.Name,
                 page=page,
                 button=selector,
-                paint=paint
+                paint=paint,
+                order=tabOrder
             })
+
+            if tabOrder==1 then
+                activePage,activePageIndex=page,1
+            end
 
             if not selectedTabName then
                 selectedTabName=settings.Name

@@ -3,7 +3,7 @@
 -- Opcional para pastas isoladas: cole o JSON de Aparencia > Exportar perfil
 -- entre os delimitadores abaixo. Usado somente onde ainda nao existe perfil da conta.
 -- Versao desta compilacao: mantenha este numero igual ao version.txt em cada publicacao.
-local LKZ_BUILD_VERSION = "1.0.21"
+local LKZ_BUILD_VERSION = "1.0.22"
 local portableProfile = [====[
 {"count":60,"revision":46,"schema":2,"values":{"ESP:Transparencia do preenchimento":45,"ESP:bind:Atalho: ESP Skeleton":"None","ESP:RGB nos elementos ESP":true,"ESP:bind:Atalho: Ativar ESP RGB":"None","ESP:ESP Distancia":false,"Aimbot:Forca da mira":50,"Ataque TP:Duracao do clique direito":1,"ESP:bind:Atalho: ESP Distancia":"None","Aparencia:bind:Atalho: Animação de abertura":"None","Aparencia:Cursor LKZ habilitado V2":true,"ESP:bind:Atalho: ESP Name":"None","Ataque TP:Distancia do alvo":4,"Iluminação:Intensidade do brilho":40,"Iluminação:bind:Atalho: Brilho extra":"None","ESP:Velocidade RGB":12,"Aparencia:Animação de abertura":true,"Ataque TP:Ignorar aliados no TP":true,"Aparencia:bind:Atalho: Animacao do fundo":"None","Ataque TP:bind:Atalho: Ignorar aliados no TP":"None","ESP:ESP Skeleton":true,"ESP:bind:Atalho: ESP Vida":"None","Aparencia:Poeira no fundo":true,"ESP:ESP Line":false,"Aimbot:Mostrar circulo FOV":false,"Aparencia:Velocidade da animacao":100,"Aimbot:Ativar Aimbot":true,"Iluminação:bind:Atalho: Sempre de dia":"None","Aimbot:bind:Segurar para mirar":"MouseButton2","Aimbot:bind:Atalho: Identificar aliado e inimigo":"None","ESP:Opacidade geral do ESP":100,"TP Jogadores:Distancia atras do jogador":5,"Ataque TP:Ativar ataque TP":false,"ESP:Ativar ESP RGB":true,"ESP:bind:Atalho: Ignorar aliados no ESP":"None","Aparencia:Escala do painel":100,"Aparencia:Usar mouse personalizado LKZ":true,"Iluminação:Brilho extra":false,"ESP:Espessura das linhas ESP":1,"Aimbot:Team check":true,"Aparencia:bind:Mostrar / ocultar janela":"Insert","Aimbot:bind:Atalho: Ativar Aimbot":"None","Ataque TP:Intervalo entre tentativas":600,"Aimbot:Distancia maxima":0,"Aparencia:Animacao do fundo":true,"Aparencia:bind:Atalho: Poeira no fundo":"None","Aparencia:Quantidade de particulas":24,"Aimbot:bind:Atalho: Mostrar circulo FOV":"None","ESP:ESP Name":true,"ESP:Identificar aliado e inimigo":true,"Aimbot:Raio do FOV":150,"Ataque TP:bind:Atalho: Ativar ataque TP":"None","Iluminação:Sempre de dia":false,"ESP:bind:Atalho: RGB nos elementos ESP":"None","ESP:Ignorar aliados no ESP":false,"Aparencia:bind:Atalho: Usar mouse personalizado LKZ":"None","Aimbot:bind:Atalho: Team check":"None","Aparencia:Tamanho do cursor LKZ V2":30,"ESP:bind:Atalho: ESP Line":"None","Aparencia:Tamanho do mouse LKZ":30,"ESP:ESP Vida":false}}
 ]====]
@@ -875,6 +875,23 @@ do
     local panelRenderBound = false
     local cursorGui, cursorImage, cursorScale = nil, nil, nil
     local originalMouseIconEnabled = nil
+    local panelMouseGuardUntil = 0
+
+    -- Forca o ponteiro nativo visivel e livre. Usado com o painel aberto e tambem
+    -- logo depois de fechar, para o jogo nao "engolir" o mouse de novo.
+    local function enforcePanelPointer()
+        pcall(function()
+            if UIS.MouseBehavior ~= Enum.MouseBehavior.Default then
+                UIS.MouseBehavior = Enum.MouseBehavior.Default
+            end
+        end)
+
+        pcall(function()
+            if not UIS.MouseIconEnabled then
+                UIS.MouseIconEnabled = true
+            end
+        end)
+    end
 
     local function refreshCustomCursor()
         -- Não há arte/overlay de cursor LKZ. O painel usa sempre o ponteiro nativo.
@@ -883,17 +900,7 @@ do
         end
 
         if panelShown then
-            if UIS.MouseBehavior ~= Enum.MouseBehavior.Default then
-                pcall(function()
-                    UIS.MouseBehavior = Enum.MouseBehavior.Default
-                end)
-            end
-
-            if not UIS.MouseIconEnabled then
-                pcall(function()
-                    UIS.MouseIconEnabled = true
-                end)
-            end
+            enforcePanelPointer()
         end
     end
 
@@ -2269,49 +2276,66 @@ do
         -- Executa depois dos estagios normais de camera e entrada do jogo.
         local panelRunService = game:GetService("RunService")
 
+        -- Mantem o painel sempre vivo e interativo: se o jogo tentar travar o mouse,
+        -- desligar a ScreenGui, tirar o painel da PlayerGui ou esconder a janela,
+        -- o estado e restaurado no mesmo quadro.
+        local function panelTick()
+            if closed or not root then return end
+
+            if root.Parent ~= localGui then
+                pcall(function() root.Parent = localGui end)
+            end
+
+            if not root.Enabled then
+                pcall(function() root.Enabled = true end)
+            end
+
+            pcall(function()
+                if root.DisplayOrder ~= 2147483646 then
+                    root.DisplayOrder = 2147483646
+                end
+            end)
+
+            if panelShown then
+                if window and not window.Visible then
+                    pcall(function() window.Visible = true end)
+                end
+
+                enforcePanelPointer()
+                refreshCustomCursor()
+
+                -- Atualizacao final da imagem do cursor no mesmo quadro.
+                if cursorEnabled and cursorGui and cursorGui.Enabled and cursorImage then
+                    local mouse = UIS:GetMouseLocation()
+
+                    updateCursorTheme(false)
+                    cursorImage.Position=UDim2.fromOffset(mouse.X,mouse.Y)
+                end
+            elseif os.clock() < panelMouseGuardUntil then
+                -- Depois de fechar o painel o ponteiro continua visivel e livre.
+                enforcePanelPointer()
+            end
+        end
+
         local panelBindOK = pcall(function()
             panelRunService:BindToRenderStep(
                 panelRenderStepName,
                 Enum.RenderPriority.Last.Value,
-                function()
-                    if not panelShown or closed then return end
-
-                    if UIS.MouseBehavior ~= Enum.MouseBehavior.Default then
-                        pcall(function()
-                            UIS.MouseBehavior = Enum.MouseBehavior.Default
-                        end)
-                    end
-
-                    refreshCustomCursor()
-
-                    -- Atualizacao final da imagem do cursor no mesmo quadro.
-                    if cursorEnabled and cursorGui and cursorGui.Enabled and cursorImage then
-                        local mouse = UIS:GetMouseLocation()
-
-                        updateCursorTheme(false)
-                        cursorImage.Position=UDim2.fromOffset(mouse.X,mouse.Y)
-                    end
-                end
+                panelTick
             )
         end)
 
         panelRenderBound = panelBindOK
         self._panelRenderStepName = panelBindOK and panelRenderStepName or nil
 
+        -- Reforco extra: Heartbeat roda antes do RenderStepped e segura o mouse
+        -- mesmo quando o script de camera do jogo tenta prender o cursor.
+        on(panelRunService.Heartbeat, panelTick)
+
         if not panelBindOK then
             issue("cursor","BindToRenderStep indisponivel; usando RenderStepped.")
 
-            on(panelRunService.RenderStepped,function()
-                if not panelShown or closed then return end
-
-                if UIS.MouseBehavior ~= Enum.MouseBehavior.Default then
-                    pcall(function()
-                        UIS.MouseBehavior = Enum.MouseBehavior.Default
-                    end)
-                end
-
-                refreshCustomCursor()
-            end)
+            on(panelRunService.RenderStepped, panelTick)
         end
 
         window=make("Frame",{
@@ -2407,29 +2431,17 @@ do
         end
 
         local function forcePanelMouse()
-            pcall(function()
-                UIS.MouseBehavior = Enum.MouseBehavior.Default
-            end)
-
+            enforcePanelPointer()
             refreshCustomCursor()
         end
 
         local function restorePanelMouse()
-            if not panelMouseSnapshot then return end
-
-            local previousState = panelMouseSnapshot
+            -- Nunca restaura um estado antigo que deixava o mouse invisivel ou
+            -- travado no centro (primeira pessoa, shift lock, spectator etc.).
             panelMouseSnapshot = nil
-
             originalMouseIconEnabled = nil
-
-            pcall(function()
-                UIS.MouseBehavior = previousState.behavior
-            end)
-
-            pcall(function()
-                UIS.MouseIconEnabled = previousState.icon
-            end)
-
+            panelMouseGuardUntil = os.clock() + 2
+            enforcePanelPointer()
             refreshCustomCursor()
         end
 
@@ -5563,8 +5575,13 @@ do
                 Callback = function()
                     endOpening()
                     dismiss()
-                    window.Visible = not window.Visible
-                    refreshCustomCursor()
+
+                    if self._setPanelVisible then
+                        self._setPanelVisible(not panelTargetVisible)
+                    else
+                        window.Visible = not window.Visible
+                        refreshCustomCursor()
+                    end
                 end
             })
 
@@ -5751,7 +5768,10 @@ local state = {
     espRGB = true,
     lineThickness = 2,
     identify = true,
-    espOpacity = 1
+    espOpacity = 1,
+    admNear = 80,
+    admAlert = true,
+    admPreviewUntil = 0
 }
 
 -- Layout compartilhado entre a prévia R6 e os elementos do ESP existente.
@@ -6706,6 +6726,1257 @@ do
     end
 end
 
+-- ============================================================
+-- LKZ ADM DETECTOR: sempre ativo, independente do ESP normal.
+-- Detecta administradores (nome, time, grupo, atributos, ferramentas
+-- e GUI de admin), acompanha corpo mesmo invisivel/voado/morto/ghost
+-- e avisa no canto direito superior quando estao perto ou observando.
+-- ============================================================
+local admStep = function(dt, camera) end
+
+do
+    local admGui, admAlertGui
+    local admTargets = {}      -- [player] = { checkedAt, admin, flags }
+    local admGroupCache = {}   -- [player] = { at, pending, admin }
+    local admVisuals = {}      -- [player] = overlay ESP/Highlight
+    local admCards = {}        -- [key] = card de alerta
+    local admGhostCache = {}   -- [player] = corpo alternativo (ghost/clone)
+    local admAir = {}          -- [player] = tempo fora do chao
+    local admSusCache = {}     -- [player] = checagem de oculto nao-admin
+    local admLastCardsAt = 0
+    local admColor = Color3.fromRGB(255, 140, 46)
+    local admHot = Color3.fromRGB(255, 42, 74)
+
+    local admNameExact = {}
+    for _, word in ipairs({
+        "adm","adm1","adm2","adml","admin","admins","administrator","administrador",
+        "administradora","administracao","owner","dono","dona","founder","fundador",
+        "fundadora","creator","criador","criadora","developer","dev","moderator",
+        "moderador","moderadora","mod","staff","helper","gerente","manager","supervisor",
+        "supervisora","suporte","support","master","host","hoster","chefe","diretor",
+        "diretora","coord","coordenador","coordenadora","responsavel","adm","adm"
+    }) do admNameExact[word] = true end
+
+    local admNameSub = {
+        "admin","administra","moderador","moderator","owner","fundador","founder",
+        "criador","creator","gerente","supervisor","staff","hoster","oficial"
+    }
+
+    local admToolStrong = {}
+    for _, word in ipairs({
+        "admin","adm","admins","administrator","administrador","kohls","kohlsadmin",
+        "adonis","dex","exploit","exploits","infiniteyield","hdadmin","basicadmin",
+        "adminpanel","paineladmin","staffpanel","ban","kick","jail","slay","freeze",
+        "noclip","vanish","spectate","espectador","espiao","spy","comando","command",
+        "cmd","cheat","hack","carp","serveradmin","admintools","commandbar","admincommands",
+        "painelcomandos","kill","explode","fling","godmode","god"
+    }) do admToolStrong[word] = true end
+
+    local admToolMedium = {}
+    for _, word in ipairs({
+        "fly","voar","voo","invisible","invisivel","ghost","teleport","teleporte","tp",
+        "give","dar","tool","tools","rank","cargo","mod","owner","grant","panel","painel",
+        "camera","observar","watch","follow","seguir","inspect","toolbox","console","log"
+    }) do admToolMedium[word] = true end
+
+    local admKnownNames = {
+        ["007xtreme2011"] = true,
+        ["cristianeschnaider23"] = true
+    }
+
+    local function admTokens(text)
+        local s = tostring(text or "")
+        s = s:gsub("(%l)(%u)", "%1 %2")
+        s = s:gsub("(%a)(%d)", "%1 %2")
+        s = s:gsub("(%d)(%a)", "%1 %2")
+        s = string.lower(s)
+        local out = {}
+
+        for word in s:gmatch("[%w]+") do
+            out[word] = true
+        end
+
+        return out
+    end
+
+    local function admNameLooksAdmin(tokens)
+        for word in pairs(tokens) do
+            if admNameExact[word] then return true end
+
+            if #word >= 5 then
+                for _, sub in ipairs(admNameSub) do
+                    if word:find(sub, 1, true) then return true end
+                end
+            end
+        end
+
+        return false
+    end
+
+    local function admToolClass(text)
+        local tokens = admTokens(text)
+
+        for word in pairs(tokens) do
+            if admToolStrong[word] then return "strong" end
+        end
+
+        local plain = string.lower(tostring(text or ""))
+        if plain:find("admin", 1, true) or plain:find("kohls", 1, true)
+            or plain:find("adonis", 1, true) or plain:find("infinite yield", 1, true)
+            or plain:find("spectate", 1, true) or plain:find("espectador", 1, true)
+            or plain:find("noclip", 1, true) or plain:find("vanish", 1, true) then
+            return "strong"
+        end
+
+        for word in pairs(tokens) do
+            if admToolMedium[word] then return "medium" end
+        end
+
+        return nil
+    end
+
+    local function admQueueGroupCheck(player)
+        local entry = admGroupCache[player]
+        local now = os.clock()
+
+        if entry and (entry.pending or now - (entry.at or 0) < 20) then
+            return
+        end
+
+        admGroupCache[player] = {
+            at = now,
+            pending = true,
+            admin = entry and entry.admin or false
+        }
+
+        task.spawn(function()
+            local result = false
+
+            pcall(function()
+                if game.CreatorType == Enum.CreatorType.Group then
+                    local creatorId = game.CreatorId
+                    local role = player:GetRoleInGroup(creatorId)
+                    local rank = player:GetRankInGroup(creatorId)
+
+                    if type(rank) == "number" and rank >= 250 then
+                        result = true
+                    end
+
+                    if type(role) == "string" and role ~= ""
+                        and admNameLooksAdmin(admTokens(role)) then
+                        result = true
+                    end
+                end
+            end)
+
+            local current = admGroupCache[player]
+
+            if current then
+                current.at = os.clock()
+                current.pending = false
+                current.admin = result
+            end
+        end)
+    end
+
+    local function admComputeAdmin(player, now)
+        local cached = admTargets[player]
+
+        if cached and now - cached.checkedAt < 1.5 then
+            return cached
+        end
+
+        local flags = {}
+        local strong, score = false, 0
+        local plainName = string.lower(tostring(player.Name or ""))
+        local displayName = string.lower(tostring(player.DisplayName or ""))
+
+        if admKnownNames[plainName] or admKnownNames[displayName] then
+            strong = true
+            flags.conhecido = true
+        end
+
+        if admNameLooksAdmin(admTokens((player.Name or "") .. " " .. (player.DisplayName or ""))) then
+            strong = true
+            flags.nome = true
+        end
+
+        local team = player.Team
+
+        if team then
+            local teamName = tostring(team.Name or "")
+
+            if admNameLooksAdmin(admTokens(teamName)) then
+                strong = true
+                flags.time = true
+            end
+        end
+
+        admQueueGroupCheck(player)
+
+        local group = admGroupCache[player]
+
+        if group and group.admin then
+            strong = true
+            flags.grupo = true
+        end
+
+        local function checkAttributes(instance)
+            if not instance or type(instance.GetAttributes) ~= "function" then return end
+
+            local ok, attrs = pcall(instance.GetAttributes, instance)
+            if not ok or type(attrs) ~= "table" then return end
+
+            for key, value in pairs(attrs) do
+                local lower = string.lower(tostring(key))
+
+                if (lower:find("admin", 1, true) or lower:find("staff", 1, true)
+                    or lower:find("owner", 1, true) or lower:find("rank", 1, true)
+                    or lower:find("role", 1, true) or lower:find("cargo", 1, true)
+                    or lower:find("mod", 1, true) or lower:find("creator", 1, true)
+                    or lower:find("dono", 1, true))
+                    and value ~= nil and value ~= false and value ~= 0 and value ~= "" then
+                    strong = true
+                    flags.atributo = true
+                end
+            end
+        end
+
+        checkAttributes(player)
+        checkAttributes(player.Character)
+
+        local function checkContainer(container, isGui)
+            if not container then return end
+
+            local ok, children = pcall(function() return container:GetChildren() end)
+            if not ok or type(children) ~= "table" then return end
+
+            for _, child in ipairs(children) do
+                local kind = admToolClass(child.Name)
+
+                if kind == "strong" then
+                    strong = true
+                    flags.ferramenta = true
+                elseif kind == "medium" then
+                    score = score + 1
+                end
+
+                if isGui then
+                    local lower = string.lower(tostring(child.Name or ""))
+                    if lower:find("admin", 1, true) or lower:find("kohls", 1, true)
+                        or lower:find("adonis", 1, true) or lower:find("spectate", 1, true)
+                        or lower:find("staff", 1, true) or lower:find("espect", 1, true) then
+                        strong = true
+                        flags.ferramenta = true
+                    end
+                end
+            end
+        end
+
+        checkContainer(player:FindFirstChildOfClass("Backpack"), false)
+        checkContainer(player.Character, false)
+        checkContainer(player:FindFirstChild("PlayerGui"), true)
+
+        if not strong and score >= 2 then
+            strong = true
+            flags.ferramenta = true
+        end
+
+        local info = {
+            checkedAt = now,
+            admin = strong,
+            flags = flags
+        }
+
+        admTargets[player] = info
+        return info
+    end
+
+    local function admModelMatches(model, player)
+        if not model or not model.Parent then return false end
+
+        local owner = Players:GetPlayerFromCharacter(model)
+        if owner == player then return false end
+
+        if model.Name == player.Name or model.Name == player.DisplayName then
+            return true
+        end
+
+        if type(model.GetAttributes) == "function" then
+            local ok, attrs = pcall(model.GetAttributes, model)
+            if ok and type(attrs) == "table" then
+                for key, value in pairs(attrs) do
+                    local lower = string.lower(tostring(key))
+
+                    if (lower:find("userid", 1, true) or lower == "player" or lower == "owner"
+                        or lower:find("creator", 1, true))
+                        and (value == player.UserId or tostring(value) == player.Name) then
+                        return true
+                    end
+                end
+            end
+        end
+
+        return false
+    end
+
+    local function admRootOfModel(model)
+        if not model or not model.Parent then return nil end
+
+        local root = model:FindFirstChild("HumanoidRootPart")
+        if root and root:IsA("BasePart") then return root end
+
+        if model:IsA("BasePart") then return model end
+
+        if model.PrimaryPart and model.PrimaryPart:IsA("BasePart") then
+            return model.PrimaryPart
+        end
+
+        return model:FindFirstChildWhichIsA("BasePart")
+    end
+
+    local function admFindGhostBody(player)
+        local candidates = {}
+
+        local ok, children = pcall(function() return Workspace:GetChildren() end)
+        if not ok or type(children) ~= "table" then return nil end
+
+        for _, child in ipairs(children) do
+            if child ~= me.Character and child ~= player.Character then
+                if admModelMatches(child, player) then
+                    candidates[#candidates + 1] = child
+                elseif child:IsA("Folder") or child:IsA("Model") then
+                    local subOK, subs = pcall(function() return child:GetChildren() end)
+                    if subOK and type(subs) == "table" then
+                        for _, sub in ipairs(subs) do
+                            if sub ~= player.Character and admModelMatches(sub, player) then
+                                candidates[#candidates + 1] = sub
+                            end
+                        end
+                    end
+                end
+            end
+        end
+
+        for _, model in ipairs(candidates) do
+            local root = admRootOfModel(model)
+            if root then
+                local humanoid = model:FindFirstChildOfClass("Humanoid")
+                return model, root, humanoid
+            end
+        end
+
+        return nil
+    end
+
+    local function admResolveBody(player, now)
+        local character = player.Character
+
+        if character and character.Parent then
+            local root = character:FindFirstChild("HumanoidRootPart")
+            if not root or not root:IsA("BasePart") then
+                root = admRootOfModel(character)
+            end
+
+            if root then
+                return character, root, false
+            end
+        end
+
+        local cached = admGhostCache[player]
+
+        if cached and cached.root and cached.root.Parent and cached.model and cached.model.Parent
+            and now - (cached.at or 0) < 0.6 then
+            return cached.model, cached.root, true
+        end
+
+        if not cached or now - (cached.at or 0) >= 0.5 then
+            local model, root, humanoid = admFindGhostBody(player)
+
+            admGhostCache[player] = {
+                at = now,
+                model = model,
+                root = root,
+                humanoid = humanoid
+            }
+
+            if model and root then
+                return model, root, true
+            end
+        end
+
+        return nil, nil, false
+    end
+
+    local function admIsInvisible(body)
+        if not body then return false end
+
+        local parts, visible = 0, 0
+
+        local ok, descendants = pcall(function() return body:GetDescendants() end)
+        if not ok or type(descendants) ~= "table" then return false end
+
+        for _, item in ipairs(descendants) do
+            if item:IsA("BasePart") then
+                parts = parts + 1
+                local transparency = item.Transparency or 0
+                local localModifier = 0
+                pcall(function() localModifier = item.LocalTransparencyModifier or 0 end)
+
+                if transparency < 0.92 and localModifier < 0.92 then
+                    visible = visible + 1
+                end
+            end
+        end
+
+        return parts > 0 and visible == 0
+    end
+
+    local function admFlagsLine(flags)
+        local list = {}
+
+        for _, name in ipairs({
+            "conhecido","nome","time","grupo","atributo","ferramenta","oculto"
+        }) do
+            if flags[name] then
+                if name == "conhecido" then list[#list + 1] = "ADMIN CONHECIDO"
+                elseif name == "nome" then list[#list + 1] = "NOME ADMIN"
+                elseif name == "time" then list[#list + 1] = "TIME ADMIN"
+                elseif name == "grupo" then list[#list + 1] = "GRUPO ADMIN"
+                elseif name == "atributo" then list[#list + 1] = "ATRIBUTO ADMIN"
+                elseif name == "ferramenta" then list[#list + 1] = "FERRAMENTA ADMIN"
+                elseif name == "oculto" then list[#list + 1] = "OCULTO" end
+            end
+        end
+
+        return table.concat(list, " | ")
+    end
+
+    local function admEnsureGui()
+        if not admGui or not admGui.Parent then
+            admGui = ui("ScreenGui", {
+                Name = "LKZ_ADM_ESP",
+                ResetOnSpawn = false,
+                IgnoreGuiInset = true,
+                DisplayOrder = 2147483640,
+                ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+                Enabled = true
+            }, localGui)
+        end
+
+        if not admAlertGui or not admAlertGui.Parent then
+            admAlertGui = ui("ScreenGui", {
+                Name = "LKZ_ADM_Alert",
+                ResetOnSpawn = false,
+                IgnoreGuiInset = true,
+                DisplayOrder = 2147483641,
+                ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+                Enabled = true
+            }, localGui)
+        end
+    end
+
+    local function admNewVisual(player)
+        local root = ui("Frame", {
+            Name = "Adm_" .. player.UserId,
+            Size = UDim2.fromScale(1, 1),
+            BackgroundTransparency = 1,
+            Active = false,
+            Visible = false
+        }, admGui)
+
+        local box = ui("Frame", {
+            Name = "Box",
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            Active = false,
+            Visible = false
+        }, root)
+
+        local stroke = ui("UIStroke", {
+            Color = admColor,
+            Thickness = 1.6,
+            Transparency = 0.08,
+            ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+        }, box)
+
+        local badge = ui("Frame", {
+            Name = "Badge",
+            Position = UDim2.fromOffset(0, -20),
+            Size = UDim2.fromOffset(38, 18),
+            BackgroundColor3 = Color3.fromRGB(96, 14, 26),
+            BorderSizePixel = 0,
+            Active = false
+        }, box)
+        ui("UICorner", {CornerRadius = UDim.new(0, 5)}, badge)
+        ui("UIStroke", {Color = admHot, Thickness = 1, Transparency = 0.15}, badge)
+        ui("TextLabel", {
+            Size = UDim2.fromScale(1, 1),
+            BackgroundTransparency = 1,
+            Font = Enum.Font.GothamBlack,
+            TextSize = 10,
+            TextColor3 = Color3.fromRGB(255, 236, 236),
+            Text = "ADM"
+        }, badge)
+
+        local label = ui("TextLabel", {
+            Name = "Label",
+            BackgroundTransparency = 1,
+            Font = Enum.Font.GothamBlack,
+            TextSize = 12,
+            TextColor3 = Color3.fromRGB(255, 244, 244),
+            TextStrokeColor3 = Color3.fromRGB(20, 4, 8),
+            TextStrokeTransparency = 0.25,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            Size = UDim2.fromOffset(280, 16),
+            Active = false,
+            Text = ""
+        }, root)
+
+        local tags = ui("TextLabel", {
+            Name = "Tags",
+            BackgroundTransparency = 1,
+            Font = Enum.Font.GothamBold,
+            TextSize = 10,
+            TextColor3 = Color3.fromRGB(255, 176, 122),
+            TextStrokeColor3 = Color3.fromRGB(20, 4, 8),
+            TextStrokeTransparency = 0.3,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            Size = UDim2.fromOffset(300, 14),
+            Active = false,
+            Text = ""
+        }, root)
+
+        local edge = ui("Frame", {
+            Name = "Edge",
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Size = UDim2.fromOffset(170, 26),
+            BackgroundColor3 = Color3.fromRGB(34, 8, 13),
+            BackgroundTransparency = 0.06,
+            BorderSizePixel = 0,
+            Active = false,
+            Visible = false
+        }, root)
+        ui("UICorner", {CornerRadius = UDim.new(0, 8)}, edge)
+        ui("UIStroke", {Color = admHot, Thickness = 1.2, Transparency = 0.12}, edge)
+        local edgeLabel = ui("TextLabel", {
+            Size = UDim2.fromScale(1, 1),
+            BackgroundTransparency = 1,
+            Font = Enum.Font.GothamBold,
+            TextSize = 10,
+            TextColor3 = Color3.fromRGB(255, 238, 238),
+            Text = "",
+            Active = false
+        }, edge)
+
+        local visual = {
+            root = root,
+            box = box,
+            stroke = stroke,
+            badge = badge,
+            label = label,
+            tags = tags,
+            edge = edge,
+            edgeLabel = edgeLabel,
+            highlight = nil,
+            adornee = nil,
+            lastText = "",
+            lastTags = "",
+            lastEdge = ""
+        }
+
+        admVisuals[player] = visual
+        return visual
+    end
+
+    local function admApplyHighlight(visual, body)
+        if visual.adornee ~= body or not visual.highlight or not visual.highlight.Parent then
+            if visual.highlight then
+                pcall(function() visual.highlight:Destroy() end)
+                visual.highlight = nil
+            end
+
+            if body then
+                local highlight = Instance.new("Highlight")
+                highlight.Name = "LKZ_ADM_Highlight"
+                highlight.Adornee = body
+                highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+                highlight.FillColor = admHot
+                highlight.OutlineColor = admColor
+                highlight.FillTransparency = 0.62
+                highlight.OutlineTransparency = 0.04
+                highlight.Enabled = true
+                highlight.Parent = body
+                visual.highlight = highlight
+                visual.adornee = body
+            else
+                visual.adornee = nil
+            end
+        end
+
+        if visual.highlight and body then
+            if visual.highlight.Adornee ~= body then
+                visual.highlight.Adornee = body
+            end
+        end
+    end
+
+    local function admRemoveVisual(player)
+        local visual = admVisuals[player]
+
+        if visual then
+            if visual.highlight then
+                pcall(function() visual.highlight:Destroy() end)
+            end
+            if visual.root then
+                pcall(function() visual.root:Destroy() end)
+            end
+            admVisuals[player] = nil
+        end
+    end
+
+    local function admEdgePosition(camera, position, size, marginX, marginY)
+        local rel = camera.CFrame:PointToObjectSpace(position)
+        local dx, dy = rel.X, -rel.Y
+
+        if rel.Z > 0 then
+            dx, dy = -dx, -dy
+        end
+
+        local length = math.sqrt(dx*dx + dy*dy)
+        if length < 0.001 then dx, dy, length = 0, 1, 1 end
+        dx, dy = dx / length, dy / length
+
+        local halfW = math.max(10, size.X * 0.5 - marginX)
+        local halfH = math.max(10, size.Y * 0.5 - marginY)
+        local scrollH = math.abs(dy) > 0.001 and halfH / math.abs(dy) or math.huge
+        local scrollW = math.abs(dx) > 0.001 and halfW / math.abs(dx) or math.huge
+        local scale = math.min(scrollW, scrollH)
+
+        return Vector2.new(size.X * 0.5 + dx * scale, size.Y * 0.5 + dy * scale)
+    end
+
+    local function admDrawVisual(player, camera, entry)
+        local visual = admVisuals[player] or admNewVisual(player)
+
+        admApplyHighlight(visual, entry.body)
+
+        local size = camera and camera.ViewportSize
+        if not size or not entry.root or not entry.root.Parent then
+            visual.root.Visible = false
+            return
+        end
+
+        local head = entry.body and entry.body:FindFirstChild("Head")
+        local headPos = entry.root.Position + Vector3.new(0, 2.6, 0)
+
+        if head and head:IsA("BasePart") then
+            headPos = head.Position + Vector3.new(0, head.Size.Y * 0.5 + 0.45, 0)
+        end
+
+        local footPos = entry.root.Position - Vector3.new(0, 2.9, 0)
+        local topPoint = project(camera, headPos)
+        local bottomPoint = project(camera, footPos)
+        local distance = entry.distance or 0
+        local active = entry.observing or entry.near
+        local color = active and admHot or admColor
+
+        visual.stroke.Color = color
+
+        if topPoint and bottomPoint then
+            visual.box.Visible = true
+            visual.edge.Visible = false
+            visual.root.Visible = true
+
+            local height = math.max(30, math.abs(bottomPoint.Y - topPoint.Y))
+            local width = math.max(22, height * 0.5)
+            local centerX = (topPoint.X + bottomPoint.X) * 0.5
+            local centerY = (topPoint.Y + bottomPoint.Y) * 0.5
+            local left = centerX - width * 0.5
+            local top = centerY - height * 0.5
+
+            visual.box.Position = UDim2.fromOffset(left, top)
+            visual.box.Size = UDim2.fromOffset(width, height)
+
+            local title = "ADM " .. player.Name .. "  |  " .. tostring(distance) .. " studs"
+            if visual.lastText ~= title then
+                visual.lastText = title
+                visual.label.Text = title
+            end
+
+            visual.label.Position = UDim2.fromOffset(left, top - 36)
+
+            local tagText = entry.tags or ""
+            if visual.lastTags ~= tagText then
+                visual.lastTags = tagText
+                visual.tags.Text = tagText
+            end
+
+            visual.tags.Position = UDim2.fromOffset(left, top + height + 3)
+            visual.root.Visible = true
+        else
+            visual.box.Visible = false
+            visual.root.Visible = true
+            visual.edge.Visible = true
+
+            local edgePos = admEdgePosition(camera, entry.root.Position, size, 110, 46)
+            visual.edge.Position = UDim2.fromOffset(edgePos.X, edgePos.Y)
+
+            local edgeText = "ADM " .. player.Name .. "  " .. tostring(distance) .. " studs"
+            if visual.lastEdge ~= edgeText then
+                visual.lastEdge = edgeText
+                visual.edgeLabel.Text = edgeText
+            end
+
+            if visual.lastText ~= "" then
+                visual.lastText = ""
+                visual.label.Text = ""
+            end
+            if visual.lastTags ~= "" then
+                visual.lastTags = ""
+                visual.tags.Text = ""
+            end
+        end
+    end
+
+    local function admNewCard(key)
+        local card = ui("Frame", {
+            Name = "LKZ_AdmAlert_" .. tostring(key),
+            AnchorPoint = Vector2.new(1, 0),
+            Position = UDim2.new(1, 380, 0, 16),
+            Size = UDim2.fromOffset(356, 68),
+            BackgroundColor3 = Color3.fromRGB(25, 7, 11),
+            BackgroundTransparency = 0.03,
+            BorderSizePixel = 0,
+            Active = false
+        }, admAlertGui)
+        ui("UICorner", {CornerRadius = UDim.new(0, 10)}, card)
+        ui("UIGradient", {
+            Rotation = 18,
+            Color = ColorSequence.new({
+                ColorSequenceKeypoint.new(0, Color3.fromRGB(70, 9, 20)),
+                ColorSequenceKeypoint.new(0.5, Color3.fromRGB(28, 8, 14)),
+                ColorSequenceKeypoint.new(1, Color3.fromRGB(82, 14, 14))
+            })
+        }, card)
+        local stroke = ui("UIStroke", {
+            Color = Color3.fromRGB(255, 66, 88),
+            Thickness = 1.4,
+            Transparency = 0.08
+        }, card)
+        ui("Frame", {
+            Position = UDim2.fromOffset(0, 9),
+            Size = UDim2.fromOffset(4, 50),
+            BackgroundColor3 = Color3.fromRGB(255, 44, 74),
+            BorderSizePixel = 0
+        }, card)
+
+        local badge = ui("Frame", {
+            Position = UDim2.fromOffset(14, 13),
+            Size = UDim2.fromOffset(42, 42),
+            BackgroundColor3 = Color3.fromRGB(92, 11, 26),
+            BorderSizePixel = 0
+        }, card)
+        ui("UICorner", {CornerRadius = UDim.new(0, 8)}, badge)
+        ui("UIStroke", {Color = Color3.fromRGB(255, 130, 140), Thickness = 1, Transparency = 0.22}, badge)
+        ui("TextLabel", {
+            Size = UDim2.fromScale(1, 1),
+            BackgroundTransparency = 1,
+            Font = Enum.Font.GothamBlack,
+            TextSize = 13,
+            TextColor3 = Color3.fromRGB(255, 240, 240),
+            Text = "ADM"
+        }, badge)
+
+        local title = ui("TextLabel", {
+            Position = UDim2.fromOffset(66, 8),
+            Size = UDim2.new(1, -80, 0, 22),
+            BackgroundTransparency = 1,
+            Font = Enum.Font.GothamBlack,
+            TextSize = 13,
+            TextColor3 = Color3.fromRGB(255, 244, 244),
+            TextXAlignment = Enum.TextXAlignment.Left,
+            TextTruncate = Enum.TextTruncate.AtEnd,
+            Text = ""
+        }, card)
+
+        local sub = ui("TextLabel", {
+            Position = UDim2.fromOffset(66, 31),
+            Size = UDim2.new(1, -80, 0, 15),
+            BackgroundTransparency = 1,
+            Font = Enum.Font.GothamBold,
+            TextSize = 10,
+            TextColor3 = Color3.fromRGB(255, 164, 172),
+            TextXAlignment = Enum.TextXAlignment.Left,
+            TextTruncate = Enum.TextTruncate.AtEnd,
+            Text = ""
+        }, card)
+
+        local foot = ui("TextLabel", {
+            Position = UDim2.fromOffset(66, 46),
+            Size = UDim2.new(1, -80, 0, 14),
+            BackgroundTransparency = 1,
+            Font = Enum.Font.GothamMedium,
+            TextSize = 9,
+            TextColor3 = Color3.fromRGB(212, 196, 202),
+            TextXAlignment = Enum.TextXAlignment.Left,
+            TextTruncate = Enum.TextTruncate.AtEnd,
+            Text = ""
+        }, card)
+
+        return {
+            card = card,
+            stroke = stroke,
+            title = title,
+            sub = sub,
+            foot = foot,
+            slide = false,
+            lastTitle = "",
+            lastSub = "",
+            lastFoot = "",
+            hideAt = nil,
+            priority = 0
+        }
+    end
+
+    local function admToastOffset()
+        local y = 16
+        local ok, rootGui = pcall(function() return OrionLib.Root end)
+
+        if ok and rootGui then
+            for _, child in ipairs(rootGui:GetChildren()) do
+                if child.Name == "LKZ_RubyToast" then
+                    y = y + 62
+                end
+            end
+        end
+
+        return y
+    end
+
+    local function admSetCardText(card, title, sub, foot)
+        if card.lastTitle ~= title then
+            card.lastTitle = title
+            card.title.Text = title
+        end
+
+        if card.lastSub ~= sub then
+            card.lastSub = sub
+            card.sub.Text = sub
+        end
+
+        if card.lastFoot ~= foot then
+            card.lastFoot = foot
+            card.foot.Text = foot
+        end
+    end
+
+    local function admUpdateCards(now)
+        admEnsureGui()
+
+        local list = {}
+        local listed = {}
+
+        for player, info in pairs(admTargets) do
+            if player.Parent ~= Players then
+                admTargets[player] = nil
+            elseif info.snapshot and info.snapshot.alert then
+                local snap = info.snapshot
+                list[#list + 1] = {
+                    key = tostring(player.UserId),
+                    player = player,
+                    name = player.Name,
+                    distance = snap.distance,
+                    observing = snap.observing,
+                    near = snap.near,
+                    flags = snap.flags,
+                    priority = snap.priority
+                }
+                listed[tostring(player.UserId)] = true
+            end
+        end
+
+        if state.admPreviewUntil and os.clock() < state.admPreviewUntil then
+            list[#list + 1] = {
+                key = "preview",
+                name = "007xtreme2011",
+                distance = 80,
+                observing = true,
+                near = true,
+                flags = { "TE OBSERVANDO", "MUITO PERTO", "ADMIN" },
+                priority = 100,
+                preview = true
+            }
+            listed["preview"] = true
+        end
+
+        table.sort(list, function(a, b)
+            if a.priority ~= b.priority then return a.priority > b.priority end
+            return tostring(a.name) < tostring(b.name)
+        end)
+
+        if not state.admAlert then
+            list = {}
+        end
+
+        local activeKeys = {}
+        for index, item in ipairs(list) do
+            activeKeys[item.key] = true
+
+            local card = admCards[item.key]
+            if not card or not card.card.Parent then
+                card = admNewCard(item.key)
+                admCards[item.key] = card
+            end
+
+            card.hideAt = nil
+            card.priority = item.priority
+            card.order = index
+
+            local mainText
+            if item.observing then
+                mainText = "ADM " .. item.name .. " a " .. tostring(math.floor(item.distance + 0.5)) .. " studs esta te observando"
+            elseif item.near then
+                mainText = "ADM " .. item.name .. " a " .. tostring(math.floor(item.distance + 0.5)) .. " studs esta muito perto"
+            else
+                mainText = "ADM " .. item.name .. " a " .. tostring(math.floor(item.distance + 0.5)) .. " studs"
+            end
+
+            local subText = table.concat(item.flags or {}, "  |  ")
+            local footText = item.preview and "Exemplo de aviso | Detector ADM sempre ativo"
+                or "Detector ADM LKZ | observe o marcador no mapa"
+
+            admSetCardText(card, mainText, subText, footText)
+            card.stroke.Color = item.observing and Color3.fromRGB(255, 66, 88)
+                or (item.near and Color3.fromRGB(255, 150, 62) or Color3.fromRGB(255, 200, 120))
+            card.stroke.Thickness = item.observing and 1.8 or 1.3
+        end
+
+        for key, card in pairs(admCards) do
+            if not activeKeys[key] then
+                if not card.hideAt then
+                    card.hideAt = now + 1.0
+                elseif now >= card.hideAt then
+                    if card.card and card.card.Parent then
+                        card.card:Destroy()
+                    end
+                    admCards[key] = nil
+                end
+            end
+        end
+    end
+
+    local function admLayoutCards(now)
+        local baseY = admToastOffset()
+        local ordered = {}
+
+        for key, card in pairs(admCards) do
+            if card.card and card.card.Parent then
+                ordered[#ordered + 1] = { key = key, card = card }
+            end
+        end
+
+        table.sort(ordered, function(a, b)
+            local ao, bo = a.card.order or 99, b.card.order or 99
+            if ao ~= bo then return ao < bo end
+            return tostring(a.key) < tostring(b.key)
+        end)
+
+        local tween = game:GetService("TweenService")
+
+        for index, item in ipairs(ordered) do
+            local card = item.card
+            local targetY = baseY + (index - 1) * 74
+            local leaving = card.hideAt ~= nil
+            local targetX = leaving and 390 or -16
+
+            if not card.shown then
+                card.shown = true
+                card.card.Position = UDim2.new(1, 390, 0, targetY)
+                card.lastX, card.lastY = targetX, targetY
+                pcall(function()
+                    tween:Create(
+                        card.card,
+                        TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+                        { Position = UDim2.new(1, targetX, 0, targetY) }
+                    ):Play()
+                end)
+            elseif card.lastX ~= targetX or card.lastY ~= targetY then
+                local duration = leaving and 0.22 or 0.18
+                local style = leaving and Enum.EasingStyle.Quad or Enum.EasingStyle.Quad
+                local direction = leaving and Enum.EasingDirection.In or Enum.EasingDirection.Out
+                card.lastX, card.lastY = targetX, targetY
+                pcall(function()
+                    tween:Create(
+                        card.card,
+                        TweenInfo.new(duration, style, direction),
+                        { Position = UDim2.new(1, targetX, 0, targetY) }
+                    ):Play()
+                end)
+            end
+        end
+    end
+
+    admStep = function(dt, camera)
+        if destroyed then return end
+        if not camera then camera = Workspace.CurrentCamera end
+        if not camera then return end
+
+        admEnsureGui()
+
+        local now = os.clock()
+        local myCharacter = me.Character
+        local myRoot = myCharacter and myCharacter:FindFirstChild("HumanoidRootPart")
+        if not myRoot or not myRoot:IsA("BasePart") then
+            myRoot = myCharacter and myCharacter:FindFirstChildWhichIsA("BasePart") or nil
+        end
+
+        local myPos = myRoot and myRoot.Position or camera.CFrame.Position
+        local players = Players:GetPlayers()
+        local nearLimit = tonumber(state.admNear) or 80
+
+        for _, player in ipairs(players) do
+            if player ~= me then
+                local info = admComputeAdmin(player, now)
+                local admin = info.admin == true
+                local suspicious = false
+                local flags = info.flags or {}
+                local body, root, ghost = nil, nil, false
+
+                info.snapshot = nil
+
+                if admin then
+                    body, root, ghost = admResolveBody(player, now)
+                else
+                    -- Jogador invisivel/oculto olhando ou voando perto tambem entra como suspeito.
+                    local sus = admSusCache[player]
+
+                    if not sus or now - (sus.at or 0) >= 0.25 then
+                        local ch = player.Character
+                        local r = ch and (ch:FindFirstChild("HumanoidRootPart") or ch:FindFirstChildWhichIsA("BasePart")) or nil
+                        local hum = ch and ch:FindFirstChildOfClass("Humanoid") or nil
+                        local hiddenNow, flyingNow, distNow, lookNow = false, false, nil, false
+
+                        if r and r.Parent then
+                            hiddenNow = admIsInvisible(ch)
+                            distNow = (r.Position - myPos).Magnitude
+
+                            if hiddenNow and distNow <= 420 then
+                                local velocityY = 0
+                                pcall(function() velocityY = math.abs(r.AssemblyLinearVelocity.Y) end)
+                                flyingNow = r.Anchored == true or velocityY > 8
+                                    or (hum ~= nil and hum.FloorMaterial == Enum.Material.Air and velocityY > 2)
+
+                                local toMe = myPos - r.Position
+                                if toMe.Magnitude > 0.5 then
+                                    lookNow = r.CFrame.LookVector:Dot(toMe.Unit) >= 0.72
+                                end
+                            end
+                        end
+
+                        sus = {
+                            at = now,
+                            hidden = hiddenNow,
+                            flying = flyingNow,
+                            observing = lookNow,
+                            distance = distNow
+                        }
+                        admSusCache[player] = sus
+                    end
+
+                    if sus and sus.hidden and (sus.flying or sus.observing)
+                        and sus.distance and sus.distance <= 420 then
+                        local ch = player.Character
+                        local r = ch and (ch:FindFirstChild("HumanoidRootPart") or ch:FindFirstChildWhichIsA("BasePart")) or nil
+
+                        if r then
+                            admin = true
+                            suspicious = true
+                            flags = { oculto = true }
+                            body, root, ghost = ch, r, false
+                        end
+                    end
+                end
+
+                if admin then
+                    local distance, observing, near, hidden, flying, dead = nil, false, false, false, false, false
+
+                    if root and root.Parent then
+                        local position = root.Position
+                        distance = (position - myPos).Magnitude
+
+                        local look = root.CFrame.LookVector
+
+                        if ghost and body and body.PrimaryPart then
+                            look = body.PrimaryPart.CFrame.LookVector
+                        end
+
+                        local toMe = myPos - position
+
+                        if toMe.Magnitude > 0.5 then
+                            local dot = look:Dot(toMe.Unit)
+                            observing = dot >= 0.6 and distance <= 2500
+                        end
+
+                        near = distance <= nearLimit
+                        hidden = admIsInvisible(body)
+
+                        local humanoid = body and body:FindFirstChildOfClass("Humanoid")
+
+                        if humanoid then
+                            if humanoid.Health <= 0 then dead = true end
+
+                            local air = admAir[player] or {}
+                            admAir[player] = air
+
+                            if humanoid.Health > 0 and not dead then
+                                local grounded = humanoid.FloorMaterial ~= Enum.Material.Air
+
+                                if grounded then
+                                    air.since = nil
+                                    air.fly = false
+                                    air.lastY = position.Y
+                                else
+                                    air.since = air.since or now
+                                    local anchored = root.Anchored == true
+                                    local velocityY = 0
+                                    pcall(function() velocityY = math.abs(root.AssemblyLinearVelocity.Y) end)
+                                    local moved = air.lastY == nil or math.abs(position.Y - air.lastY) > 0.12
+
+                                    if now - air.since >= 1.0 and (anchored or velocityY > 4 or moved) then
+                                        air.fly = true
+                                    end
+
+                                    air.lastY = position.Y
+                                end
+                            else
+                                air.since = nil
+                                air.fly = false
+                            end
+
+                            flying = air.fly == true
+                        else
+                            dead = true
+                            flying = root.Anchored == true or ghost
+                        end
+
+                        if ghost then
+                            flying = true
+                        end
+                    else
+                        hidden = true
+                    end
+
+                    local tagList = {}
+
+                    if observing then tagList[#tagList + 1] = "TE OBSERVANDO" end
+                    if distance and distance <= 25 then
+                        tagList[#tagList + 1] = "MUITO PERTO"
+                    elseif near then
+                        tagList[#tagList + 1] = "PERTO"
+                    end
+                    if hidden then tagList[#tagList + 1] = "INVISIVEL" end
+                    if flying then tagList[#tagList + 1] = "VOANDO" end
+                    if dead then tagList[#tagList + 1] = "MORTO" end
+                    if ghost then tagList[#tagList + 1] = "SEM CORPO" end
+
+                    local adminFlags = admFlagsLine(flags)
+                    if adminFlags ~= "" then tagList[#tagList + 1] = adminFlags end
+
+                    if root and root.Parent then
+                        admDrawVisual(player, camera, {
+                            player = player,
+                            body = body,
+                            root = root,
+                            distance = distance,
+                            observing = observing,
+                            near = near or (distance ~= nil and distance <= 25),
+                            hidden = hidden,
+                            flying = flying,
+                            dead = dead,
+                            ghost = ghost,
+                            tags = table.concat(tagList, "  |  "),
+                            flags = tagList,
+                            admin = not suspicious,
+                            suspicious = suspicious
+                        })
+                    else
+                        admRemoveVisual(player)
+                    end
+
+                    if root and root.Parent and not suspicious
+                        and (observing or (distance and distance <= nearLimit) or (distance and distance <= 25)) then
+                        local priority = (observing and 2 or 0) + ((distance and distance <= 25) and 1 or 0)
+                        if hidden then priority = priority + 0.5 end
+                        if flying then priority = priority + 0.25 end
+
+                        info.snapshot = {
+                            alert = true,
+                            distance = distance or 0,
+                            observing = observing,
+                            near = near or (distance ~= nil and distance <= 25),
+                            flags = tagList,
+                            priority = priority
+                        }
+                    end
+                else
+                    info.snapshot = nil
+                    if admVisuals[player] then
+                        admRemoveVisual(player)
+                    end
+                    admGhostCache[player] = nil
+                    admAir[player] = nil
+                end
+            end
+        end
+
+        -- Remove visuals/caches de jogadores que sairam.
+        for player in pairs(admVisuals) do
+            if player.Parent ~= Players then
+                admRemoveVisual(player)
+            end
+        end
+
+        for player in pairs(admSusCache) do
+            if player.Parent ~= Players then
+                admSusCache[player] = nil
+                admAir[player] = nil
+                admGhostCache[player] = nil
+            end
+        end
+
+        if now - admLastCardsAt >= 0.12 then
+            admLastCardsAt = now
+            admUpdateCards(now)
+            admLayoutCards(now)
+        end
+    end
+
+    controller.StopAdm = function()
+        for player in pairs(admVisuals) do
+            admRemoveVisual(player)
+        end
+
+        for _, card in pairs(admCards) do
+            if card.card then
+                pcall(function() card.card:Destroy() end)
+            end
+        end
+
+        admCards = {}
+
+        if admGui then
+            pcall(function() admGui:Destroy() end)
+            admGui = nil
+        end
+
+        if admAlertGui then
+            pcall(function() admAlertGui:Destroy() end)
+            admAlertGui = nil
+        end
+    end
+end
+
 local function notify(message)
     OrionLib:MakeNotification({
         Name = "Orion PC",
@@ -7231,6 +8502,29 @@ function controller.Destroy()
         pcall(controller.StopAmmo)
     end
 
+    if controller.StopTpAll then
+        pcall(controller.StopTpAll)
+    end
+
+    if controller.StopAdm then
+        pcall(controller.StopAdm)
+    end
+
+    -- Depois de encerrar o painel, garante que o ponteiro continue visivel.
+    task.spawn(function()
+        for _ = 1, 15 do
+            pcall(function()
+                if UIS.MouseBehavior ~= Enum.MouseBehavior.Default then
+                    UIS.MouseBehavior = Enum.MouseBehavior.Default
+                end
+                if not UIS.MouseIconEnabled then
+                    UIS.MouseIconEnabled = true
+                end
+            end)
+            task.wait(0.1)
+        end
+    end)
+
     lightControl.stop()
 
     if aimBound then
@@ -7441,6 +8735,40 @@ local function startPanel()
         Callback = function(v)
             state.lineThickness = v
             pcall(refreshLayoutPreview)
+        end
+    })
+
+    ESP:AddSection({Name = "ESP | ADM (SEMPRE ATIVO)"})
+
+    ESP:AddParagraph(
+        "Detector de ADM",
+        "Sempre ativo, mesmo com o ESP normal desligado. Procura administradores pelo nome, time, grupo, atributos, ferramentas e telas de admin (Admin, Kohl's, Adonis, HD Admin, Basic Admin, Spectate, Vanish, Noclip etc.). O marcador e o Highlight continuam aparecendo mesmo se o ADM estiver invisivel, voando, morto, com o corpo trocado ou em modo ghost. Quando um ADM entra no seu raio ou vira a direcao para voce, aparece um aviso no canto direito superior: ADM Nome a X studs esta te observando."
+    )
+
+    ESP:AddSlider({
+        Name = "Distancia de alerta de ADM",
+        Min = 20,
+        Max = 500,
+        Default = 80,
+        Increment = 5,
+        ValueName = "studs",
+        Callback = function(v)
+            state.admNear = v
+        end
+    })
+
+    ESP:AddToggle({
+        Name = "Aviso visual de ADM",
+        Default = true,
+        Callback = function(v)
+            state.admAlert = v
+        end
+    })
+
+    ESP:AddButton({
+        Name = "Testar aviso de ADM",
+        Callback = function()
+            state.admPreviewUntil = os.clock() + 5
         end
     })
 
@@ -7893,6 +9221,10 @@ local function startPanel()
     end
 
     local function tpTeleport(target)
+        if controller.StopTpAll then
+            pcall(controller.StopTpAll)
+        end
+
         local destination, info, root, humanoid = tpDestinationFor(target)
 
         if not destination then
@@ -8112,6 +9444,427 @@ local function startPanel()
         Default = true,
         Callback = function(v)
             tpBurst.anchored = v
+        end
+    })
+
+    -- ============================================================
+    -- TP ALL: teleporta para jogadores e NPCs, um por vez.
+    -- Fica colado no alvo atual ate ele morrer, sumir ou ser pulado;
+    -- depois passa automaticamente para o proximo e recomeca o ciclo.
+    -- ============================================================
+    local tpAllState = {
+        enabled = false,
+        players = true,
+        npcs = true,
+        offset = 4,
+        interval = 120,
+        switchDelay = 300
+    }
+    local tpAllToken = 0
+    local tpAllSkipSerial = 0
+    local tpAllVisited = {}
+    local tpAllCycle = 0
+    local _tpAllCurrent = nil
+    local tpAllToggle = nil
+
+    local function tpAllResolve(entry)
+        if not entry then return nil end
+
+        if entry.kind == "player" then
+            local player = entry.player
+            if not player or player == me or player.Parent ~= Players then return nil end
+
+            local character = player.Character
+            local root = character and (character:FindFirstChild("HumanoidRootPart") or character:FindFirstChildWhichIsA("BasePart"))
+            local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+
+            if not root or not root:IsA("BasePart") or not root.Parent then return nil end
+            if humanoid and humanoid.Health <= 0 then return nil end
+            if root.Position.Y < -600 then return nil end
+
+            return root, character, humanoid
+        end
+
+        local model = entry.model
+        if not model or not model.Parent or not model:IsDescendantOf(Workspace) then return nil end
+
+        local root = model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart")
+        local humanoid = model:FindFirstChildOfClass("Humanoid")
+
+        if not root or not root:IsA("BasePart") then return nil end
+        if humanoid and humanoid.Health <= 0 then return nil end
+        if root.Position.Y < -600 then return nil end
+
+        return root, model, humanoid
+    end
+
+    local function tpAllDestination(targetRoot, ownCharacter, targetBody)
+        local offset = math.clamp(tonumber(tpAllState.offset) or 4, 2, 20)
+        local base = targetRoot.Position
+        local look = targetRoot.CFrame.LookVector
+        local flat = Vector3.new(look.X, 0, look.Z)
+
+        if flat.Magnitude < 0.001 then flat = Vector3.new(0, 0, -1) end
+        flat = flat.Unit
+
+        local right = targetRoot.CFrame.RightVector
+        local flatRight = Vector3.new(right.X, 0, right.Z)
+
+        if flatRight.Magnitude < 0.001 then flatRight = Vector3.new(1, 0, 0) end
+        flatRight = flatRight.Unit
+
+        local params = RaycastParams.new()
+        params.FilterType = Enum.RaycastFilterType.Exclude
+        params.RespectCanCollide = true
+
+        local ignore = {}
+        if ownCharacter then ignore[#ignore + 1] = ownCharacter end
+        if targetBody then ignore[#ignore + 1] = targetBody end
+        params.FilterDescendantsInstances = ignore
+
+        local candidates = {
+            base - flat * offset,
+            base + flat * offset,
+            base + flatRight * offset,
+            base - flatRight * offset,
+            base + Vector3.new(0, offset + 3, 0),
+            base + Vector3.new(0, 3, 0)
+        }
+        local fallback = base - flat * offset
+
+        for _, position in ipairs(candidates) do
+            local delta = position - base
+
+            if delta.Magnitude < 0.1 then
+                return CFrame.lookAt(fallback, base)
+            end
+
+            if not Workspace:Raycast(base, delta, params) then
+                return CFrame.lookAt(position, Vector3.new(base.X, position.Y, base.Z) + flat * 0.01)
+            end
+        end
+
+        return CFrame.lookAt(fallback, base)
+    end
+
+    local function tpAllBuildTargets()
+        local list, seen = {}, {}
+
+        if tpAllState.players then
+            for _, player in ipairs(Players:GetPlayers()) do
+                if player ~= me then
+                    local key = "p:" .. tostring(player.UserId)
+                    if not seen[key] then
+                        seen[key] = true
+                        list[#list + 1] = {
+                            kind = "player",
+                            player = player,
+                            key = key,
+                            label = player.Name
+                        }
+                    end
+                end
+            end
+        end
+
+        if tpAllState.npcs then
+            local scanned = 0
+
+            local function addModel(model)
+                if not model or seen[model] then return end
+                if model == me.Character or Players:GetPlayerFromCharacter(model) then return end
+
+                local name = tostring(model.Name or "")
+                if name == "LKZ_GhostAvatar" or name:find("LKZ_", 1, true) then return end
+                if not model:IsDescendantOf(Workspace) then return end
+
+                local humanoid = model:FindFirstChildOfClass("Humanoid")
+                if not humanoid then return end
+
+                local root = model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart")
+                if not root or not root:IsA("BasePart") then return end
+
+                seen[model] = true
+                list[#list + 1] = {
+                    kind = "npc",
+                    model = model,
+                    key = model,
+                    label = name ~= "" and name or "NPC"
+                }
+            end
+
+            local ok, top = pcall(function() return Workspace:GetChildren() end)
+
+            if ok and type(top) == "table" then
+                local folders, subFolders = {}, {}
+
+                for _, child in ipairs(top) do
+                    if child:IsA("Model") then
+                        addModel(child)
+                    elseif child:IsA("Folder") then
+                        folders[#folders + 1] = child
+                    end
+                end
+
+                for _, folder in ipairs(folders) do
+                    if scanned > 5000 then break end
+
+                    local ok2, subs = pcall(function() return folder:GetChildren() end)
+                    if ok2 and type(subs) == "table" then
+                        for _, sub in ipairs(subs) do
+                            scanned = scanned + 1
+                            if sub:IsA("Model") then
+                                addModel(sub)
+                            elseif sub:IsA("Folder") then
+                                subFolders[#subFolders + 1] = sub
+                            end
+                        end
+                    end
+                end
+
+                for _, folder in ipairs(subFolders) do
+                    if scanned > 8000 then break end
+
+                    local ok3, subs = pcall(function() return folder:GetChildren() end)
+                    if ok3 and type(subs) == "table" then
+                        for _, sub in ipairs(subs) do
+                            scanned = scanned + 1
+                            if sub:IsA("Model") then addModel(sub) end
+                        end
+                    end
+                end
+            end
+        end
+
+        local ownCharacter = me.Character
+        local ownRoot = ownCharacter and (ownCharacter:FindFirstChild("HumanoidRootPart") or ownCharacter:FindFirstChildWhichIsA("BasePart"))
+
+        if ownRoot then
+            local origin = ownRoot.Position
+
+            table.sort(list, function(a, b)
+                local rootA = tpAllResolve(a)
+                local rootB = tpAllResolve(b)
+                local distA = rootA and (rootA.Position - origin).Magnitude or math.huge
+                local distB = rootB and (rootB.Position - origin).Magnitude or math.huge
+
+                if distA ~= distB then return distA < distB end
+                return tostring(a.label) < tostring(b.label)
+            end)
+        end
+
+        return list
+    end
+
+    local function tpAllStop(syncToggle)
+        tpAllState.enabled = false
+        tpAllToken = tpAllToken + 1
+        _tpAllCurrent = nil
+
+        if syncToggle and tpAllToggle then
+            task.defer(function()
+                if tpAllToggle and tpAllState.enabled == false then
+                    pcall(function() tpAllToggle:Set(false) end)
+                end
+            end)
+        end
+    end
+
+    local function tpAllApply(ownCharacter, ownRoot, destination)
+        if not ownRoot or not ownRoot.Parent then return end
+
+        pcall(function()
+            ownRoot.CFrame = destination
+            ownRoot.AssemblyLinearVelocity = Vector3.zero
+            ownRoot.AssemblyAngularVelocity = Vector3.zero
+        end)
+
+        if ownCharacter then
+            pcall(function() ownCharacter:PivotTo(destination) end)
+        end
+    end
+
+    local function tpAllRun(token)
+        while not destroyed and tpAllState.enabled and tpAllToken == token do
+            local ownCharacter, ownRoot, ownHumanoid = tpOwnParts()
+
+            if not ownCharacter or not ownRoot or not ownHumanoid or ownHumanoid.Health <= 0
+                or ownRoot.Parent == nil or ownHumanoid.SeatPart then
+                task.wait(0.4)
+            else
+                local targets = tpAllBuildTargets()
+                local nextEntry = nil
+
+                if #targets == 0 then
+                    tpAllVisited = {}
+                    task.wait(0.5)
+                else
+                    for _, entry in ipairs(targets) do
+                        if not tpAllVisited[entry.key] then
+                            nextEntry = entry
+                            break
+                        end
+                    end
+
+                    if not nextEntry then
+                        tpAllVisited = {}
+                        tpAllCycle = tpAllCycle + 1
+                        nextEntry = targets[1]
+                    end
+
+                    if nextEntry then
+                        tpAllVisited[nextEntry.key] = true
+                        _tpAllCurrent = nextEntry
+                        local skipAtStart = tpAllSkipSerial
+                        local announced = false
+
+                        while not destroyed and tpAllState.enabled and tpAllToken == token do
+                            local myChar, myRoot, myHum = tpOwnParts()
+
+                            if not myChar or not myRoot or not myHum or myHum.Health <= 0 or myRoot.Parent == nil then
+                                break
+                            end
+
+                            if tpAllSkipSerial ~= skipAtStart then
+                                break
+                            end
+
+                            local targetRoot, targetBody, targetHumanoid = tpAllResolve(nextEntry)
+
+                            if not targetRoot or not targetRoot.Parent then
+                                break
+                            end
+
+                            if targetHumanoid and targetHumanoid.Health <= 0 then
+                                break
+                            end
+
+                            local destination = tpAllDestination(targetRoot, myChar, targetBody)
+                            tpAllApply(myChar, myRoot, destination)
+
+                            if not announced then
+                                announced = true
+
+                                local distance = math.floor((targetRoot.Position - myRoot.Position).Magnitude + 0.5)
+                                local kind = nextEntry.kind == "player" and "jogador" or "NPC"
+
+                                if ready then
+                                    notify("TP All: seguindo " .. kind .. " " .. nextEntry.label .. " (" .. tostring(distance) .. " studs).")
+                                end
+                            end
+
+                            task.wait(math.clamp((tonumber(tpAllState.interval) or 120) / 1000, 0.03, 1))
+                        end
+
+                        _tpAllCurrent = nil
+                        task.wait(math.clamp((tonumber(tpAllState.switchDelay) or 300) / 1000, 0.05, 2))
+                    end
+                end
+            end
+        end
+    end
+
+    local function tpAllSetEnabled(enabled)
+        enabled = enabled == true
+
+        if enabled then
+            if tpAllState.enabled then return end
+            tpAllState.enabled = true
+            tpAllVisited = {}
+            tpAllCycle = 0
+            tpAllToken = tpAllToken + 1
+
+            local token = tpAllToken
+            tpCancelBurst()
+            task.spawn(function()
+                local ok, err = pcall(tpAllRun, token)
+                if not ok then issue("tpall", err) end
+
+                if tpAllState.enabled and tpAllToken == token then
+                    tpAllState.enabled = false
+                end
+            end)
+
+            notify("TP All ativado: seguindo jogadores e NPCs. Troca sozinho quando o alvo morre ou some.")
+        else
+            tpAllStop(false)
+            notify("TP All desativado.")
+        end
+    end
+
+    local function tpAllSkip()
+        if not tpAllState.enabled then
+            notify("Ative o TP All primeiro para pular de alvo.")
+            return
+        end
+
+        tpAllSkipSerial = tpAllSkipSerial + 1
+        notify("TP All: pulando para o proximo alvo.")
+    end
+
+    controller.StopTpAll = function()
+        tpAllStop(true)
+    end
+
+    ManualTP:AddSection({Name = "TP ALL | JOGADORES + NPCs"})
+
+    ManualTP:AddParagraph(
+        "Como funciona",
+        "Ao ativar, o painel escolhe um alvo por vez entre jogadores e NPCs (modelos com Humanoid no mapa) e fica teleportando junto com ele. Quando o alvo morre, desaparece ou e derrubado, o TP All troca automaticamente para o proximo mais proximo. Depois de passar por todos, recomeca o ciclo. Use Proximo alvo para pular na hora ou desligue o toggle para parar."
+    )
+
+    tpAllToggle = ManualTP:AddToggle({
+        Name = "TP All (jogadores e NPCs)",
+        Default = false,
+        Callback = function(v)
+            tpAllSetEnabled(v)
+        end
+    })
+
+    ManualTP:AddSlider({
+        Name = "Intervalo do TP All",
+        Min = 30,
+        Max = 1000,
+        Default = 120,
+        Increment = 10,
+        ValueName = "ms",
+        Callback = function(v)
+            tpAllState.interval = v
+        end
+    })
+
+    ManualTP:AddSlider({
+        Name = "Distancia do TP All",
+        Min = 2,
+        Max = 15,
+        Default = 4,
+        Increment = 1,
+        ValueName = "studs",
+        Callback = function(v)
+            tpAllState.offset = v
+        end
+    })
+
+    ManualTP:AddToggle({
+        Name = "TP All em jogadores",
+        Default = true,
+        Callback = function(v)
+            tpAllState.players = v
+        end
+    })
+
+    ManualTP:AddToggle({
+        Name = "TP All em NPCs",
+        Default = true,
+        Callback = function(v)
+            tpAllState.npcs = v
+        end
+    })
+
+    ManualTP:AddButton({
+        Name = "Proximo alvo do TP All",
+        Callback = function()
+            tpAllSkip()
         end
     })
 
@@ -9606,7 +11359,6 @@ local function startPanel()
         end
 
         local function wrapper(self, ...)
-            local args = table.pack(...)
             local method = nil
 
             if ammoGetNamecallMethod then
@@ -9614,10 +11366,11 @@ local function startPanel()
                 if ok then method = value end
             end
 
-            local newArgs = nil
-
-            if ammoHookActive and ammoAlive and not ammoInsideHook
+            if ammoHookActive and ammoAlive and not ammoInsideHook and ammoOldNamecall
                 and (method == "FireServer" or method == "InvokeServer") then
+                local args = table.pack(...)
+                local newArgs = nil
+
                 ammoInsideHook = true
                 local ok, result = pcall(ammoOnOutgoing, self, method, args)
                 ammoInsideHook = false
@@ -9625,14 +11378,14 @@ local function startPanel()
                 if ok and type(result) == "table" then
                     newArgs = result
                 end
+
+                if newArgs then
+                    return ammoOldNamecall(self, table.unpack(newArgs, 1, newArgs.n or #newArgs))
+                end
             end
 
             if not ammoOldNamecall then
                 return nil
-            end
-
-            if newArgs then
-                return ammoOldNamecall(self, table.unpack(newArgs, 1, newArgs.n or #newArgs))
             end
 
             return ammoOldNamecall(self, ...)
@@ -9752,6 +11505,13 @@ local function startPanel()
         end
 
         if UIS:GetFocusedTextBox() then return false end
+
+        -- Nao simula teclas enquanto o painel esta aberto para nao atrapalhar os controles.
+        local okPanel, panelRoot = pcall(function() return OrionLib.Root end)
+        if okPanel and panelRoot then
+            local shell = panelRoot:FindFirstChild("Shell")
+            if shell and shell.Visible then return false end
+        end
 
         local okMenu, menuOpen = pcall(function() return GuiService.MenuIsOpen end)
         if okMenu and menuOpen then return false end
@@ -10079,6 +11839,10 @@ local function startPanel()
             local ok, err = pcall(updateESP,camera,dt)
             if not ok then issue("ESP",err) end
         end
+
+        -- Detector ADM sempre ativo: nao depende do ESP normal estar ligado.
+        local admOK, admErr = pcall(admStep, dt, camera)
+        if not admOK then issue("ADM", admErr) end
 
         if circle or (state.aim and state.showFOV) then
             local ok, err = pcall(renderCircle,camera)
