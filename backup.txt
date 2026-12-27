@@ -3,7 +3,7 @@
 -- Opcional para pastas isoladas: cole o JSON de Aparencia > Exportar perfil
 -- entre os delimitadores abaixo. Usado somente onde ainda nao existe perfil da conta.
 -- Versao desta compilacao: mantenha este numero igual ao version.txt em cada publicacao.
-local LKZ_BUILD_VERSION = "1.0.20"
+local LKZ_BUILD_VERSION = "1.0.21"
 local portableProfile = [====[
 {"count":60,"revision":46,"schema":2,"values":{"ESP:Transparencia do preenchimento":45,"ESP:bind:Atalho: ESP Skeleton":"None","ESP:RGB nos elementos ESP":true,"ESP:bind:Atalho: Ativar ESP RGB":"None","ESP:ESP Distancia":false,"Aimbot:Forca da mira":50,"Ataque TP:Duracao do clique direito":1,"ESP:bind:Atalho: ESP Distancia":"None","Aparencia:bind:Atalho: Animação de abertura":"None","Aparencia:Cursor LKZ habilitado V2":true,"ESP:bind:Atalho: ESP Name":"None","Ataque TP:Distancia do alvo":4,"Iluminação:Intensidade do brilho":40,"Iluminação:bind:Atalho: Brilho extra":"None","ESP:Velocidade RGB":12,"Aparencia:Animação de abertura":true,"Ataque TP:Ignorar aliados no TP":true,"Aparencia:bind:Atalho: Animacao do fundo":"None","Ataque TP:bind:Atalho: Ignorar aliados no TP":"None","ESP:ESP Skeleton":true,"ESP:bind:Atalho: ESP Vida":"None","Aparencia:Poeira no fundo":true,"ESP:ESP Line":false,"Aimbot:Mostrar circulo FOV":false,"Aparencia:Velocidade da animacao":100,"Aimbot:Ativar Aimbot":true,"Iluminação:bind:Atalho: Sempre de dia":"None","Aimbot:bind:Segurar para mirar":"MouseButton2","Aimbot:bind:Atalho: Identificar aliado e inimigo":"None","ESP:Opacidade geral do ESP":100,"TP Jogadores:Distancia atras do jogador":5,"Ataque TP:Ativar ataque TP":false,"ESP:Ativar ESP RGB":true,"ESP:bind:Atalho: Ignorar aliados no ESP":"None","Aparencia:Escala do painel":100,"Aparencia:Usar mouse personalizado LKZ":true,"Iluminação:Brilho extra":false,"ESP:Espessura das linhas ESP":1,"Aimbot:Team check":true,"Aparencia:bind:Mostrar / ocultar janela":"Insert","Aimbot:bind:Atalho: Ativar Aimbot":"None","Ataque TP:Intervalo entre tentativas":600,"Aimbot:Distancia maxima":0,"Aparencia:Animacao do fundo":true,"Aparencia:bind:Atalho: Poeira no fundo":"None","Aparencia:Quantidade de particulas":24,"Aimbot:bind:Atalho: Mostrar circulo FOV":"None","ESP:ESP Name":true,"ESP:Identificar aliado e inimigo":true,"Aimbot:Raio do FOV":150,"Ataque TP:bind:Atalho: Ativar ataque TP":"None","Iluminação:Sempre de dia":false,"ESP:bind:Atalho: RGB nos elementos ESP":"None","ESP:Ignorar aliados no ESP":false,"Aparencia:bind:Atalho: Usar mouse personalizado LKZ":"None","Aimbot:bind:Atalho: Team check":"None","Aparencia:Tamanho do cursor LKZ V2":30,"ESP:bind:Atalho: ESP Line":"None","Aparencia:Tamanho do mouse LKZ":30,"ESP:ESP Vida":false}}
 ]====]
@@ -7227,6 +7227,10 @@ function controller.Destroy()
         pcall(controller.StopGhost, "destroy")
     end
 
+    if controller.StopAmmo then
+        pcall(controller.StopAmmo)
+    end
+
     lightControl.stop()
 
     if aimBound then
@@ -8605,6 +8609,1392 @@ local function startPanel()
         ValueName = "studs/s",
         Callback = function(v)
             ghostState.speed = v
+        end
+    })
+
+    -- ============================================================
+    -- ABA OUTROS | MUNICAO INFINITA
+    -- ============================================================
+    local ammoState = {
+        enabled = false,
+        keepFull = true,
+        infiniteReserve = true,
+        autoReload = true,
+        simulateKey = true,
+        rewriteArgs = true,
+        reloadInterval = 0.5
+    }
+    local ammoAlive = true
+    local ammoRegistry = {}
+    local ammoRegistryMap = {}
+    local ammoRemotes = {}
+    local ammoRemoteList = {}
+    local ammoRemoteCacheAt = -100
+    local ammoNextScanAt = 0
+    local ammoLastReloadAt = 0
+    local ammoLastReloadIntent = -10
+    local ammoLastShotAt = 0
+    local ammoLastSimKeyAt = 0
+    local ammoLastLog = {}
+    local ammoInsideHook = false
+    local ammoAutoCalling = false
+    local ammoHookInstalled = false
+    local ammoHookActive = false
+    local ammoFireButtonHits = { MouseButton1 = 0, MouseButton2 = 0 }
+    local ammoDetectedFireButton = nil
+    local ammoScanSummary = { fields = 0, clips = 0, reserves = 0, reloads = 0, fires = 0, tools = 0 }
+
+    local ammoNoise, ammoWeakTokens, ammoReserveTokens, ammoMaxTokens = {}, {}, {}, {}
+
+    for _, word in ipairs({
+        "time","timer","delay","duration","speed","cooldown","rate","sound","som","anim","anims",
+        "animation","animations","icon","icone","color","colour","damage","dano","recoil",
+        "spread","range","dist","distance","angle","angulo","fov","offset","power","force",
+        "gravity","gravidade","height","altura","velocity","velocidade","penetration","pierce",
+        "lifetime","interval","intervalo","key","keybind","keycode","tecla","id","type","tipo",
+        "name","nome","text","texto","label","rotulo","mode","modo","visible","visivel",
+        "enabled","auto","cost","price","preco","buy","purchase","shop","loja","robux",
+        "gamepass","pass","ui","hud","gui","display","effect","effects","efeito","particle",
+        "particles","trail","beam","muzzle","marker","model","prefab","asset","reloading",
+        "update","view","visual","state","status","ping","size","tamanho","temporizador",
+        "tempo","countdown","infinite","infinito","unlimited","ilimitado"
+    }) do ammoNoise[word] = true end
+
+    -- "size"/"tamanho" e aceito apenas em campos de pente (ex.: ClipSize, MagSize).
+    ammoNoise.size, ammoNoise.tamanho = nil, nil
+
+    for _, word in ipairs({
+        "clip","clipe","mag","round","rounds","shot","shots","charge","carga","charges",
+        "bala","balas","tiro","tiros","disparo","disparos","reserve","reserva","spare",
+        "extra","backup","estoque","sobra","total","pool","pouch","bolso","projeteis",
+        "projetil","projectile","projectiles","pellets","cartucho","cartuchos"
+    }) do ammoWeakTokens[word] = true end
+
+    for _, word in ipairs({"reserve","reserva","spare","extra","backup","estoque","sobra","total","pool","pouch","bolso"}) do
+        ammoReserveTokens[word] = true
+    end
+
+    for _, word in ipairs({"max","maximum","maximo","maxima","capacity","capacidade","cap","limit","limite","size","tamanho"}) do
+        ammoMaxTokens[word] = true
+    end
+
+    local function ammoTokens(name)
+        local s = tostring(name or "")
+        s = s:gsub("(%l)(%u)", "%1_%2")
+        s = s:gsub("[^%w]+", "_")
+
+        local tokens = {}
+
+        for word in s:gmatch("[%w]+") do
+            tokens[#tokens + 1] = word:lower()
+        end
+
+        return tokens
+    end
+
+    local function ammoWordSet(tokens)
+        local set = {}
+
+        for _, word in ipairs(tokens) do
+            set[word] = true
+        end
+
+        return set
+    end
+
+    local function ammoFieldRole(name)
+        local low = tostring(name or ""):lower()
+        local plain = low:gsub("[^%w]", "")
+        local tokens = ammoTokens(name)
+        local words = ammoWordSet(tokens)
+
+        if (words.size or words.tamanho)
+            and not (words.mag or words.magazine or words.clip or words.clipe
+                or words.ammo or words.muni or words.pente or words.cartucho) then
+            return nil
+        end
+
+        for word in pairs(ammoNoise) do
+            if words[word] then return nil end
+        end
+
+        local recognized = plain:find("ammo", 1, true)
+            or plain:find("muni", 1, true)
+            or plain:find("munic", 1, true)
+            or plain:find("bullet", 1, true)
+            or plain:find("cartuch", 1, true)
+            or plain:find("pente", 1, true)
+            or plain:find("clip", 1, true)
+            or plain:find("clipe", 1, true)
+            or plain:find("magazine", 1, true)
+            or plain:find("dispar", 1, true)
+
+        if not recognized then
+            for word in pairs(ammoWeakTokens) do
+                if words[word] then
+                    recognized = true
+                    break
+                end
+            end
+        end
+
+        if not recognized then return nil end
+
+        for word in pairs(ammoMaxTokens) do
+            if words[word] then return "max" end
+        end
+
+        for word in pairs(ammoReserveTokens) do
+            if words[word] then return "reserve" end
+        end
+
+        return "clip"
+    end
+
+    local function ammoParseNumber(raw)
+        if type(raw) == "number" then
+            local n = raw :: number
+            if n == n and math.abs(n) < 1e12 then return n end
+            return nil
+        end
+
+        if type(raw) ~= "string" then return nil end
+
+        local a, sep, b = raw:match("^%s*([%-]?%d+%.?%d*)%s*([/:])%s*([%-]?%d+%.?%d*)")
+
+        if a and b then
+            local n, m = tonumber(a), tonumber(b)
+
+            if n then return n, m, sep end
+
+            return nil
+        end
+
+        local n = tonumber(raw:match("^%s*([%-]?%d+%.?%d*)"))
+
+        if n then return n end
+
+        return nil
+    end
+
+    local function ammoReadRaw(entry)
+        local inst = entry.inst
+        if not inst or not inst.Parent then return nil end
+
+        if entry.kind == "value" then
+            local ok, value = pcall(function() return inst.Value end)
+            if ok then return value end
+        else
+            local ok, value = pcall(function() return inst:GetAttribute(entry.attr) end)
+            if ok then return value end
+        end
+
+        return nil
+    end
+
+    local function ammoAddEntry(temp, container, inst, kind, attr)
+        local name = kind == "attribute" and attr or inst.Name
+        local role = ammoFieldRole(name)
+
+        if not role then return end
+
+        local effective = container
+
+        if inst:IsA("Tool") then
+            effective = inst
+        else
+            local node = inst.Parent
+
+            while node and node ~= game do
+                if node:IsA("Tool") then
+                    effective = node
+                    break
+                end
+
+                if node == container then break end
+                node = node.Parent
+            end
+        end
+
+        local key = kind == "attribute"
+            and (tostring(inst) .. "|attr|" .. tostring(attr))
+            or tostring(inst)
+
+        if temp[key] then return end
+
+        local old = ammoRegistryMap[key]
+        local entry = old or {}
+
+        entry.key = key
+        entry.kind = kind
+        entry.inst = inst
+        entry.attr = attr
+        entry.name = name
+        entry.role = role
+        entry.container = effective
+        entry.best = old and old.best or 0
+        entry.prev = old and old.prev or nil
+        entry.pairCap = old and old.pairCap or nil
+        entry.pairSep = old and old.pairSep or nil
+        entry.wroteValue = old and old.wroteValue or nil
+        entry.cur = old and old.cur or nil
+        entry.numType = old and old.numType or nil
+
+        temp[key] = entry
+    end
+
+    local function ammoScanAttributes(temp, container, inst)
+        local ok, attrs = pcall(function() return inst:GetAttributes() end)
+
+        if ok and type(attrs) == "table" then
+            for attrName in pairs(attrs) do
+                ammoAddEntry(temp, container, inst, "attribute", attrName)
+            end
+        end
+    end
+
+    local function ammoScanTree(temp, container, root)
+        if not root or not root.Parent then return end
+
+        ammoScanAttributes(temp, container, root)
+
+        local ok, desc = pcall(function() return root:GetDescendants() end)
+        if not ok or not desc then return end
+
+        for _, item in ipairs(desc) do
+            if item:IsA("IntValue") or item:IsA("NumberValue") or item:IsA("StringValue") then
+                ammoAddEntry(temp, container, item, "value")
+            elseif item.Name == "Handle" or item.Name == "HumanoidRootPart" then
+                ammoScanAttributes(temp, container, item)
+            end
+        end
+    end
+
+    local function ammoScanRegistry()
+        local temp = {}
+        local character = me.Character
+
+        if character then
+            ammoScanTree(temp, character, character)
+        end
+
+        ammoScanAttributes(temp, me, me)
+
+        local tools = {}
+
+        if character then
+            for _, child in ipairs(character:GetChildren()) do
+                if child:IsA("Tool") then
+                    tools[#tools + 1] = child
+                end
+            end
+        end
+
+        local backpack = me:FindFirstChildOfClass("Backpack")
+
+        if backpack then
+            for _, child in ipairs(backpack:GetChildren()) do
+                if child:IsA("Tool") then
+                    tools[#tools + 1] = child
+                end
+            end
+        end
+
+        for _, tool in ipairs(tools) do
+            ammoScanTree(temp, tool, tool)
+        end
+
+        local camera = Workspace.CurrentCamera
+
+        if camera then
+            ammoScanTree(temp, camera, camera)
+        end
+
+        local list = {}
+        local summary = { fields = 0, clips = 0, reserves = 0, reloads = 0, fires = 0, tools = #tools }
+
+        for _, entry in pairs(temp) do
+            local raw = ammoReadRaw(entry)
+            local cur, pairCap, sep = ammoParseNumber(raw)
+
+            if cur then
+                entry.cur = cur
+
+                if not entry.prev then
+                    entry.prev = cur
+                end
+
+                if pairCap and pairCap > 0 then
+                    entry.pairCap, entry.pairSep = pairCap, sep or "/"
+                end
+
+                if type(raw) == "string" then
+                    entry.numType = "string"
+                else
+                    entry.numType = type(raw)
+                end
+
+                local fromWrite = entry.wroteValue ~= nil
+                    and math.abs(cur - entry.wroteValue) < 0.0001
+
+                if entry.role == "max" then
+                    entry.best = cur
+                elseif not fromWrite and cur > (entry.best or 0) then
+                    entry.best = cur
+                end
+
+                if entry.role == "max" then
+                    -- campos de limite so alimentam o calculo de capacidade
+                elseif entry.role == "reserve" then
+                    summary.reserves = summary.reserves + 1
+                else
+                    summary.clips = summary.clips + 1
+                end
+
+                summary.fields = summary.fields + 1
+                list[#list + 1] = entry
+            end
+        end
+
+        for _, info in ipairs(ammoRemoteList) do
+            if info.inst and info.inst.Parent then
+                if info.reloadSeen or info.kind == "reload" then
+                    summary.reloads = summary.reloads + 1
+                elseif info.fireSeen or info.kind == "fire" then
+                    summary.fires = summary.fires + 1
+                end
+            end
+        end
+
+        local map = {}
+
+        for _, entry in ipairs(list) do
+            map[entry.key] = entry
+        end
+
+        ammoRegistry = list
+        ammoRegistryMap = map
+        ammoScanSummary = summary
+        return summary
+    end
+
+    local ammoReloadStems = {"reload","recarreg","refill","resupply","reabastec","recharge"}
+    local ammoFireStems = {"shoot","fire","atir","dispar","trigger","attack","ataque","bullet","projetil","projectile"}
+
+    local function ammoClassifyRemote(inst)
+        local name = tostring(inst and inst.Name or "")
+        local plain = name:lower():gsub("[^%w]", "")
+        local words = ammoWordSet(ammoTokens(name))
+
+        if plain:find("buy", 1, true) or plain:find("purchase", 1, true)
+            or plain:find("shop", 1, true) or plain:find("robux", 1, true)
+            or plain:find("gamepass", 1, true) then
+            return nil
+        end
+
+        for _, word in ipairs({
+            "equip","unequip","holster","inspect","sound","animation","anim","effect",
+            "effects","visual","camera","music","emote","trail","beam","particle","particles",
+            "display","icon","ui","hud","gui","view","render","theme","layout"
+        }) do
+            if words[word] or (#word >= 5 and plain:find(word, 1, true)) then
+                return nil
+            end
+        end
+
+        for _, stem in ipairs(ammoReloadStems) do
+            if plain:find(stem, 1, true) then return "reload", 2 end
+        end
+
+        if plain:find("ammo", 1, true) or plain:find("muni", 1, true)
+            or plain:find("munic", 1, true) then
+            return "ammo", 1
+        end
+
+        for _, stem in ipairs(ammoFireStems) do
+            if plain:find(stem, 1, true) then
+                if stem == "fire" and (plain:find("firework", 1, true)
+                    or plain:find("fireplace", 1, true)
+                    or plain:find("fireeffect", 1, true)) then
+                    -- nome decorativo, nao e disparo
+                else
+                    return "fire", 1
+                end
+            end
+        end
+
+        local tokens = ammoWordSet(ammoTokens(inst and inst.Name))
+
+        if tokens.mag or tokens.clip or tokens.magazine or tokens.clipe
+            or tokens.bala or tokens.balas or tokens.pente or tokens.cartucho
+            or tokens.bullets or tokens.bullet then
+            return "ammo", 1
+        end
+
+        return nil
+    end
+
+    local function ammoRememberRemote(inst, kind, confidence, args)
+        if not inst or not inst.Parent then return end
+
+        local info = ammoRemotes[inst]
+
+        if not info then
+            local guessed, guessConfidence = ammoClassifyRemote(inst)
+
+            info = {
+                inst = inst,
+                nameKind = guessed,
+                kind = guessed or kind or "unknown",
+                confidence = guessConfidence or 0,
+                reloadSeen = guessed == "reload",
+                fireSeen = guessed == "fire",
+                learnedReload = false,
+                learnedFire = false,
+                args = nil,
+                calls = 0,
+                lastAt = 0
+            }
+
+            ammoRemotes[inst] = info
+            ammoRemoteList[#ammoRemoteList + 1] = info
+        end
+
+        if kind == "reload" then
+            info.reloadSeen = true
+            if (confidence or 0) >= 2 then info.learnedReload = true end
+            info.kind, info.confidence = "reload", math.max(info.confidence or 0, confidence or 0)
+        elseif kind == "fire" then
+            info.fireSeen = true
+            if (confidence or 0) >= 2 then info.learnedFire = true end
+            if info.kind ~= "reload" then
+                info.kind, info.confidence = "fire", math.max(info.confidence or 0, confidence or 0)
+            end
+        elseif kind == "ammo" then
+            if info.kind == "unknown" then
+                info.kind, info.confidence = "ammo", math.max(info.confidence or 0, confidence or 0)
+            end
+        end
+
+        if args ~= nil then info.args = args end
+
+        return info
+    end
+
+    local function ammoScanRemotes(force)
+        local now = os.clock()
+        if not force and now - ammoRemoteCacheAt < 8 then return end
+        ammoRemoteCacheAt = now
+
+        local function look(inst, deep, limit)
+            if not inst or not inst.Parent then return end
+
+            local ok, desc = pcall(function()
+                return deep and inst:GetDescendants() or inst:GetChildren()
+            end)
+
+            if not ok or not desc then return end
+
+            local count = 0
+
+            for _, item in ipairs(desc) do
+                count = count + 1
+                if count > limit then break end
+
+                if item:IsA("RemoteEvent") or item:IsA("UnreliableRemoteEvent")
+                    or item:IsA("RemoteFunction") then
+                    local kind, confidence = ammoClassifyRemote(item)
+
+                    if kind then
+                        ammoRememberRemote(item, kind, confidence)
+                    end
+                end
+            end
+        end
+
+        pcall(function() look(game:GetService("ReplicatedStorage"), true, 9000) end)
+        pcall(function() look(game:GetService("ReplicatedFirst"), true, 3000) end)
+
+        local character = me.Character
+
+        if character then
+            for _, item in ipairs(character:GetChildren()) do
+                if item:IsA("Tool") then look(item, true, 500) end
+            end
+        end
+
+        local backpack = me:FindFirstChildOfClass("Backpack")
+
+        if backpack then
+            for _, item in ipairs(backpack:GetChildren()) do
+                if item:IsA("Tool") then look(item, true, 500) end
+            end
+        end
+    end
+
+    local ammoCapGeneric = {}
+
+    for _, word in ipairs({
+        "current","atual","count","contador","amount","quantidade","valor","value",
+        "weapon","arm","arma","gun","player","local","main","primary","secundario",
+        "max","maximum","maximo","maxima","capacity","capacidade","cap","limit","limite",
+        "size","tamanho","reserve","reserva","total","extra","spare"
+    }) do ammoCapGeneric[word] = true end
+
+    local function ammoSharedScore(aTokens, bTokens)
+        local a, b, shared = {}, {}, 0
+
+        for _, word in ipairs(aTokens) do
+            if not ammoCapGeneric[word] then a[word] = true end
+        end
+
+        for _, word in ipairs(bTokens) do
+            if not ammoCapGeneric[word] then b[word] = true end
+        end
+
+        for word in pairs(a) do
+            if b[word] then shared = shared + 1 end
+        end
+
+        return shared
+    end
+
+    local function ammoCapFor(entry)
+        local tokens = ammoTokens(entry.name)
+        local best, bestScore, bestHint, bestSmall = nil, -1, -1, nil
+
+        for _, other in ipairs(ammoRegistry) do
+            if other.role == "max" and other.container == entry.container then
+                local n = other.cur
+
+                if n and n >= 1 and n < 1e6 and n == math.floor(n) then
+                    local score = ammoSharedScore(tokens, ammoTokens(other.name))
+                    local hint = 0
+
+                    if (entry.best and math.abs(n - entry.best) < 0.001)
+                        or (entry.cur and math.abs(n - entry.cur) < 0.001) then
+                        hint = 1
+                    end
+
+                    if not best or score > bestScore
+                        or (score == bestScore and hint > bestHint)
+                        or (score == bestScore and hint == bestHint
+                            and n < (bestSmall or math.huge)) then
+                        best, bestScore, bestHint, bestSmall = n, score, hint, n
+                    end
+                end
+            end
+        end
+
+        return best
+    end
+
+    local function ammoDesiredFor(entry)
+        if entry.role == "reserve" then
+            if ammoState.infiniteReserve then
+                return math.max(9999, entry.best or 0, entry.cur or 0)
+            end
+
+            return math.max(entry.best or 0, entry.cur or 0)
+        end
+
+        local cap = ammoCapFor(entry)
+        local target = math.max(cap or 0, entry.best or 0, entry.pairCap or 0)
+
+        if target <= 0 then target = entry.cur or 0 end
+
+        return target
+    end
+
+    local function ammoWriteEntry(entry, value)
+        local inst = entry.inst
+        if not inst or not inst.Parent then return false end
+
+        local out = math.floor(value + 0.5)
+        if out < 0 then out = 0 end
+
+        local writeValue
+
+        if entry.numType == "string" then
+            if entry.pairCap then
+                local maxOut = out
+
+                if entry.role == "reserve" and ammoState.infiniteReserve then
+                    maxOut = math.max(out, 9999)
+                else
+                    maxOut = math.max(entry.pairCap, out)
+                end
+
+                writeValue = tostring(out) .. (entry.pairSep or "/") .. tostring(math.floor(maxOut + 0.5))
+            else
+                writeValue = tostring(out)
+            end
+        else
+            writeValue = out
+        end
+
+        local ok
+
+        if entry.kind == "value" then
+            ok = pcall(function() inst.Value = writeValue end)
+        else
+            ok = pcall(function() inst:SetAttribute(entry.attr, writeValue) end)
+        end
+
+        if ok then
+            entry.prev = out
+            entry.cur = out
+            entry.wroteValue = out
+            return true
+        end
+
+        return false
+    end
+
+    local function ammoCopyArgs(args, count)
+        local copy = {}
+
+        for i = 1, count do
+            copy[i] = args[i]
+        end
+
+        copy.n = count
+        return copy
+    end
+
+    local function ammoEquippedTool()
+        local character = me.Character
+        if not character then return nil end
+        return character:FindFirstChildOfClass("Tool")
+    end
+
+    local function ammoInTool(inst)
+        if not inst or not inst.Parent then return false end
+
+        local character = me.Character
+
+        if character then
+            for _, child in ipairs(character:GetChildren()) do
+                if child:IsA("Tool") and (inst == child or inst:IsDescendantOf(child)) then
+                    return true
+                end
+            end
+        end
+
+        local backpack = me:FindFirstChildOfClass("Backpack")
+
+        if backpack then
+            for _, child in ipairs(backpack:GetChildren()) do
+                if child:IsA("Tool") and (inst == child or inst:IsDescendantOf(child)) then
+                    return true
+                end
+            end
+        end
+
+        return false
+    end
+
+    local function ammoArgLooksReload(value)
+        if type(value) ~= "string" then return false end
+
+        local low = value:lower()
+
+        if low:find("reload", 1, true) then return true end
+        if low:find("recarreg", 1, true) then return true end
+        if low:find("refill", 1, true) then return true end
+        if low:find("reabastec", 1, true) then return true end
+        if low:find("resupply", 1, true) then return true end
+        if low:find("ammo", 1, true) then return true end
+        if low:find("muni", 1, true) then return true end
+
+        return false
+    end
+
+    local function ammoArgsLookReload(args)
+        local count = args.n or #args
+
+        for i = 1, count do
+            if ammoArgLooksReload(args[i]) then return true end
+        end
+
+        return false
+    end
+
+    local function ammoCallRelevant(inst, args)
+        local kind = ammoClassifyRemote(inst)
+
+        if kind == "reload" or kind == "ammo" or kind == "fire" then return true end
+        if ammoArgsLookReload(args) then return true end
+        if ammoInTool(inst) then return true end
+
+        return false
+    end
+
+    local function ammoLearnReloadFromLog(now, window)
+        local learned = false
+
+        for i = #ammoLastLog, 1, -1 do
+            local item = ammoLastLog[i]
+            if now - item.time > window then break end
+
+            if not item.auto and ammoCallRelevant(item.inst, item.args) then
+                local info = ammoRemotes[item.inst]
+                local argsReload = ammoArgsLookReload(item.args)
+                local knownFire = info and info.kind == "fire" and not info.reloadSeen
+                    and not argsReload and item.mouse == true
+
+                if not knownFire then
+                    local learnedInfo = ammoRememberRemote(item.inst, "reload", 2, item.args)
+
+                    if learnedInfo then
+                        learnedInfo.learnedReload = true
+                        learned = true
+                    end
+                end
+            end
+        end
+
+        return learned
+    end
+
+    local function ammoLearnFireFromLog(now, window)
+        for i = #ammoLastLog, 1, -1 do
+            local item = ammoLastLog[i]
+            if now - item.time > window then break end
+
+            if not item.auto and ammoInTool(item.inst) and not ammoArgsLookReload(item.args) then
+                ammoRememberRemote(item.inst, "fire", 1, item.args)
+            end
+        end
+    end
+
+    local function ammoOnNaturalDrop(entry, before, after, now)
+        if entry.role == "clip" then
+            ammoLearnFireFromLog(now, 0.35)
+        end
+    end
+
+    local function ammoOnNaturalRise(entry, before, after, now)
+        if entry.role == "clip" and after > before then
+            ammoLearnReloadFromLog(now, 0.45)
+        end
+    end
+
+    local function ammoRefreshEntry(entry, now)
+        local raw = ammoReadRaw(entry)
+        if raw == nil then return end
+
+        local cur, pairCap, sep = ammoParseNumber(raw)
+        if not cur then return end
+
+        entry.cur = cur
+
+        if pairCap and pairCap > 0 then
+            entry.pairCap = entry.pairCap or pairCap
+            entry.pairSep = entry.pairSep or sep or "/"
+        end
+
+        local previouslyWritten = entry.wroteValue ~= nil
+            and math.abs(cur - entry.wroteValue) < 0.0001
+
+        if not previouslyWritten then
+            entry.wroteValue = nil
+
+            if entry.role == "max" then
+                entry.best = cur
+            elseif cur > (entry.best or 0) then
+                entry.best = cur
+            end
+
+            if entry.prev ~= nil then
+                local delta = cur - entry.prev
+
+                if delta < -0.0001 then
+                    entry.lastDropAt = now
+                    ammoOnNaturalDrop(entry, entry.prev, cur, now)
+                elseif delta > 0.0001 then
+                    entry.lastRiseAt = now
+                    ammoOnNaturalRise(entry, entry.prev, cur, now)
+                end
+            end
+
+            entry.prev = cur
+        end
+
+        if ammoState.keepFull and entry.role ~= "max" then
+            local target = ammoDesiredFor(entry)
+
+            if target and target > 0 and cur < target - 0.0001 then
+                ammoWriteEntry(entry, target)
+            end
+        end
+    end
+
+    local function ammoRefreshRegistry(now)
+        for _, entry in ipairs(ammoRegistry) do
+            ammoRefreshEntry(entry, now)
+        end
+    end
+
+    local function ammoOnOutgoing(self, method, args)
+        if not ammoAlive or destroyed or not ammoHookActive or not ammoState.enabled then
+            return nil
+        end
+
+        local okClass, className = pcall(function() return self.ClassName end)
+        if not okClass then return nil end
+        if className ~= "RemoteEvent" and className ~= "UnreliableRemoteEvent"
+            and className ~= "RemoteFunction" then
+            return nil
+        end
+
+        local count = args.n or #args
+        local copy = ammoCopyArgs(args, count)
+        local now = os.clock()
+        local auto = ammoAutoCalling == true
+        local pressed1 = UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
+        local pressed2 = UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
+        local mouseDown = pressed1 or pressed2
+
+        ammoLastLog[#ammoLastLog + 1] = {
+            inst = self,
+            method = method,
+            args = copy,
+            time = now,
+            auto = auto,
+            mouse = mouseDown
+        }
+
+        if #ammoLastLog > 40 then
+            table.remove(ammoLastLog, 1)
+        end
+
+        if auto then return nil end
+
+        local info = ammoRemotes[self]
+        local inTool = ammoInTool(self)
+
+        if not info then
+            local kind, confidence = ammoClassifyRemote(self)
+
+            if kind then
+                info = ammoRememberRemote(self, kind, confidence or 1, nil)
+            elseif inTool then
+                info = ammoRememberRemote(self, "ammo", 1, nil)
+            end
+        end
+
+        if not info then return nil end
+
+        info.calls = (info.calls or 0) + 1
+        info.lastAt = now
+
+        local learnedReloadCall = false
+
+        -- Aprende recarga quando a chamada sai logo apos o botao de recarga.
+        if now - ammoLastReloadIntent <= 0.6 and not mouseDown then
+            local looksReload = ammoArgsLookReload(copy) or info.kind == "reload"
+                or info.reloadSeen
+
+            if looksReload or (inTool and not info.fireSeen) then
+                ammoRememberRemote(self, "reload", 2, copy)
+                info = ammoRemotes[self]
+                info.learnedReload = true
+                learnedReloadCall = true
+            end
+        end
+
+        local isFireCall = info.fireSeen or info.kind == "fire"
+            or (inTool and mouseDown and info.nameKind ~= "reload"
+                and not ammoArgsLookReload(copy))
+
+        if isFireCall and not learnedReloadCall then
+            ammoRememberRemote(self, "fire", 1, nil)
+            info = ammoRemotes[self]
+
+            ammoLastShotAt = now
+
+            if pressed1 and not pressed2 then
+                ammoFireButtonHits.MouseButton1 = ammoFireButtonHits.MouseButton1 + 1
+            elseif pressed2 and not pressed1 then
+                ammoFireButtonHits.MouseButton2 = ammoFireButtonHits.MouseButton2 + 1
+            end
+
+            if ammoFireButtonHits.MouseButton1 >= ammoFireButtonHits.MouseButton2 + 3 then
+                ammoDetectedFireButton = "MouseButton1"
+            elseif ammoFireButtonHits.MouseButton2 >= ammoFireButtonHits.MouseButton1 + 3 then
+                ammoDetectedFireButton = "MouseButton2"
+            end
+
+            if ammoState.rewriteArgs then
+                local clips = {}
+
+                for _, entry in ipairs(ammoRegistry) do
+                    if entry.role == "clip" then
+                        local live = ammoParseNumber(ammoReadRaw(entry))
+
+                        if live then
+                            entry.cur = live
+
+                            local target = ammoDesiredFor(entry)
+
+                            if target and target > live then
+                                clips[#clips + 1] = {
+                                    cur = math.floor(live + 0.5),
+                                    target = math.floor(target + 0.5)
+                                }
+                            end
+                        end
+                    end
+                end
+
+                if #clips > 0 then
+                    local rewritten = nil
+
+                    for i = 1, count do
+                        local value = args[i]
+
+                        if type(value) == "number" and value == math.floor(value)
+                            and value >= 0 then
+                            for _, clip in ipairs(clips) do
+                                if value == clip.cur or value == clip.cur - 1
+                                    or value == clip.cur + 1 then
+                                    if not rewritten then
+                                        rewritten = ammoCopyArgs(args, count)
+                                    end
+
+                                    rewritten[i] = clip.target
+                                    break
+                                end
+                            end
+                        end
+                    end
+
+                    if rewritten then
+                        return rewritten
+                    end
+                end
+            end
+        end
+
+        return nil
+    end
+
+    local ammoGetNamecallMethod = type(getnamecallmethod) == "function" and getnamecallmethod
+        or (type(env.getnamecallmethod) == "function" and env.getnamecallmethod or nil)
+
+    local ammoOldNamecall, ammoHookWrapper
+
+    local function ammoInstallHook()
+        if ammoHookInstalled then
+            ammoHookActive = true
+            return true
+        end
+
+        local mm = type(hookmetamethod) == "function" and hookmetamethod
+            or (type(env.hookmetamethod) == "function" and env.hookmetamethod or nil)
+        local rawmeta = type(getrawmetatable) == "function" and getrawmetatable
+            or (type(env.getrawmetatable) == "function" and env.getrawmetatable or nil)
+        local makeClosure = type(newcclosure) == "function" and newcclosure
+            or (type(env.newcclosure) == "function" and env.newcclosure or nil)
+        local toggleReadonly = type(setreadonly) == "function" and setreadonly
+            or (type(env.setreadonly) == "function" and env.setreadonly or nil)
+
+        if not ammoGetNamecallMethod then
+            ammoGetNamecallMethod = type(env.getnamecallmethod) == "function"
+                and env.getnamecallmethod or nil
+        end
+
+        local function wrapper(self, ...)
+            local args = table.pack(...)
+            local method = nil
+
+            if ammoGetNamecallMethod then
+                local ok, value = pcall(ammoGetNamecallMethod)
+                if ok then method = value end
+            end
+
+            local newArgs = nil
+
+            if ammoHookActive and ammoAlive and not ammoInsideHook
+                and (method == "FireServer" or method == "InvokeServer") then
+                ammoInsideHook = true
+                local ok, result = pcall(ammoOnOutgoing, self, method, args)
+                ammoInsideHook = false
+
+                if ok and type(result) == "table" then
+                    newArgs = result
+                end
+            end
+
+            if not ammoOldNamecall then
+                return nil
+            end
+
+            if newArgs then
+                return ammoOldNamecall(self, table.unpack(newArgs, 1, newArgs.n or #newArgs))
+            end
+
+            return ammoOldNamecall(self, ...)
+        end
+
+        ammoHookWrapper = makeClosure and makeClosure(wrapper) or wrapper
+
+        if mm and ammoGetNamecallMethod then
+            local ok, original = pcall(function()
+                return mm(game, "__namecall", ammoHookWrapper)
+            end)
+
+            if ok and type(original) == "function" then
+                ammoOldNamecall = original
+                ammoHookInstalled = true
+                ammoHookActive = true
+                return true
+            end
+        end
+
+        if rawmeta then
+            local ok, mt = pcall(rawmeta, game)
+
+            if ok and type(mt) == "table" and type(mt.__namecall) == "function" then
+                local original = mt.__namecall
+                local assignOK = pcall(function()
+                    if toggleReadonly then pcall(toggleReadonly, mt, false) end
+                    mt.__namecall = ammoHookWrapper
+                    if toggleReadonly then pcall(toggleReadonly, mt, true) end
+                end)
+
+                if assignOK then
+                    ammoOldNamecall = original
+                    ammoHookInstalled = true
+                    ammoHookActive = true
+                    return true
+                end
+            end
+        end
+
+        ammoHookActive = false
+        issue("municao", "hook de remotos indisponivel neste executor")
+        return false
+    end
+
+    local function ammoIsReloadCandidate(info)
+        local inst = info and info.inst
+        if not inst or not inst.Parent then return false end
+        if info.kind == "fire" and not info.reloadSeen then return false end
+        if info.learnedReload then return true end
+        if info.kind == "reload" then return true end
+        if info.reloadSeen and (info.confidence or 0) >= 2 then return true end
+        if info.kind == "ammo" and ammoInTool(inst) then return true end
+        return false
+    end
+
+    local function ammoInvokeRemote(info)
+        local inst = info and info.inst
+        if not inst or not inst.Parent then return false end
+
+        local args = info.args
+        local count = args and (args.n or #args) or 0
+
+        ammoAutoCalling = true
+        local ok = pcall(function()
+            if inst:IsA("RemoteFunction") then
+                inst:InvokeServer(table.unpack(args or {}, 1, count))
+            else
+                inst:FireServer(table.unpack(args or {}, 1, count))
+            end
+        end)
+        ammoAutoCalling = false
+
+        return ok
+    end
+
+    local function ammoDoReload(manual)
+        if destroyed or not ammoAlive then return false end
+
+        local now = os.clock()
+
+        if not manual and now - ammoLastReloadAt < math.max(0.1, ammoState.reloadInterval) then
+            return false
+        end
+
+        local called = 0
+
+        for _, info in ipairs(ammoRemoteList) do
+            if ammoIsReloadCandidate(info) and ammoInvokeRemote(info) then
+                called = called + 1
+            end
+        end
+
+        if called > 0 then
+            ammoLastReloadAt = now
+        end
+
+        return called > 0
+    end
+
+    local function ammoBindName()
+        local value = preferences["Outros:bind:Tecla de recarga"]
+
+        if type(value) == "string" and value ~= "" then return value end
+
+        return "R"
+    end
+
+    local function ammoSimulateReloadKey()
+        if not ammoState.simulateKey then return false end
+
+        local name = ammoBindName()
+
+        if name == "None" or name == "MouseButton1" or name == "MouseButton2"
+            or name == "MouseButton3" then
+            return false
+        end
+
+        if UIS:GetFocusedTextBox() then return false end
+
+        local okMenu, menuOpen = pcall(function() return GuiService.MenuIsOpen end)
+        if okMenu and menuOpen then return false end
+
+        local now = os.clock()
+
+        if now - ammoLastSimKeyAt < 0.12 then return false end
+
+        local okEnum, keyCode = pcall(function() return Enum.KeyCode[name] end)
+        if not okEnum or not keyCode then return false end
+
+        local ok = pcall(function()
+            local vim = game:GetService("VirtualInputManager")
+            vim:SendKeyEvent(true, keyCode, false, game)
+            task.delay(0.05, function()
+                pcall(function()
+                    game:GetService("VirtualInputManager"):SendKeyEvent(false, keyCode, false, game)
+                end)
+            end)
+        end)
+
+        if ok then
+            ammoLastSimKeyAt = now
+        end
+
+        return ok
+    end
+
+    local ammoLastRestoreAt = 0
+
+    local function ammoStep(dt)
+        if destroyed or not ammoAlive or not ammoState.enabled then return end
+
+        local now = os.clock()
+
+        if now >= ammoNextScanAt then
+            ammoNextScanAt = now + 1.5
+            ammoScanRemotes(false)
+            ammoScanRegistry()
+        end
+
+        if now - ammoLastRestoreAt >= 0.02 then
+            ammoLastRestoreAt = now
+            ammoRefreshRegistry(now)
+        end
+
+        if not ammoState.autoReload then return end
+        if now - ammoLastReloadAt < math.max(0.1, ammoState.reloadInterval) then return end
+
+        local hasClip = false
+        local newDrop = false
+        local newShot = ammoLastShotAt > ammoLastReloadAt
+
+        for _, entry in ipairs(ammoRegistry) do
+            if entry.role == "clip" then
+                hasClip = true
+
+                if entry.lastDropAt and entry.lastDropAt > ammoLastReloadAt then
+                    newDrop = true
+                end
+            end
+        end
+
+        local tool = ammoEquippedTool()
+
+        if newDrop or newShot then
+            ammoDoReload(false)
+            ammoSimulateReloadKey()
+            ammoLastReloadAt = now
+        elseif not hasClip and tool then
+            -- Sem contador de municao rastreado: alterna a tecla de recarga.
+            ammoSimulateReloadKey()
+            ammoLastReloadAt = now
+        end
+    end
+
+    local function ammoSummaryLine()
+        local s = ammoScanSummary or {}
+        local parts = {
+            string.format("%d campo(s) de municao", s.fields or 0),
+            string.format("%d recarga(s)", s.reloads or 0),
+            string.format("%d disparo(s)", s.fires or 0)
+        }
+
+        if ammoDetectedFireButton then
+            parts[#parts + 1] = "botao de tiro: " .. ammoDetectedFireButton
+        end
+
+        parts[#parts + 1] = ammoHookInstalled and "hook ativo" or "hook indisponivel"
+
+        return table.concat(parts, " | ")
+    end
+
+    local function ammoWatchContainer(container)
+        if not container then return end
+
+        connect(container.ChildAdded, function(child)
+            if child:IsA("Tool") then
+                ammoNextScanAt = 0
+                ammoRemoteCacheAt = -100
+            end
+        end)
+
+        connect(container.ChildRemoved, function(child)
+            if child:IsA("Tool") then
+                ammoNextScanAt = 0
+                ammoRemoteCacheAt = -100
+            end
+        end)
+    end
+
+    local function ammoWatchBackpack()
+        local backpack = me:FindFirstChildOfClass("Backpack")
+        if backpack then ammoWatchContainer(backpack) end
+    end
+
+    ammoWatchContainer(me.Character)
+    ammoWatchBackpack()
+
+    connect(me.ChildAdded, function(child)
+        if child:IsA("Backpack") then ammoWatchContainer(child) end
+    end)
+
+    connect(me.CharacterAdded, function(character)
+        ammoWatchContainer(character)
+        ammoNextScanAt = 0
+        ammoRemoteCacheAt = -100
+    end)
+
+    connect(RunService.Heartbeat, function(dt)
+        if destroyed or not ammoAlive or not ammoState.enabled then return end
+
+        local ok, err = pcall(ammoStep, dt)
+        if not ok then issue("municao", err) end
+    end)
+
+    controller.StopAmmo = function()
+        ammoAlive = false
+        ammoState.enabled = false
+        ammoHookActive = false
+    end
+
+    Outros:AddSection({Name = "MUNICAO INFINITA"})
+
+    Outros:AddParagraph(
+        "Como funciona",
+        "Ao ativar, o painel explora a arma equipada, a mochila e os eventos do jogo em busca de contadores de municao (valores e atributos) e de eventos de recarga e disparo. Ele mantem o pente e a reserva cheios, aprende o evento de recarga quando voce recarrega ou quando a municao sobe, dispara esse evento automaticamente, simula a tecla de recarga e reescreve argumentos de municao nos disparos. Use o botao de scan para ver o que foi encontrado."
+    )
+
+    Outros:AddToggle({
+        Name = "Municao infinita",
+        Default = false,
+        Callback = function(v)
+            ammoState.enabled = v
+
+            if v then
+                if not ammoAlive then return end
+
+                ammoInstallHook()
+                ammoScanRemotes(true)
+                ammoScanRegistry()
+                ammoNextScanAt = os.clock() + 0.5
+
+                if ready then notify(ammoSummaryLine()) end
+            else
+                ammoHookActive = false
+            end
+        end
+    })
+
+    Outros:AddToggle({
+        Name = "Manter municao cheia",
+        Default = true,
+        Callback = function(v)
+            ammoState.keepFull = v
+        end
+    })
+
+    Outros:AddToggle({
+        Name = "Reserva infinita",
+        Default = true,
+        Callback = function(v)
+            ammoState.infiniteReserve = v
+        end
+    })
+
+    Outros:AddToggle({
+        Name = "Auto recarregar",
+        Default = true,
+        Callback = function(v)
+            ammoState.autoReload = v
+        end
+    })
+
+    Outros:AddToggle({
+        Name = "Simular tecla de recarga",
+        Default = true,
+        Callback = function(v)
+            ammoState.simulateKey = v
+        end
+    })
+
+    Outros:AddToggle({
+        Name = "Reescrever argumentos de tiro",
+        Default = true,
+        Callback = function(v)
+            ammoState.rewriteArgs = v
+        end
+    })
+
+    Outros:AddSlider({
+        Name = "Intervalo do auto reload",
+        Min = 100,
+        Max = 3000,
+        Default = 500,
+        Increment = 100,
+        ValueName = "ms",
+        Callback = function(v)
+            ammoState.reloadInterval = v / 1000
+        end
+    })
+
+    Outros:AddBind({
+        Name = "Tecla de recarga",
+        Default = "R",
+        Callback = function()
+            if destroyed or not ammoAlive or not ammoState.enabled then return end
+
+            ammoLastReloadIntent = os.clock()
+            ammoLearnReloadFromLog(ammoLastReloadIntent, 0.45)
+            ammoDoReload(true)
+        end
+    })
+
+    Outros:AddButton({
+        Name = "Escanear arma equipada",
+        Callback = function()
+            if destroyed or not ammoAlive then return end
+
+            ammoScanRemotes(true)
+            ammoScanRegistry()
+            ammoNextScanAt = os.clock() + 1.5
+            notify(ammoSummaryLine())
         end
     })
 
