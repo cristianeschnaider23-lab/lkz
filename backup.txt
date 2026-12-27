@@ -3,7 +3,7 @@
 -- Opcional para pastas isoladas: cole o JSON de Aparencia > Exportar perfil
 -- entre os delimitadores abaixo. Usado somente onde ainda nao existe perfil da conta.
 -- Versao desta compilacao: mantenha este numero igual ao version.txt em cada publicacao.
-local LKZ_BUILD_VERSION = "1.0.23"
+local LKZ_BUILD_VERSION = "1.0.24"
 local portableProfile = [====[
 {"count":60,"revision":46,"schema":2,"values":{"ESP:Transparencia do preenchimento":45,"ESP:bind:Atalho: ESP Skeleton":"None","ESP:RGB nos elementos ESP":true,"ESP:bind:Atalho: Ativar ESP RGB":"None","ESP:ESP Distancia":false,"Aimbot:Forca da mira":50,"Ataque TP:Duracao do clique direito":1,"ESP:bind:Atalho: ESP Distancia":"None","Aparencia:bind:Atalho: Animação de abertura":"None","Aparencia:Cursor LKZ habilitado V2":true,"ESP:bind:Atalho: ESP Name":"None","Ataque TP:Distancia do alvo":4,"Iluminação:Intensidade do brilho":40,"Iluminação:bind:Atalho: Brilho extra":"None","ESP:Velocidade RGB":12,"Aparencia:Animação de abertura":true,"Ataque TP:Ignorar aliados no TP":true,"Aparencia:bind:Atalho: Animacao do fundo":"None","Ataque TP:bind:Atalho: Ignorar aliados no TP":"None","ESP:ESP Skeleton":true,"ESP:bind:Atalho: ESP Vida":"None","Aparencia:Poeira no fundo":true,"ESP:ESP Line":false,"Aimbot:Mostrar circulo FOV":false,"Aparencia:Velocidade da animacao":100,"Aimbot:Ativar Aimbot":true,"Iluminação:bind:Atalho: Sempre de dia":"None","Aimbot:bind:Segurar para mirar":"MouseButton2","Aimbot:bind:Atalho: Identificar aliado e inimigo":"None","ESP:Opacidade geral do ESP":100,"TP Jogadores:Distancia atras do jogador":5,"Ataque TP:Ativar ataque TP":false,"ESP:Ativar ESP RGB":true,"ESP:bind:Atalho: Ignorar aliados no ESP":"None","Aparencia:Escala do painel":100,"Aparencia:Usar mouse personalizado LKZ":true,"Iluminação:Brilho extra":false,"ESP:Espessura das linhas ESP":1,"Aimbot:Team check":true,"Aparencia:bind:Mostrar / ocultar janela":"Insert","Aimbot:bind:Atalho: Ativar Aimbot":"None","Ataque TP:Intervalo entre tentativas":600,"Aimbot:Distancia maxima":0,"Aparencia:Animacao do fundo":true,"Aparencia:bind:Atalho: Poeira no fundo":"None","Aparencia:Quantidade de particulas":24,"Aimbot:bind:Atalho: Mostrar circulo FOV":"None","ESP:ESP Name":true,"ESP:Identificar aliado e inimigo":true,"Aimbot:Raio do FOV":150,"Ataque TP:bind:Atalho: Ativar ataque TP":"None","Iluminação:Sempre de dia":false,"ESP:bind:Atalho: RGB nos elementos ESP":"None","ESP:Ignorar aliados no ESP":false,"Aparencia:bind:Atalho: Usar mouse personalizado LKZ":"None","Aimbot:bind:Atalho: Team check":"None","Aparencia:Tamanho do cursor LKZ V2":30,"ESP:bind:Atalho: ESP Line":"None","Aparencia:Tamanho do mouse LKZ":30,"ESP:ESP Vida":false}}
 ]====]
@@ -6677,57 +6677,342 @@ end
 local updateESP
 
 do
-    local r15Links = {
-        {"Head","UpperTorso"},
-        {"UpperTorso","LowerTorso"},
-        {"UpperTorso","LeftUpperArm"},
-        {"LeftUpperArm","LeftLowerArm"},
-        {"LeftLowerArm","LeftHand"},
-        {"UpperTorso","RightUpperArm"},
-        {"RightUpperArm","RightLowerArm"},
-        {"RightLowerArm","RightHand"},
-        {"LowerTorso","LeftUpperLeg"},
-        {"LeftUpperLeg","LeftLowerLeg"},
-        {"LeftLowerLeg","LeftFoot"},
-        {"LowerTorso","RightUpperLeg"},
-        {"RightUpperLeg","RightLowerLeg"},
-        {"RightLowerLeg","RightFoot"}
-    }
+    -- LKZ SMART SKELETON: reconhece ossos por nome normalizado em qualquer
+    -- personagem (R6, R15, pacotes, morphs e rigs personalizados) e tambem
+    -- monta o esqueleto real a partir das articulacoes Motor6D/Weld.
+    local skeletonAliases = {}
 
-    local r6Limbs = {
-        "Left Arm",
-        "Right Arm",
-        "Left Leg",
-        "Right Leg"
-    }
+    local function skeletonRegister(canonical, names)
+        for _, name in ipairs(names) do
+            skeletonAliases[name] = canonical
+        end
+    end
+
+    skeletonRegister("head", {"head","cabeca","skull","cranio"})
+    skeletonRegister("uppertorso", {"uppertorso","upperchest","upperbody","chest","torso","body","trunk","tronco","peito"})
+    skeletonRegister("lowertorso", {"lowertorso","lowerbody","pelvis","hips","hip","waist","quadril","cintura"})
+    skeletonRegister("leftupperarm", {"leftupperarm","lupperarm","leftarm","larm","leftshoulder","bracoesquerdo","braoesquerdo"})
+    skeletonRegister("leftlowerarm", {"leftlowerarm","llowerarm","leftforearm","lforearm","leftelbow","antebracoesquerdo"})
+    skeletonRegister("lefthand", {"lefthand","lhand","handleft","maoesquerda"})
+    skeletonRegister("rightupperarm", {"rightupperarm","rupperarm","rightarm","rarm","rightshoulder","bracodireito"})
+    skeletonRegister("rightlowerarm", {"rightlowerarm","rlowerarm","rightforearm","rforearm","rightelbow","antebracodireito"})
+    skeletonRegister("righthand", {"righthand","rhand","handright","maodireita"})
+    skeletonRegister("leftupperleg", {"leftupperleg","lupperleg","leftleg","lleg","leftthigh","pernaesquerda"})
+    skeletonRegister("leftlowerleg", {"leftlowerleg","llowerleg","leftcalf","leftshin","canelaesquerda"})
+    skeletonRegister("leftfoot", {"leftfoot","lfoot","footleft","peesquerdo"})
+    skeletonRegister("rightupperleg", {"rightupperleg","rupperleg","rightleg","rleg","rightthigh","pernadireita"})
+    skeletonRegister("rightlowerleg", {"rightlowerleg","rlowerleg","rightcalf","rightshin","caneladireita"})
+    skeletonRegister("rightfoot", {"rightfoot","rfoot","footright","pedireito"})
+
+    local function skeletonNormalize(name)
+        local text = tostring(name or "")
+        text = text:gsub("(%l)(%u)", "%1 %2")
+        text = string.lower(text)
+        return (text:gsub("[^a-z0-9]", ""))
+    end
+
+    local function skeletonCanonical(name)
+        return skeletonAliases[skeletonNormalize(name)]
+    end
+
+    local function skeletonPart(part, character)
+        if not part or not part:IsA("BasePart") then return false end
+        if part.Name == "HumanoidRootPart" then return false end
+
+        local parent = part.Parent
+
+        while parent and parent ~= character do
+            if parent:IsA("Accessory") or parent:IsA("Accoutrement") or parent:IsA("Tool") then
+                return false
+            end
+            parent = parent.Parent
+        end
+
+        return parent == character
+    end
+
+    local function smartRootPart(character, humanoid)
+        local root = part(character, "HumanoidRootPart")
+        if root then return root end
+
+        if humanoid and humanoid.RootPart and humanoid.RootPart:IsA("BasePart") then
+            return humanoid.RootPart
+        end
+
+        local primary = character.PrimaryPart
+        if primary and primary:IsA("BasePart") then return primary end
+
+        local ok, descendants = pcall(function() return character:GetDescendants() end)
+
+        if ok and type(descendants) == "table" then
+            for _, obj in ipairs(descendants) do
+                if skeletonPart(obj, character) then return obj end
+            end
+        end
+
+        return nil
+    end
 
     local function cachedPart(v, name)
         local obj = v.parts[name]
+        local wanted = skeletonCanonical(name)
 
-        if obj and obj.Parent == v.character and obj.Name == name then
+        if obj and obj.Parent == v.character
+            and (obj.Name == name or (wanted ~= nil and skeletonCanonical(obj.Name) == wanted)) then
             return obj
         end
 
         obj = part(v.character, name)
-        v.parts[name] = obj
 
+        if not obj and wanted then
+            local ok, descendants = pcall(function() return v.character:GetDescendants() end)
+
+            if ok and type(descendants) == "table" then
+                for _, candidate in ipairs(descendants) do
+                    if skeletonPart(candidate, v.character)
+                        and skeletonCanonical(candidate.Name) == wanted then
+                        obj = candidate
+                        break
+                    end
+                end
+            end
+        end
+
+        v.parts[name] = obj
         return obj
     end
 
-    -- Cada articulacao R15 tem um unico indice, mesmo quando aparece em varias linhas.
-    local joints, indices, points = {}, {}, {}
+    local function buildSmartRig(character)
+        local ok, descendants = pcall(function() return character:GetDescendants() end)
+        if not ok or type(descendants) ~= "table" then return nil end
 
-    for _, pair in ipairs(r15Links) do
-        for i = 1,2 do
-            local name = pair[i]
+        local parts, partSet, motors, recipes = {}, {}, {}, {}
 
-            if not indices[name] then
-                joints[#joints+1] = name
-                indices[name] = #joints
+        for _, obj in ipairs(descendants) do
+            if skeletonPart(obj, character) then
+                parts[#parts + 1] = obj
+                partSet[obj] = true
+            end
+        end
+
+        if #parts == 0 then return nil end
+
+        -- 1) Motor6D: desenha cada osso usando a articulacao real (funciona em
+        --    R6, R15, pacotes e rigs personalizados, mesmo com nomes trocados).
+        for _, obj in ipairs(descendants) do
+            if obj:IsA("Motor6D") then
+                local okJoin, p0, p1, c0 = pcall(function()
+                    return obj.Part0, obj.Part1, obj.C0.Position
+                end)
+
+                if okJoin and partSet[p0] and partSet[p1] then
+                    motors[#motors + 1] = {
+                        motor = obj,
+                        part0 = p0,
+                        part1 = p1,
+                        c0 = c0
+                    }
+                end
+            end
+        end
+
+        if #motors > 0 then
+            local incoming, outgoing = {}, {}
+
+            for index, m in ipairs(motors) do
+                local ins = incoming[m.part1]
+                if not ins then ins = {}; incoming[m.part1] = ins end
+                ins[#ins + 1] = index
+
+                local outs = outgoing[m.part0]
+                if not outs then outs = {}; outgoing[m.part0] = outs end
+                outs[#outs + 1] = index
             end
 
-            pair[i] = indices[name]
+            for part, ins in pairs(incoming) do
+                local first = ins[1]
+                local outs = outgoing[part]
+
+                if outs and #outs > 0 then
+                    for _, outIndex in ipairs(outs) do
+                        recipes[#recipes + 1] = {
+                            kind = "jointJoint",
+                            a = first,
+                            b = outIndex
+                        }
+                    end
+                else
+                    recipes[#recipes + 1] = {
+                        kind = "jointTip",
+                        joint = first,
+                        part = part
+                    }
+                end
+            end
+
+            for part, outs in pairs(outgoing) do
+                if not incoming[part] then
+                    for _, outIndex in ipairs(outs) do
+                        recipes[#recipes + 1] = {
+                            kind = "centerJoint",
+                            part = part,
+                            joint = outIndex
+                        }
+                    end
+                end
+            end
         end
+
+        -- 2) Sem Motor6D: usa Weld/JointInstance/WeldConstraint entre as pecas.
+        if #recipes == 0 then
+            local seenLinks = {}
+
+            for _, obj in ipairs(descendants) do
+                if #recipes >= 64 then break end
+
+                if obj:IsA("JointInstance") or obj:IsA("WeldConstraint") then
+                    local okJoin, p0, p1 = pcall(function()
+                        return obj.Part0, obj.Part1
+                    end)
+
+                    if okJoin and partSet[p0] and partSet[p1] and p0 ~= p1 then
+                        local set0 = seenLinks[p0]
+                        if not set0 then set0 = {}; seenLinks[p0] = set0 end
+
+                        if not set0[p1] then
+                            set0[p1] = true
+                            recipes[#recipes + 1] = { kind = "partPart", a = p0, b = p1 }
+                        end
+                    end
+                end
+            end
+        end
+
+        -- 3) Sem articulacoes: monta o esqueleto por nomes flexiveis
+        --    (R6, R15, variacoes com espaco, underscore, camelCase etc.).
+        if #recipes == 0 then
+            local named = {}
+
+            for _, p in ipairs(parts) do
+                local canonical = skeletonCanonical(p.Name)
+                if canonical and not named[canonical] then
+                    named[canonical] = p
+                end
+            end
+
+            local function addLink(a, b)
+                if a and b and a ~= b then
+                    recipes[#recipes + 1] = { kind = "partPart", a = a, b = b }
+                end
+            end
+
+            local headPart = named.head
+            local upper = named.uppertorso or named.lowertorso
+            local lower = named.lowertorso or upper
+
+            addLink(headPart, upper)
+            addLink(upper, lower)
+
+            local torsoForArms = upper or lower
+            local torsoForLegs = lower or upper
+
+            addLink(torsoForArms, named.leftupperarm or named.leftlowerarm or named.lefthand)
+
+            if named.leftupperarm and named.leftlowerarm then
+                addLink(named.leftupperarm, named.leftlowerarm)
+            end
+
+            if (named.leftlowerarm or named.leftupperarm) and named.lefthand then
+                addLink(named.leftlowerarm or named.leftupperarm, named.lefthand)
+            end
+
+            addLink(torsoForArms, named.rightupperarm or named.rightlowerarm or named.righthand)
+
+            if named.rightupperarm and named.rightlowerarm then
+                addLink(named.rightupperarm, named.rightlowerarm)
+            end
+
+            if (named.rightlowerarm or named.rightupperarm) and named.righthand then
+                addLink(named.rightlowerarm or named.rightupperarm, named.righthand)
+            end
+
+            addLink(torsoForLegs, named.leftupperleg or named.leftlowerleg or named.leftfoot)
+
+            if named.leftupperleg and named.leftlowerleg then
+                addLink(named.leftupperleg, named.leftlowerleg)
+            end
+
+            if (named.leftlowerleg or named.leftupperleg) and named.leftfoot then
+                addLink(named.leftlowerleg or named.leftupperleg, named.leftfoot)
+            end
+
+            addLink(torsoForLegs, named.rightupperleg or named.rightlowerleg or named.rightfoot)
+
+            if named.rightupperleg and named.rightlowerleg then
+                addLink(named.rightupperleg, named.rightlowerleg)
+            end
+
+            if (named.rightlowerleg or named.rightupperleg) and named.rightfoot then
+                addLink(named.rightlowerleg or named.rightupperleg, named.rightfoot)
+            end
+
+            local function addTip(target, from, factor)
+                if target and from and target ~= from then
+                    recipes[#recipes + 1] = {
+                        kind = "partTip",
+                        part = target,
+                        from = from,
+                        factor = factor or 0.45
+                    }
+                end
+            end
+
+            addTip(headPart, upper, 0.55)
+            addTip(named.lefthand, named.leftlowerarm or named.leftupperarm or torsoForArms, 0.35)
+            addTip(named.righthand, named.rightlowerarm or named.rightupperarm or torsoForArms, 0.35)
+            addTip(named.leftfoot, named.leftlowerleg or named.leftupperleg or torsoForLegs, 0.35)
+            addTip(named.rightfoot, named.rightlowerleg or named.rightupperleg or torsoForLegs, 0.35)
+
+            -- Rigs estilo R6 sem articulacoes: estende braco/perna inteiros.
+            if not named.leftlowerarm and not named.lefthand then
+                addTip(named.leftupperarm, torsoForArms, 0.45)
+            end
+
+            if not named.rightlowerarm and not named.righthand then
+                addTip(named.rightupperarm, torsoForArms, 0.45)
+            end
+
+            if not named.leftlowerleg and not named.leftfoot then
+                addTip(named.leftupperleg, torsoForLegs, 0.55)
+            end
+
+            if not named.rightlowerleg and not named.rightfoot then
+                addTip(named.rightupperleg, torsoForLegs, 0.55)
+            end
+        end
+
+        -- 4) Ultimo recurso: personagem totalmente fora do padrao, conecta as
+        --    pecas a partir da maior parte (torso/corpo) para ainda aparecer.
+        if #recipes == 0 and #parts >= 2 and #parts <= 32 then
+            table.sort(parts, function(a, b)
+                local sa, sb = a.Size, b.Size
+                return sa.X * sa.Y * sa.Z > sb.X * sb.Y * sb.Z
+            end)
+
+            local anchor = parts[1]
+
+            for i = 2, #parts do
+                recipes[#recipes + 1] = { kind = "partPart", a = anchor, b = parts[i] }
+            end
+        end
+
+        return {
+            character = character,
+            parts = parts,
+            motors = motors,
+            recipes = recipes,
+            at = 0
+        }
     end
 
     local function segment(v, i, a, b, color)
@@ -6746,80 +7031,66 @@ do
     local function updateSkeleton(v,camera,humanoid,color)
         local count = 0
 
-        if state.skeleton then
-            if humanoid.RigType == Enum.HumanoidRigType.R15 then
-                for i,name in ipairs(joints) do
-                    local node = cachedPart(v,name)
-                    points[i] = node and project(camera,node.Position) or nil
+        if state.skeleton and v.character and v.character.Parent then
+            local now = os.clock()
+            local rig = v.rig
+            local firstPart = rig and rig.parts and rig.parts[1]
+
+            if not rig or rig.character ~= v.character or now - (rig.at or 0) >= 0.4
+                or (firstPart and not firstPart.Parent) then
+                rig = buildSmartRig(v.character)
+                if rig then rig.at = now end
+                v.rig = rig
+            end
+
+            if rig and #rig.recipes > 0 then
+                for _, m in ipairs(rig.motors) do
+                    m._w = m.part0.CFrame:PointToWorldSpace(m.c0)
+                    m._p = project(camera, m._w)
                 end
 
-                count = #r15Links
+                for _, recipe in ipairs(rig.recipes) do
+                    local a, b = nil, nil
+                    local kind = recipe.kind
 
-                for i,pair in ipairs(r15Links) do
-                    segment(v,i,points[pair[1]],points[pair[2]],color)
-                end
-            else
-                local torso = cachedPart(v,"Torso")
-
-                if torso then
-                    local delta = Vector3.new(0,torso.Size.Y*0.35,0)
-
-                    local upper = project(
-                        camera,
-                        torso.CFrame:PointToWorldSpace(delta)
-                    )
-
-                    local lower = project(
-                        camera,
-                        torso.CFrame:PointToWorldSpace(-delta)
-                    )
-
-                    local head = cachedPart(v,"Head")
-
-                    segment(
-                        v,
-                        1,
-                        head and project(camera,head.Position),
-                        upper,
-                        color
-                    )
-
-                    segment(v,2,upper,lower,color)
-                    count = 2
-
-                    for i,name in ipairs(r6Limbs) do
-                        local limb = cachedPart(v,name)
-
-                        if limb then
-                            local half = Vector3.new(0,limb.Size.Y*0.5,0)
-
-                            local top = project(
-                                camera,
-                                limb.CFrame:PointToWorldSpace(half)
-                            )
-
-                            local bottom = project(
-                                camera,
-                                limb.CFrame:PointToWorldSpace(-half)
-                            )
-
-                            segment(
-                                v,
-                                count+1,
-                                i <= 2 and upper or lower,
-                                top,
-                                color
-                            )
-
-                            segment(v,count+2,top,bottom,color)
-                            count = count + 2
+                    if kind == "jointJoint" then
+                        local ma, mb = rig.motors[recipe.a], rig.motors[recipe.b]
+                        if ma and mb then
+                            a, b = ma._p, mb._p
+                        end
+                    elseif kind == "jointTip" then
+                        local m, target = rig.motors[recipe.joint], recipe.part
+                        if m and target and target.Parent then
+                            a = m._p
+                            b = project(camera, target.Position * 2 - m._w)
+                        end
+                    elseif kind == "centerJoint" then
+                        local target, m = recipe.part, rig.motors[recipe.joint]
+                        if target and target.Parent and m then
+                            a = project(camera, target.Position)
+                            b = m._p
+                        end
+                    elseif kind == "partPart" then
+                        if recipe.a.Parent and recipe.b.Parent then
+                            a = project(camera, recipe.a.Position)
+                            b = project(camera, recipe.b.Position)
+                        end
+                    elseif kind == "partTip" then
+                        if recipe.part.Parent and recipe.from.Parent then
+                            local startPos = recipe.part.Position
+                            local dir = startPos - recipe.from.Position
+                            a = project(camera, startPos)
+                            b = project(camera, startPos + dir * (recipe.factor or 0.45))
                         end
                     end
+
+                    count = count + 1
+                    segment(v, count, a, b, color)
                 end
             end
         end
 
-        for i = count+1,v.lineCount do
+        for i = count + 1, v.lineCount do
             local line = v.lines[i]
 
             if line and line.Visible then
@@ -7052,7 +7323,6 @@ do
             local tag = (state.identify or state.espTeam) and relation(player) or unknownTag
 
             if character and not (state.espTeam and tag == allyTag) then
-                rootPart = v and cachedPart(v,"HumanoidRootPart") or part(character,"HumanoidRootPart")
                 humanoid = v and v.humanoid
 
                 if not humanoid or humanoid.Parent ~= character then
@@ -7062,6 +7332,12 @@ do
                         v.humanoid = humanoid
                     end
                 end
+
+                -- Raiz inteligente: HumanoidRootPart padrao ou PrimaryPart/RootPart
+                -- em personagens personalizados que trocam o corpo.
+                rootPart = v and cachedPart(v,"HumanoidRootPart")
+                    or part(character,"HumanoidRootPart")
+                    or smartRootPart(character,humanoid)
             end
 
             local active = rootPart ~= nil and humanoid ~= nil and humanoid.Health > 0
@@ -7105,6 +7381,10 @@ do
                         head.Position+Vector3.new(0,head.Size.Y*0.5+0.35,0)
                     )
 
+                    if not point then
+                        point = project(camera,rootPart.Position+Vector3.new(0,3.2,0))
+                    end
+
                     updateLabels(v,player,point,rootPart,ownRoot,humanoid,color,tag)
                 end
             elseif v then
@@ -7135,37 +7415,37 @@ do
     local admColor = Color3.fromRGB(255, 140, 46)
     local admHot = Color3.fromRGB(255, 42, 74)
 
+    -- Listas conservadoras: apenas titulos ligados a administracao real.
+    -- Termos genericos (dev, oficial, helper, gerente, master, host, diretor,
+    -- coordenador, suporte etc.) ficavam marcando jogadores normais em jogos
+    -- de RP/faccao e foram removidos.
     local admNameExact = {}
     for _, word in ipairs({
-        "adm","adm1","adm2","adml","admin","admins","administrator","administrador",
+        "adm","adm1","adm2","adml","admins","admin","administrator","administrador",
         "administradora","administracao","owner","dono","dona","founder","fundador",
-        "fundadora","creator","criador","criadora","developer","dev","moderator",
-        "moderador","moderadora","mod","staff","helper","gerente","manager","supervisor",
-        "supervisora","suporte","support","master","host","hoster","chefe","diretor",
-        "diretora","coord","coordenador","coordenadora","responsavel","adm","adm"
+        "fundadora","creator","criador","criadora","developer","moderator",
+        "moderador","moderadora","mod","staff"
     }) do admNameExact[word] = true end
 
     local admNameSub = {
-        "admin","administra","moderador","moderator","owner","fundador","founder",
-        "criador","creator","gerente","supervisor","staff","hoster","oficial"
+        "admin","administra","moderador","moderator","fundador","founder",
+        "criador","creator"
     }
 
     local admToolStrong = {}
     for _, word in ipairs({
         "admin","adm","admins","administrator","administrador","kohls","kohlsadmin",
-        "adonis","dex","exploit","exploits","infiniteyield","hdadmin","basicadmin",
+        "adonis","dex","infiniteyield","hdadmin","basicadmin",
         "adminpanel","paineladmin","staffpanel","ban","kick","jail","slay","freeze",
-        "noclip","vanish","spectate","espectador","espiao","spy","comando","command",
-        "cmd","cheat","hack","carp","serveradmin","admintools","commandbar","admincommands",
-        "painelcomandos","kill","explode","fling","godmode","god"
+        "noclip","vanish","spectate","espectador","espiao","comando","command",
+        "serveradmin","admintools","commandbar","admincommands",
+        "painelcomandos"
     }) do admToolStrong[word] = true end
 
-    local admToolMedium = {}
-    for _, word in ipairs({
-        "fly","voar","voo","invisible","invisivel","ghost","teleport","teleporte","tp",
-        "give","dar","tool","tools","rank","cargo","mod","owner","grant","panel","painel",
-        "camera","observar","watch","follow","seguir","inspect","toolbox","console","log"
-    }) do admToolMedium[word] = true end
+    local admPlainRoles = {
+        "membro","member","player","jogador","jogadora","user","usuario","vip","fan",
+        "fa","convidado","guest","iniciante","novato","comum","normal"
+    }
 
     local admKnownNames = {
         ["007xtreme2011"] = true,
@@ -7174,6 +7454,7 @@ do
 
     local function admTokens(text)
         local s = tostring(text or "")
+        s = s:gsub("(%u)(%u%l)", "%1 %2")
         s = s:gsub("(%l)(%u)", "%1 %2")
         s = s:gsub("(%a)(%d)", "%1 %2")
         s = s:gsub("(%d)(%a)", "%1 %2")
@@ -7193,7 +7474,11 @@ do
 
             if #word >= 5 then
                 for _, sub in ipairs(admNameSub) do
-                    if word:find(sub, 1, true) then return true end
+                    -- Prefixo apenas (adminzinho, administrar...). Evita falsos
+                    -- positivos como "badminton" ou "stafford".
+                    if word:sub(1, #sub) == sub then
+                        return true
+                    end
                 end
             end
         end
@@ -7211,16 +7496,25 @@ do
         local plain = string.lower(tostring(text or ""))
         if plain:find("admin", 1, true) or plain:find("kohls", 1, true)
             or plain:find("adonis", 1, true) or plain:find("infinite yield", 1, true)
+            or plain:find("infiniteyield", 1, true)
             or plain:find("spectate", 1, true) or plain:find("espectador", 1, true)
             or plain:find("noclip", 1, true) or plain:find("vanish", 1, true) then
             return "strong"
         end
 
-        for word in pairs(tokens) do
-            if admToolMedium[word] then return "medium" end
+        -- Ferramentas comuns (Fly, Camera, Tool, Teleport, Ghost etc.) nao
+        -- contam mais como admin: antes duas delas ja marcavam o jogador.
+        return nil
+    end
+
+    local function admRoleLooksPlain(role)
+        local tokens = admTokens(role)
+
+        for _, word in ipairs(admPlainRoles) do
+            if tokens[word] then return true end
         end
 
-        return nil
+        return false
     end
 
     local function admQueueGroupCheck(player)
@@ -7246,7 +7540,7 @@ do
                     local role = player:GetRoleInGroup(creatorId)
                     local rank = player:GetRankInGroup(creatorId)
 
-                    if type(rank) == "number" and rank >= 250 then
+                    if type(rank) == "number" and rank >= 250 and not admRoleLooksPlain(role) then
                         result = true
                     end
 
@@ -7275,7 +7569,7 @@ do
         end
 
         local flags = {}
-        local strong, score = false, 0
+        local strong = false
         local plainName = string.lower(tostring(player.Name or ""))
         local displayName = string.lower(tostring(player.DisplayName or ""))
 
@@ -7309,6 +7603,36 @@ do
             flags.grupo = true
         end
 
+        -- Atributos: apenas chaves explicitamente de admin/staff contam.
+        -- Chaves comuns em jogos (Role, Rank, Cargo, Owner, Creator, Mod etc.)
+        -- existiam em jogadores normais e marcavam todo mundo como ADM.
+        local function admAttributeIsTruthy(value)
+            if value == nil or value == false or value == 0 or value == "" then return false end
+            if value == true then return true end
+            if type(value) == "number" then return value > 0 end
+
+            if type(value) == "string" then
+                local trimmed = string.lower(value):match("^%s*(.-)%s*$") or ""
+
+                if trimmed == "" or trimmed == "false" or trimmed == "0"
+                    or trimmed == "nao" or trimmed == "no" or trimmed == "none"
+                    or trimmed == "nil" or trimmed == "null" or trimmed == "membro"
+                    or trimmed == "member" or trimmed == "player" or trimmed == "jogador"
+                    or trimmed == "user" or trimmed == "usuario" or trimmed == "civil"
+                    or trimmed == "civilian" or trimmed == "guest" or trimmed == "convidado" then
+                    return false
+                end
+
+                if trimmed == "true" or trimmed == "yes" or trimmed == "sim" then return true end
+                if admNameLooksAdmin(admTokens(trimmed)) then return true end
+
+                local number = tonumber(trimmed)
+                return number ~= nil and number > 0
+            end
+
+            return false
+        end
+
         local function checkAttributes(instance)
             if not instance or type(instance.GetAttributes) ~= "function" then return end
 
@@ -7316,14 +7640,11 @@ do
             if not ok or type(attrs) ~= "table" then return end
 
             for key, value in pairs(attrs) do
-                local lower = string.lower(tostring(key))
+                local tokens = admTokens(key)
+                local adminKey = tokens.admin or tokens.adm or tokens.admins
+                    or tokens.staff or tokens.administrator or tokens.administrador
 
-                if (lower:find("admin", 1, true) or lower:find("staff", 1, true)
-                    or lower:find("owner", 1, true) or lower:find("rank", 1, true)
-                    or lower:find("role", 1, true) or lower:find("cargo", 1, true)
-                    or lower:find("mod", 1, true) or lower:find("creator", 1, true)
-                    or lower:find("dono", 1, true))
-                    and value ~= nil and value ~= false and value ~= 0 and value ~= "" then
+                if adminKey and admAttributeIsTruthy(value) then
                     strong = true
                     flags.atributo = true
                 end
@@ -7340,13 +7661,9 @@ do
             if not ok or type(children) ~= "table" then return end
 
             for _, child in ipairs(children) do
-                local kind = admToolClass(child.Name)
-
-                if kind == "strong" then
+                if admToolClass(child.Name) == "strong" then
                     strong = true
                     flags.ferramenta = true
-                elseif kind == "medium" then
-                    score = score + 1
                 end
 
                 if isGui then
@@ -7364,11 +7681,6 @@ do
         checkContainer(player:FindFirstChildOfClass("Backpack"), false)
         checkContainer(player.Character, false)
         checkContainer(player:FindFirstChild("PlayerGui"), true)
-
-        if not strong and score >= 2 then
-            strong = true
-            flags.ferramenta = true
-        end
 
         local info = {
             checkedAt = now,
@@ -8149,7 +8461,7 @@ do
                             hiddenNow = admIsInvisible(ch)
                             distNow = (r.Position - myPos).Magnitude
 
-                            if hiddenNow and distNow <= 420 then
+                            if hiddenNow and distNow <= 180 then
                                 local velocityY = 0
                                 pcall(function() velocityY = math.abs(r.AssemblyLinearVelocity.Y) end)
                                 flyingNow = r.Anchored == true or velocityY > 8
@@ -8172,8 +8484,11 @@ do
                         admSusCache[player] = sus
                     end
 
-                    if sus and sus.hidden and (sus.flying or sus.observing)
-                        and sus.distance and sus.distance <= 420 then
+                    -- Para nao confundir jogadores normais com habilidades do jogo,
+                    -- o suspeito sem marca de ADM precisa estar invisivel, voando e
+                    -- olhando diretamente para voce ao mesmo tempo e bem perto.
+                    if sus and sus.hidden and sus.flying and sus.observing
+                        and sus.distance and sus.distance <= 180 then
                         local ch = player.Character
                         local r = ch and (ch:FindFirstChild("HumanoidRootPart") or ch:FindFirstChildWhichIsA("BasePart")) or nil
 
