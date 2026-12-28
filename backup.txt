@@ -3,7 +3,7 @@
 -- Opcional para pastas isoladas: cole o JSON de Aparencia > Exportar perfil
 -- entre os delimitadores abaixo. Usado somente onde ainda nao existe perfil da conta.
 -- Versao desta compilacao: mantenha este numero igual ao version.txt em cada publicacao.
-local LKZ_BUILD_VERSION = "1.0.24"
+local LKZ_BUILD_VERSION = "1.0.25"
 local portableProfile = [====[
 {"count":60,"revision":46,"schema":2,"values":{"ESP:Transparencia do preenchimento":45,"ESP:bind:Atalho: ESP Skeleton":"None","ESP:RGB nos elementos ESP":true,"ESP:bind:Atalho: Ativar ESP RGB":"None","ESP:ESP Distancia":false,"Aimbot:Forca da mira":50,"Ataque TP:Duracao do clique direito":1,"ESP:bind:Atalho: ESP Distancia":"None","Aparencia:bind:Atalho: Animação de abertura":"None","Aparencia:Cursor LKZ habilitado V2":true,"ESP:bind:Atalho: ESP Name":"None","Ataque TP:Distancia do alvo":4,"Iluminação:Intensidade do brilho":40,"Iluminação:bind:Atalho: Brilho extra":"None","ESP:Velocidade RGB":12,"Aparencia:Animação de abertura":true,"Ataque TP:Ignorar aliados no TP":true,"Aparencia:bind:Atalho: Animacao do fundo":"None","Ataque TP:bind:Atalho: Ignorar aliados no TP":"None","ESP:ESP Skeleton":true,"ESP:bind:Atalho: ESP Vida":"None","Aparencia:Poeira no fundo":true,"ESP:ESP Line":false,"Aimbot:Mostrar circulo FOV":false,"Aparencia:Velocidade da animacao":100,"Aimbot:Ativar Aimbot":true,"Iluminação:bind:Atalho: Sempre de dia":"None","Aimbot:bind:Segurar para mirar":"MouseButton2","Aimbot:bind:Atalho: Identificar aliado e inimigo":"None","ESP:Opacidade geral do ESP":100,"TP Jogadores:Distancia atras do jogador":5,"Ataque TP:Ativar ataque TP":false,"ESP:Ativar ESP RGB":true,"ESP:bind:Atalho: Ignorar aliados no ESP":"None","Aparencia:Escala do painel":100,"Aparencia:Usar mouse personalizado LKZ":true,"Iluminação:Brilho extra":false,"ESP:Espessura das linhas ESP":1,"Aimbot:Team check":true,"Aparencia:bind:Mostrar / ocultar janela":"Insert","Aimbot:bind:Atalho: Ativar Aimbot":"None","Ataque TP:Intervalo entre tentativas":600,"Aimbot:Distancia maxima":0,"Aparencia:Animacao do fundo":true,"Aparencia:bind:Atalho: Poeira no fundo":"None","Aparencia:Quantidade de particulas":24,"Aimbot:bind:Atalho: Mostrar circulo FOV":"None","ESP:ESP Name":true,"ESP:Identificar aliado e inimigo":true,"Aimbot:Raio do FOV":150,"Ataque TP:bind:Atalho: Ativar ataque TP":"None","Iluminação:Sempre de dia":false,"ESP:bind:Atalho: RGB nos elementos ESP":"None","ESP:Ignorar aliados no ESP":false,"Aparencia:bind:Atalho: Usar mouse personalizado LKZ":"None","Aimbot:bind:Atalho: Team check":"None","Aparencia:Tamanho do cursor LKZ V2":30,"ESP:bind:Atalho: ESP Line":"None","Aparencia:Tamanho do mouse LKZ":30,"ESP:ESP Vida":false}}
 ]====]
@@ -59,7 +59,11 @@ local controlDescriptions = {
     ["Escala do painel"] = "Ajusta o tamanho geral da interface. A escala automatica detecta a area util do Roblox e o controle manual funciona como ajuste fino.",
     ["Centralizar janela"] = "Painel: reposiciona a janela no centro da tela.",
     ["Salvar configuracoes agora"] = "Painel: grava as opcoes atuais no arquivo local do executor.",
-    ["Encerrar painel"] = "Painel: remove a interface, os destaques e as conexoes ativas."
+    ["Encerrar painel"] = "Painel: remove a interface, os destaques e as conexoes ativas.",
+    ["Fly indetectavel"] = "Voo suave por CFrame, sem BodyMover e sem alterar o estado do Humanoid. W/A/S/D voa, Espaco/E sobe, Ctrl/Q desce e Shift acelera.",
+    ["Velocidade do fly"] = "Universal: velocidade do voo em studs/s. Valores baixos sao mais discretos para anti-cheats de velocidade.",
+    ["Suavidade do voo"] = "Controla a inercia da aceleracao e da parada do voo. Mais suave evita mudancas bruscas de posicao.",
+    ["Impulso com Shift"] = "Segurar Shift multiplica a velocidade do fly por 1,8x."
 }
 
 local HttpService = game:GetService("HttpService")
@@ -5093,6 +5097,7 @@ do
 
                 self:AddBind({
                     Name = "Atalho: " .. s.Name,
+                    Default = s.BindDefault or "None",
                     Callback = function()
                         set(not value)
                     end
@@ -9201,6 +9206,10 @@ function controller.Destroy()
         pcall(controller.StopGhost, "destroy")
     end
 
+    if controller.StopFly then
+        pcall(controller.StopFly, "destroy")
+    end
+
     if controller.StopAmmo then
         pcall(controller.StopAmmo)
     end
@@ -10879,6 +10888,10 @@ local function startPanel()
     local function ghostActivate()
         if destroyed or ghostRun then return true end
 
+        if controller.StopFly then
+            pcall(controller.StopFly, "ghost")
+        end
+
         local character = me.Character
         local root = character and character:FindFirstChild("HumanoidRootPart")
         local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -11067,6 +11080,411 @@ local function startPanel()
             ghostState.speed = v
         end
     })
+
+    -- ============================================================
+    -- ABA FLY | FLY INDETECTAVEL (CFrame suave, sem fisica)
+    -- ============================================================
+    local Fly = Window:MakeTab({Name = "Fly"})
+
+    local flyState = {
+        enabled = false,
+        speed = 45,
+        smooth = 70,
+        boost = true
+    }
+    local flyRun = nil
+    local flyToggle = nil
+    local flyRenderStepName = "LKZ_FlyRender_" .. accountId
+    local flyStop, flyStep, flyAutoDisable
+
+    local function flyRootFor(character, humanoid)
+        if not character then return nil end
+
+        local root = character:FindFirstChild("HumanoidRootPart")
+
+        if (not root or not root:IsA("BasePart")) and humanoid and humanoid.RootPart then
+            root = humanoid.RootPart
+        end
+
+        if (not root or not root:IsA("BasePart")) and character.PrimaryPart then
+            root = character.PrimaryPart
+        end
+
+        if not root or not root:IsA("BasePart") then
+            local ok, found = pcall(function()
+                return character:FindFirstChildWhichIsA("BasePart")
+            end)
+
+            if ok then root = found end
+        end
+
+        if root and root:IsA("BasePart") then
+            return root
+        end
+
+        return nil
+    end
+
+    local function flyGetCharacter()
+        local character = me.Character
+        if not character then return nil end
+
+        local humanoid = character:FindFirstChildOfClass("Humanoid")
+        local root = flyRootFor(character, humanoid)
+
+        return character, root, humanoid
+    end
+
+    flyStop = function(reason)
+        local run = flyRun
+        if not run then return end
+
+        flyRun = nil
+
+        if run.bound then
+            pcall(function()
+                RunService:UnbindFromRenderStep(flyRenderStepName)
+            end)
+        end
+
+        if run.connection then
+            pcall(function() run.connection:Disconnect() end)
+            run.connection = nil
+        end
+
+        if run.root and run.root.Parent then
+            pcall(function()
+                run.root.AssemblyLinearVelocity = Vector3.zero
+                run.root.AssemblyAngularVelocity = Vector3.zero
+            end)
+        end
+
+        if reason == "error" then
+            issue("fly", run.error or "erro desconhecido")
+        end
+    end
+
+    local function flySyncToggleOff()
+        flyState.enabled = false
+
+        if destroyed or not flyToggle then return end
+
+        task.defer(function()
+            if flyToggle and not flyRun and not destroyed then
+                pcall(function() flyToggle:Set(false) end)
+            end
+        end)
+    end
+
+    flyAutoDisable = function(reason)
+        flyStop(reason)
+        flySyncToggleOff()
+    end
+
+    local function flyRender(dt)
+        if destroyed or not flyRun then return end
+
+        local ok, err = pcall(flyStep, dt)
+
+        if not ok then
+            if flyRun then flyRun.error = err end
+            flyAutoDisable("error")
+        end
+    end
+
+    local function flyBind(run)
+        local bound = pcall(function()
+            RunService:BindToRenderStep(
+                flyRenderStepName,
+                Enum.RenderPriority.Camera.Value - 1,
+                flyRender
+            )
+        end)
+
+        if bound then
+            run.bound = true
+            return true
+        end
+
+        local ok, connection = pcall(function()
+            return RunService.RenderStepped:Connect(flyRender)
+        end)
+
+        if ok and connection then
+            run.connection = connection
+            return true
+        end
+
+        return false
+    end
+
+    flyStep = function(dt)
+        local run = flyRun
+        if not run or destroyed then return end
+
+        local character, root, humanoid = flyGetCharacter()
+
+        if not character or not root or not humanoid or humanoid.Health <= 0 then
+            flyAutoDisable("character")
+            return
+        end
+
+        local seated = false
+        pcall(function() seated = humanoid.SeatPart ~= nil end)
+
+        if seated then
+            flyAutoDisable("seat")
+            return
+        end
+
+        if run.character ~= character or run.root ~= root or run.humanoid ~= humanoid then
+            run.character, run.root, run.humanoid = character, root, humanoid
+            run.pos = root.Position
+            run.lastPos = root.Position
+            run.vel = Vector3.zero
+        end
+
+        local step = math.clamp(tonumber(dt) or 0, 0, 0.05)
+        if step <= 0 then return end
+
+        local speed = math.clamp(tonumber(flyState.speed) or 45, 5, 400)
+
+        if flyState.boost and UIS:IsKeyDown(Enum.KeyCode.LeftShift) then
+            speed = speed * 1.8
+        end
+
+        local actual = root.Position
+
+        if (actual - run.lastPos).Magnitude > 3 + speed * step * 3 then
+            -- Teleporte externo, respawn ou empurrao forte: reancora o voo.
+            run.pos = actual
+            run.vel = Vector3.zero
+        end
+
+        local paused = UIS:GetFocusedTextBox() ~= nil
+
+        if not paused then
+            pcall(function()
+                paused = GuiService.MenuIsOpen == true
+            end)
+        end
+
+        local desired = Vector3.zero
+
+        if not paused then
+            local forwardInput = (UIS:IsKeyDown(Enum.KeyCode.W) and 1 or 0)
+                - (UIS:IsKeyDown(Enum.KeyCode.S) and 1 or 0)
+            local strafeInput = (UIS:IsKeyDown(Enum.KeyCode.D) and 1 or 0)
+                - (UIS:IsKeyDown(Enum.KeyCode.A) and 1 or 0)
+            local verticalInput = (
+                (UIS:IsKeyDown(Enum.KeyCode.Space) or UIS:IsKeyDown(Enum.KeyCode.E)) and 1 or 0
+            ) - (
+                (UIS:IsKeyDown(Enum.KeyCode.LeftControl) or UIS:IsKeyDown(Enum.KeyCode.Q)) and 1 or 0
+            )
+
+            if forwardInput ~= 0 or strafeInput ~= 0 or verticalInput ~= 0 then
+                local camera = Workspace.CurrentCamera
+                local forward = nil
+
+                if camera then
+                    local look = camera.CFrame.LookVector
+                    forward = Vector3.new(look.X, 0, look.Z)
+                end
+
+                if not forward or forward.Magnitude < 0.001 then
+                    local look = root.CFrame.LookVector
+                    forward = Vector3.new(look.X, 0, look.Z)
+                end
+
+                if forward.Magnitude < 0.001 then
+                    forward = Vector3.new(0, 0, -1)
+                else
+                    forward = forward.Unit
+                end
+
+                local right = Vector3.new(-forward.Z, 0, forward.X)
+                local move = forward * forwardInput + right * strafeInput
+                    + Vector3.new(0, verticalInput, 0)
+
+                if move.Magnitude > 1 then
+                    move = move.Unit
+                end
+
+                if move.Magnitude > 0.001 then
+                    desired = move * speed
+                end
+            end
+        end
+
+        local smooth = math.clamp(tonumber(flyState.smooth) or 70, 0, 100) / 100
+        local alpha = 1 - math.exp(-(6 + smooth * 30) * step)
+        run.vel = run.vel + (desired - run.vel) * alpha
+
+        if desired.Magnitude == 0 and run.vel.Magnitude < 0.05 then
+            run.vel = Vector3.zero
+        end
+
+        local nextPos = run.pos + run.vel * step
+        local base = root.CFrame
+
+        root.CFrame = CFrame.new(nextPos) * base.Rotation
+
+        pcall(function()
+            root.AssemblyLinearVelocity = Vector3.zero
+            root.AssemblyAngularVelocity = Vector3.zero
+            humanoid:Move(Vector3.zero, false)
+        end)
+
+        run.character = character
+        run.root = root
+        run.humanoid = humanoid
+        run.pos = nextPos
+        run.lastPos = nextPos
+    end
+
+    local function flyActivate()
+        if destroyed then return false end
+        if flyRun then return true end
+
+        local character, root, humanoid = flyGetCharacter()
+
+        if not character or not root or not humanoid or humanoid.Health <= 0 then
+            notify("Fly: personagem precisa estar disponivel.")
+            return false
+        end
+
+        local seated = false
+        pcall(function() seated = humanoid.SeatPart ~= nil end)
+
+        if seated then
+            notify("Fly: saia do assento antes de ativar.")
+            return false
+        end
+
+        if ghostRun and ghostStop then
+            pcall(ghostStop, "manual")
+
+            if ghostToggle then
+                task.defer(function()
+                    if ghostToggle and not ghostRun then
+                        pcall(function() ghostToggle:Set(false) end)
+                    end
+                end)
+            end
+        end
+
+        local run = {
+            character = character,
+            root = root,
+            humanoid = humanoid,
+            pos = root.Position,
+            lastPos = root.Position,
+            vel = Vector3.zero,
+            bound = false,
+            connection = nil
+        }
+
+        flyRun = run
+
+        if not flyBind(run) then
+            flyRun = nil
+            notify("Fly: nao foi possivel iniciar o loop.")
+            return false
+        end
+
+        pcall(function()
+            root.AssemblyLinearVelocity = Vector3.zero
+            root.AssemblyAngularVelocity = Vector3.zero
+            humanoid:Move(Vector3.zero, false)
+        end)
+
+        notify("Fly indetectavel ativado. W A S D voa, Espaco/E sobe, Ctrl/Q desce, Shift acelera.")
+        return true
+    end
+
+    local function flyRequest(enable)
+        if enable then
+            if flyRun then return true end
+            return flyActivate()
+        end
+
+        if flyRun then flyStop("manual") end
+        return true
+    end
+
+    controller.StopFly = function(reason)
+        flyStop(reason or "manual")
+        flySyncToggleOff()
+    end
+
+    Fly:AddSection({Name = "FLY | VOO INDETECTAVEL"})
+
+    Fly:AddParagraph(
+        "Como usar",
+        "Ative pelo botao ou pela tecla F (atalho configuravel). W/A/S/D voa na direcao da camera, Espaco ou E sobe, Ctrl ou Q desce e Shift acelera. Campo de texto e menu do Roblox pausam o voo. Ativar Ghost ou Fly desliga o outro."
+    )
+
+    flyToggle = Fly:AddToggle({
+        Name = "Fly indetectavel",
+        Default = false,
+        BindDefault = "F",
+        Callback = function(v)
+            flyState.enabled = v
+
+            local ok = flyRequest(v)
+
+            if v and not ok and flyToggle then
+                task.defer(function()
+                    if flyToggle and not flyRun and flyState.enabled then
+                        pcall(function() flyToggle:Set(false) end)
+                    end
+                end)
+            end
+        end
+    })
+
+    task.defer(function()
+        if flyState.enabled and not flyRun and flyToggle and not destroyed then
+            pcall(function() flyToggle:Set(false) end)
+        end
+    end)
+
+    Fly:AddSlider({
+        Name = "Velocidade do fly",
+        Min = 10,
+        Max = 200,
+        Default = 45,
+        Increment = 5,
+        ValueName = "studs/s",
+        Callback = function(v)
+            flyState.speed = v
+        end
+    })
+
+    Fly:AddSlider({
+        Name = "Suavidade do voo",
+        Min = 0,
+        Max = 100,
+        Default = 70,
+        Increment = 5,
+        ValueName = "%",
+        Callback = function(v)
+            flyState.smooth = v
+        end
+    })
+
+    Fly:AddToggle({
+        Name = "Impulso com Shift",
+        Default = true,
+        Callback = function(v)
+            flyState.boost = v
+        end
+    })
+
+    Fly:AddParagraph(
+        "Perfil indetectavel",
+        "O corpo se move apenas por CFrame suave, com passo limitado por quadro. Nao usa PlatformStand, ChangeState, BodyVelocity ou LinearVelocity, nao altera WalkSpeed/JumpPower, nao ancora o personagem e nao cria objetos nele. A aceleracao e a parada sao suavizadas. Mantenha a velocidade baixa para reduzir a chance de anti-cheats de velocidade: o padrao 45 studs/s e discreto."
+    )
 
     -- ============================================================
     -- ABA OUTROS | MUNICAO INFINITA
