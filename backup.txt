@@ -1,9 +1,9 @@
--- LKZ Painel PC V4.9 - perfil separado por conta e cartao visual de identidade.
+-- LKZ Painel PC + MOBILE V5.0 - perfil separado por conta e cartao visual de identidade.
 -- Use somente em experiencias em que esses recursos sao autorizados.
 -- Opcional para pastas isoladas: cole o JSON de Aparencia > Exportar perfil
 -- entre os delimitadores abaixo. Usado somente onde ainda nao existe perfil da conta.
 -- Versao desta compilacao: mantenha este numero igual ao version.txt em cada publicacao.
-local LKZ_BUILD_VERSION = "1.0.25"
+local LKZ_BUILD_VERSION = "1.0.26"
 local portableProfile = [====[
 {"count":60,"revision":46,"schema":2,"values":{"ESP:Transparencia do preenchimento":45,"ESP:bind:Atalho: ESP Skeleton":"None","ESP:RGB nos elementos ESP":true,"ESP:bind:Atalho: Ativar ESP RGB":"None","ESP:ESP Distancia":false,"Aimbot:Forca da mira":50,"Ataque TP:Duracao do clique direito":1,"ESP:bind:Atalho: ESP Distancia":"None","Aparencia:bind:Atalho: Animação de abertura":"None","Aparencia:Cursor LKZ habilitado V2":true,"ESP:bind:Atalho: ESP Name":"None","Ataque TP:Distancia do alvo":4,"Iluminação:Intensidade do brilho":40,"Iluminação:bind:Atalho: Brilho extra":"None","ESP:Velocidade RGB":12,"Aparencia:Animação de abertura":true,"Ataque TP:Ignorar aliados no TP":true,"Aparencia:bind:Atalho: Animacao do fundo":"None","Ataque TP:bind:Atalho: Ignorar aliados no TP":"None","ESP:ESP Skeleton":true,"ESP:bind:Atalho: ESP Vida":"None","Aparencia:Poeira no fundo":true,"ESP:ESP Line":false,"Aimbot:Mostrar circulo FOV":false,"Aparencia:Velocidade da animacao":100,"Aimbot:Ativar Aimbot":true,"Iluminação:bind:Atalho: Sempre de dia":"None","Aimbot:bind:Segurar para mirar":"MouseButton2","Aimbot:bind:Atalho: Identificar aliado e inimigo":"None","ESP:Opacidade geral do ESP":100,"TP Jogadores:Distancia atras do jogador":5,"Ataque TP:Ativar ataque TP":false,"ESP:Ativar ESP RGB":true,"ESP:bind:Atalho: Ignorar aliados no ESP":"None","Aparencia:Escala do painel":100,"Aparencia:Usar mouse personalizado LKZ":true,"Iluminação:Brilho extra":false,"ESP:Espessura das linhas ESP":1,"Aimbot:Team check":true,"Aparencia:bind:Mostrar / ocultar janela":"Insert","Aimbot:bind:Atalho: Ativar Aimbot":"None","Ataque TP:Intervalo entre tentativas":600,"Aimbot:Distancia maxima":0,"Aparencia:Animacao do fundo":true,"Aparencia:bind:Atalho: Poeira no fundo":"None","Aparencia:Quantidade de particulas":24,"Aimbot:bind:Atalho: Mostrar circulo FOV":"None","ESP:ESP Name":true,"ESP:Identificar aliado e inimigo":true,"Aimbot:Raio do FOV":150,"Ataque TP:bind:Atalho: Ativar ataque TP":"None","Iluminação:Sempre de dia":false,"ESP:bind:Atalho: RGB nos elementos ESP":"None","ESP:Ignorar aliados no ESP":false,"Aparencia:bind:Atalho: Usar mouse personalizado LKZ":"None","Aimbot:bind:Atalho: Team check":"None","Aparencia:Tamanho do cursor LKZ V2":30,"ESP:bind:Atalho: ESP Line":"None","Aparencia:Tamanho do mouse LKZ":30,"ESP:ESP Vida":false}}
 ]====]
@@ -50,9 +50,9 @@ local controlDescriptions = {
     ["Espessura das linhas ESP"] = "Ajusta a espessura do esqueleto e do tracer.",
     ["Velocidade RGB"] = "Universal: controla a velocidade da troca de cores do ESP.",
     ["Transparencia do preenchimento"] = "Universal: 0% deixa o preenchimento solido; 100% deixa apenas o contorno.",
-    ["Ativar Aimbot"] = "Ao segurar, a mira acompanha a cabeca visivel mais perto do cursor no FOV. Mantem o alvo ate perder a visao ou sair da area. Nao altera projeteis ou dano.",
+    ["Ativar Aimbot"] = "Ao segurar, a mira acompanha a cabeca visivel mais perto do cursor no FOV. Mantem o alvo ate perder a visao ou sair da area. Nao altera projeteis ou dano. No MOBILE, segure o botao MIRA na tela: o alvo mais proximo do centro e seguido.",
     ["Mostrar circulo FOV"] = "Universal: mostra a area de selecao da mira. Desenhado na interface do jogo.",
-    ["Raio do FOV"] = "Universal: tamanho em pixels da area ao redor do mouse usada para selecionar alvos.",
+    ["Raio do FOV"] = "Universal: tamanho em pixels da area ao redor do mouse (ou do centro da tela no MOBILE) usada para selecionar alvos.",
     ["Forca da mira"] = "Universal: valores maiores orientam a camera mais rapidamente para o alvo.",
     ["Animacao do fundo"] = "Pausa ou retoma as ondas, as faíscas e os reflexos do painel.",
     ["Velocidade da animacao"] = "Controla a velocidade das ondas e dos reflexos do letreiro LKZ.",
@@ -60,10 +60,10 @@ local controlDescriptions = {
     ["Centralizar janela"] = "Painel: reposiciona a janela no centro da tela.",
     ["Salvar configuracoes agora"] = "Painel: grava as opcoes atuais no arquivo local do executor.",
     ["Encerrar painel"] = "Painel: remove a interface, os destaques e as conexoes ativas.",
-    ["Fly indetectavel"] = "Voo suave por CFrame, sem BodyMover e sem alterar o estado do Humanoid. W/A/S/D voa, Espaco/E sobe, Ctrl/Q desce e Shift acelera.",
+    ["Fly indetectavel"] = "Voo suave por CFrame, sem BodyMover e sem alterar o estado do Humanoid. W/A/S/D voa, Espaco/E sobe, Ctrl/Q desce e Shift acelera. No MOBILE, use o joystick virtual, os botoes SUBIR/DESCER e TURBO.",
     ["Velocidade do fly"] = "Universal: velocidade do voo em studs/s. Valores baixos sao mais discretos para anti-cheats de velocidade.",
     ["Suavidade do voo"] = "Controla a inercia da aceleracao e da parada do voo. Mais suave evita mudancas bruscas de posicao.",
-    ["Impulso com Shift"] = "Segurar Shift multiplica a velocidade do fly por 1,8x."
+    ["Impulso com Shift"] = "Segurar Shift multiplica a velocidade do fly por 1,8x. No MOBILE, o botao TURBO faz o mesmo papel."
 }
 
 local HttpService = game:GetService("HttpService")
@@ -105,6 +105,16 @@ end
 
 local localGui = servicePlayers.LocalPlayer:WaitForChild("PlayerGui")
 local reported = {}
+
+-- Deteccao automatica de plataforma: celular/tablet (toque) ou PC (mouse/teclado).
+local LKZ_INPUT_SERVICE = game:GetService("UserInputService")
+local LKZ_IS_MOBILE = false
+pcall(function()
+    LKZ_IS_MOBILE = LKZ_INPUT_SERVICE.TouchEnabled == true
+        and (LKZ_INPUT_SERVICE.KeyboardEnabled ~= true or LKZ_INPUT_SERVICE.MouseEnabled ~= true)
+end)
+local LKZ_DEVICE_LABEL = LKZ_IS_MOBILE and "MOBILE" or "PC"
+pcall(function() env.LKZ_Device = LKZ_DEVICE_LABEL end)
 
 local function issue(area, message)
     local now = os.clock()
@@ -1244,12 +1254,14 @@ do
             l.BackgroundTransparency=i*.5
         end
 
-        captionAt(parent,"PAINEL",121,19,68,26,15,true,rgb(255,241,240))
+        local mobileTag = LKZ_IS_MOBILE == true
+        captionAt(parent,"PAINEL",mobileTag and 112 or 121,19,68,26,mobileTag and 14 or 15,true,rgb(255,241,240))
 
-        local tag=slab(parent,"Platform",188,22,28,20,rgb(118,12,29),.44,3,5)
+        local tagWidth = mobileTag and 44 or 28
+        local tag=slab(parent,"Platform",mobileTag and 176 or 188,22,tagWidth,20,rgb(118,12,29),.44,3,5)
         edge(tag,rgb(255,79,88),.52)
 
-        local name=captionAt(tag,"PC",0,0,28,20,11,true,rgb(255,148,147))
+        local name=captionAt(tag,LKZ_DEVICE_LABEL,0,0,tagWidth,20,mobileTag and 9 or 11,true,rgb(255,148,147))
         name.TextXAlignment=Enum.TextXAlignment.Center
 
         return function(t)
@@ -2381,7 +2393,7 @@ do
 
     function OrionLib:MakeWindow(options)
         root = make("ScreenGui",{
-            Name = "LKZPainelPC",
+            Name = LKZ_IS_MOBILE and "LKZPainelMobile" or "LKZPainelPC",
             Enabled = false,
             ResetOnSpawn = false,
             ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
@@ -2503,15 +2515,28 @@ do
                 insetY = math.max(0,inset.Y)
             end)
 
-            local availableWidth = math.max(1,viewport.X-40)
-            local availableHeight = math.max(1,viewport.Y-math.max(48,insetY+32))
+            -- No MOBILE a janela aproveita melhor a area util e os alvos de toque.
+            local availableWidth = math.max(1,viewport.X-(LKZ_IS_MOBILE and 10 or 40))
+            local availableHeight = math.max(1,viewport.Y-(
+                LKZ_IS_MOBILE and math.max(44,insetY+10) or math.max(48,insetY+32)
+            ))
 
             -- Referencia de 1280x720: 1920x1080 sobe para 150% automaticamente.
-            local resolutionScale = math.clamp(
-                math.min(viewport.X/1280,viewport.Y/720),
-                0.78,
-                1.50
-            )
+            -- No MOBILE/tablet a referencia acompanha telas pequenas e grandes.
+            local resolutionScale
+            if LKZ_IS_MOBILE then
+                resolutionScale = math.clamp(
+                    math.min(viewport.X/900,viewport.Y/520),
+                    0.55,
+                    1.30
+                )
+            else
+                resolutionScale = math.clamp(
+                    math.min(viewport.X/1280,viewport.Y/720),
+                    0.78,
+                    1.50
+                )
+            end
 
             -- Nunca deixa o painel ultrapassar a area util da tela.
             local fitScale = math.min(availableWidth/664,availableHeight/436)
@@ -2717,12 +2742,12 @@ do
         local updateVersionLabel=make("TextLabel",{
             Name="LKZ_ReleaseVersion",
             Position=px(18,400),
-            Size=px(138,14),
+            Size=px(LKZ_IS_MOBILE and 152 or 138,14),
             BackgroundTransparency=1,
             BorderSizePixel=0,
             Font=Enum.Font.GothamBold,
             TextSize=10,
-            Text="LKZ PC  •  v"..LKZ_BUILD_VERSION,
+            Text="LKZ "..LKZ_DEVICE_LABEL.."  •  v"..LKZ_BUILD_VERSION,
             TextColor3=white,
             TextStrokeColor3=rgb(25,5,13),
             TextStrokeTransparency=.45,
@@ -2766,7 +2791,7 @@ do
             updateStatusGlow.Transparency=.2
 
             if version and tostring(version)~="" then
-                updateVersionLabel.Text="LKZ PC  •  v"..tostring(version)
+                updateVersionLabel.Text="LKZ "..LKZ_DEVICE_LABEL.."  •  v"..tostring(version)
             end
 
             if statusName=="ATUALIZADO" then
@@ -2940,30 +2965,52 @@ do
         content=slab(window,"Pages",182,78,474,344,white,1,5)
         content.ClipsDescendants = true
 
-        local dragging, startMouse, startPosition
+        local dragging, dragTouch, startMouse, startPosition
 
         title.Active = true
 
         on(title.InputBegan,function(input)
+            if dragging then return end
+
             if input.UserInputType == Enum.UserInputType.MouseButton1 then
                 dragging = true
+                dragTouch = nil
                 startMouse = UIS:GetMouseLocation()
+                startPosition = window.Position
+            elseif input.UserInputType == Enum.UserInputType.Touch then
+                dragging = true
+                dragTouch = input
+                startMouse = Vector2.new(input.Position.X,input.Position.Y)
                 startPosition = window.Position
             end
         end)
 
         on(UIS.InputEnded,function(input)
+            if not dragging then return end
+
             if input.UserInputType == Enum.UserInputType.MouseButton1 then
                 dragging = false
+                dragTouch = nil
+            elseif input.UserInputType == Enum.UserInputType.Touch and input == dragTouch then
+                dragging = false
+                dragTouch = nil
             end
         end)
 
         on(UIS.InputChanged,function(input)
-            if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
-                local delta = UIS:GetMouseLocation() - startMouse
-                window.Position = startPosition + UDim2.fromOffset(delta.X,delta.Y)
-                pcall(r6PreviewUpdatePosition)
+            if not dragging then return end
+
+            local delta
+            if input.UserInputType == Enum.UserInputType.MouseMovement and not dragTouch then
+                delta = UIS:GetMouseLocation() - startMouse
+            elseif input.UserInputType == Enum.UserInputType.Touch and input == dragTouch then
+                delta = Vector2.new(input.Position.X,input.Position.Y) - startMouse
+            else
+                return
             end
+
+            window.Position = startPosition + UDim2.fromOffset(delta.X,delta.Y)
+            pcall(r6PreviewUpdatePosition)
         end)
 
         -- Busca local. Os resultados navegam ate o controle sem acionar a funcao.
@@ -3019,6 +3066,8 @@ do
             ScrollBarThickness=3,
             Visible=false,
             Active=true,
+            ScrollingEnabled=true,
+            ScrollingDirection=Enum.ScrollingDirection.Y,
             ClipsDescendants=true,
             BorderSizePixel=0,
             BackgroundColor3=Color3.fromRGB(13,7,12),
@@ -3251,6 +3300,16 @@ do
             end)
         end
 
+        -- Alterna o painel pelo botao flutuante do MOBILE (e por outros atalhos externos).
+        self.TogglePanel=function(force)
+            if closed then return false end
+            local target = force==nil and (not panelTargetVisible) or (force==true)
+            endOpening()
+            dismiss()
+            cancelBind()
+            return self._setPanelVisible(target)
+        end
+
         local function searchPanel()
             local words = {}
 
@@ -3397,8 +3456,21 @@ do
             r6PreviewFrame = frame
             round(frame,14)
 
+            -- No MOBILE a janela R6 reduz o necessario para caber inteira na tela.
+            local function previewBaseScale()
+                if not LKZ_IS_MOBILE then return 0.965 end
+                local camera=previewWorkspace.CurrentCamera
+                local viewport=camera and camera.ViewportSize
+                if not viewport or viewport.X<=0 or viewport.Y<=0 then return 0.965 end
+                return math.clamp(
+                    math.min((viewport.X-16)/frameWidth,(viewport.Y-16)/frameHeight),
+                    0.35,
+                    0.965
+                )
+            end
+
             -- A janela independente usa a mesma base cromática e o mesmo fluxo animado do painel.
-            local studioScale=make("UIScale",{Scale=.965},frame)
+            local studioScale=make("UIScale",{Scale=previewBaseScale()},frame)
             local studioFrameEdge=edge(frame,rgb(255,96,95),0,1.4)
             local studioFramePulse=addStudioMotion(studioTweenService:Create(
                 studioFrameEdge,
@@ -3929,7 +4001,9 @@ do
                 Size=UDim2.new(1,-20,0,30),
                 BackgroundTransparency=1,
                 BorderSizePixel=0,
-                Text="CLIQUE E ARRASTE OS ELEMENTOS NA PRÉVIA\nSOLTE PARA APLICAR AO ESP",
+                Text=LKZ_IS_MOBILE
+                    and "TOQUE E ARRASTE OS ELEMENTOS NA PRÉVIA\nSOLTE PARA APLICAR AO ESP"
+                    or "CLIQUE E ARRASTE OS ELEMENTOS NA PRÉVIA\nSOLTE PARA APLICAR AO ESP",
                 Font=Enum.Font.GothamBold,
                 TextSize=8,
                 TextColor3=rgb(255,168,182),
@@ -4120,6 +4194,7 @@ do
             local studioDragging=false
             local studioDragStart=nil
             local studioDragOrigin=nil
+            local studioDragInput=nil
             local studioVisibilityTarget=false
             local studioTransition=nil
             local studioScaleTransition=nil
@@ -4129,8 +4204,14 @@ do
                 local viewport=camera and camera.ViewportSize
                 if not viewport then return x,y end
 
-                x=math.clamp(x,8,math.max(8,viewport.X-frameWidth-8))
-                y=math.clamp(y,8,math.max(8,viewport.Y-frameHeight-8))
+                local frameVisualWidth,frameVisualHeight=frameWidth,frameHeight
+                if LKZ_IS_MOBILE then
+                    local scale=previewBaseScale()
+                    frameVisualWidth,frameVisualHeight=frameWidth*scale,frameHeight*scale
+                end
+
+                x=math.clamp(x,8,math.max(8,viewport.X-frameVisualWidth-8))
+                y=math.clamp(y,8,math.max(8,viewport.Y-frameVisualHeight-8))
                 return x,y
             end
 
@@ -4141,6 +4222,16 @@ do
                 if not viewport then return end
 
                 local panelPosition=window.AbsolutePosition
+                local frameVisualWidth,frameVisualHeight=frameWidth,frameHeight
+                if LKZ_IS_MOBILE then
+                    local scale=previewBaseScale()
+                    frameVisualWidth,frameVisualHeight=frameWidth*scale,frameHeight*scale
+                end
+
+                if LKZ_IS_MOBILE and studioVisibilityTarget and not studioTransition then
+                    studioScale.Scale=previewBaseScale()
+                end
+
                 local x,y
 
                 if studioUserOffset then
@@ -4149,16 +4240,16 @@ do
                 else
                     x=panelPosition.X+window.AbsoluteSize.X+12
 
-                    if x+frameWidth>viewport.X-8 then
-                        local left=panelPosition.X-frameWidth-12
+                    if x+frameVisualWidth>viewport.X-8 then
+                        local left=panelPosition.X-frameVisualWidth-12
                         if left>=8 then
                             x=left
                         else
-                            x=math.max(8,viewport.X-frameWidth-8)
+                            x=math.max(8,viewport.X-frameVisualWidth-8)
                         end
                     end
 
-                    y=panelPosition.Y+(window.AbsoluteSize.Y-frameHeight)*.5
+                    y=panelPosition.Y+(window.AbsoluteSize.Y-frameVisualHeight)*.5
                 end
 
                 x,y=clampStudioPosition(x,y)
@@ -4208,6 +4299,7 @@ do
                     local target=updatePosition()
                     if not target then return end
 
+                    local baseScale=previewBaseScale()
                     setStudioMotion(true)
                     studioBackdrop.Visible=true
                     if not frame.Visible then
@@ -4216,7 +4308,7 @@ do
                         local origin,opensToRight=studioPanelCorner(target)
                         frame.Position=UDim2.fromOffset(origin.X,origin.Y)
                         frame.Rotation=0
-                        studioScale.Scale=.78
+                        studioScale.Scale=.78*baseScale
                     end
 
                     local info=TweenInfo.new(.62,Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
@@ -4225,7 +4317,7 @@ do
                         Position=UDim2.fromOffset(target.X,target.Y),
                         Rotation=0
                     })
-                    studioScaleTransition=studioTweenService:Create(studioScale,info,{Scale=1})
+                    studioScaleTransition=studioTweenService:Create(studioScale,info,{Scale=baseScale})
                 else
                     if not frame.Visible then
                         studioBackdrop.Visible=false
@@ -4235,13 +4327,14 @@ do
 
                     local current=frame.AbsolutePosition
                     local origin,opensToRight=studioPanelCorner(Vector2.new(current.X,current.Y))
+                    local baseScale=previewBaseScale()
                     local info=TweenInfo.new(.42,Enum.EasingStyle.Quint,Enum.EasingDirection.In)
                     studioTransition=studioTweenService:Create(frame,info,{
                         GroupTransparency=1,
                         Position=UDim2.fromOffset(origin.X,origin.Y),
                         Rotation=0
                     })
-                    studioScaleTransition=studioTweenService:Create(studioScale,info,{Scale=.78})
+                    studioScaleTransition=studioTweenService:Create(studioScale,info,{Scale=.78*baseScale})
                 end
 
                 local activeTween=studioTransition
@@ -4297,7 +4390,7 @@ do
                     if not object.Visible or studioDragging or layoutDragging then return end
 
                     layoutDragging={
-                        key=key,object=object,outline=outline,scale=scale,
+                        key=key,object=object,outline=outline,scale=scale,input=input,
                         pointer=Vector2.new(input.Position.X,input.Position.Y),
                         origin=Vector2.new(object.Position.X.Offset,object.Position.Y.Offset)
                     }
@@ -4322,8 +4415,13 @@ do
                 if not drag then return end
                 if input.UserInputType~=Enum.UserInputType.MouseMovement
                     and input.UserInputType~=Enum.UserInputType.Touch then return end
+                if input.UserInputType==Enum.UserInputType.Touch and drag.input~=input then return end
 
                 local delta=Vector2.new(input.Position.X,input.Position.Y)-drag.pointer
+                if LKZ_IS_MOBILE then
+                    local previewScale=math.max(studioScale.Scale,0.1)
+                    delta=delta/previewScale
+                end
                 local x,y=clampPreviewPoint(drag.object,drag.origin.X+delta.X,drag.origin.Y+delta.Y)
                 drag.object.Position=UDim2.fromOffset(x,y)
 
@@ -4373,8 +4471,9 @@ do
                 cancelStudioTransition()
                 studioVisibilityTarget=true
                 frame.GroupTransparency=0
-                studioScale.Scale=1
+                studioScale.Scale=LKZ_IS_MOBILE and previewBaseScale() or 1
                 studioDragging=true
+                studioDragInput=input
                 studioDragStart=Vector2.new(input.Position.X,input.Position.Y)
                 studioDragOrigin=Vector2.new(frame.AbsolutePosition.X,frame.AbsolutePosition.Y)
             end)
@@ -4387,6 +4486,7 @@ do
                 if not studioDragging or not studioDragStart or not studioDragOrigin then return end
                 if input.UserInputType~=Enum.UserInputType.MouseMovement
                     and input.UserInputType~=Enum.UserInputType.Touch then return end
+                if input.UserInputType==Enum.UserInputType.Touch and studioDragInput~=input then return end
 
                 local pointer=Vector2.new(input.Position.X,input.Position.Y)
                 local delta=pointer-studioDragStart
@@ -4401,10 +4501,16 @@ do
                 if input.UserInputType~=Enum.UserInputType.MouseButton1
                     and input.UserInputType~=Enum.UserInputType.Touch then return end
 
-                if layoutDragging then finishLayoutDrag() end
+                local isTouch=input.UserInputType==Enum.UserInputType.Touch
+
+                if layoutDragging and (not isTouch or layoutDragging.input==input) then
+                    finishLayoutDrag()
+                end
                 if not studioDragging then return end
+                if isTouch and studioDragInput~=input then return end
 
                 studioDragging=false
+                studioDragInput=nil
                 local current=frame.AbsolutePosition
                 local x,y=clampStudioPosition(current.X,current.Y)
                 frame.Position=UDim2.fromOffset(x,y)
@@ -4521,6 +4627,9 @@ do
                 ScrollBarImageColor3 = rgb(229,40,64),
                 CanvasSize = UDim2.new(),
                 AutomaticCanvasSize = Enum.AutomaticSize.Y,
+                Active = true,
+                ScrollingEnabled = true,
+                ScrollingDirection = Enum.ScrollingDirection.Y,
                 Visible = #tabs == 0
             },content)
 
@@ -4943,8 +5052,23 @@ do
 
                 slot.value = validBind(preferences[key]) and preferences[key] or (s.Default or "None")
 
+                local mobileBindLabel = "Toque na tela"
+                if s.Name == "Mostrar / ocultar janela" then
+                    mobileBindLabel = "Botao LKZ"
+                elseif s.Name == "Segurar para mirar" then
+                    mobileBindLabel = "Botao MIRA"
+                elseif s.Name == "Tecla de recarga" then
+                    mobileBindLabel = "Botao na aba"
+                elseif type(s.Name) == "string" and string.sub(s.Name,1,9) == "Atalho: " then
+                    mobileBindLabel = "Toque no botao"
+                end
+
                 function slot.display()
-                    selectKey.Text = slot.value == "None" and "Sem tecla" or slot.value
+                    if LKZ_IS_MOBILE then
+                        selectKey.Text = mobileBindLabel
+                    else
+                        selectKey.Text = slot.value == "None" and "Sem tecla" or slot.value
+                    end
                 end
 
                 function slot.set(name)
@@ -4979,33 +5103,40 @@ do
                     return true
                 end
 
-                activate(selectKey, function(input)
-                    if closed or not ready then return end
+                if LKZ_IS_MOBILE then
+                    -- No MOBILE as acoes usam botoes de toque na tela; o valor do
+                    -- atalho continua salvo no perfil para uso com teclado fisico.
+                    selectKey.Active = false
+                    selectKey.AutoButtonColor = false
+                else
+                    activate(selectKey, function(input)
+                        if closed or not ready then return end
 
-                    if bindingCapture == slot and input and input.UserInputType == Enum.UserInputType.MouseButton1 then
-                        -- Activated ja ocorre na soltura do botao esquerdo.
-                        bindingCapture = nil
-                        slot.set("MouseButton1")
-                        return
-                    end
-
-                    cancelBind()
-
-                    local focused = UIS:GetFocusedTextBox()
-                    if focused then focused:ReleaseFocus() end
-
-                    bindingCapture = slot
-                    selectKey.Text = "Tecla ou mouse?"
-
-                    local timer = {}
-                    slot.timer = timer
-
-                    task.delay(12, function()
-                        if not closed and bindingCapture == slot and slot.timer == timer then
-                            cancelBind()
+                        if bindingCapture == slot and input and input.UserInputType == Enum.UserInputType.MouseButton1 then
+                            -- Activated ja ocorre na soltura do botao esquerdo.
+                            bindingCapture = nil
+                            slot.set("MouseButton1")
+                            return
                         end
+
+                        cancelBind()
+
+                        local focused = UIS:GetFocusedTextBox()
+                        if focused then focused:ReleaseFocus() end
+
+                        bindingCapture = slot
+                        selectKey.Text = "Tecla ou mouse?"
+
+                        local timer = {}
+                        slot.timer = timer
+
+                        task.delay(12, function()
+                            if not closed and bindingCapture == slot and slot.timer == timer then
+                                cancelBind()
+                            end
+                        end)
                     end)
-                end)
+                end
 
                 table.insert(binds, slot)
                 slot.set(slot.value)
@@ -5117,15 +5248,38 @@ do
 
                 local r = row(64,s.Name)
 
-                local label = text(r,"",UDim2.new(1,-82,0,29))
+                local label = text(r,"",LKZ_IS_MOBILE and UDim2.new(1,-92,0,29) or UDim2.new(1,-82,0,29))
                 label.TextSize=13
 
-                local less=button(r,"−",UDim2.fromOffset(26,23),UDim2.new(1,-66,0,4))
-                local more=button(r,"+",UDim2.fromOffset(26,23),UDim2.new(1,-36,0,4))
+                local less,more
+                if LKZ_IS_MOBILE then
+                    -- Alvos de toque maiores, mantendo o mesmo desenho do controle.
+                    less=button(r,"−",UDim2.fromOffset(32,28),UDim2.new(1,-78,0,3))
+                    more=button(r,"+",UDim2.fromOffset(32,28),UDim2.new(1,-42,0,3))
+                else
+                    less=button(r,"−",UDim2.fromOffset(26,23),UDim2.new(1,-66,0,4))
+                    more=button(r,"+",UDim2.fromOffset(26,23),UDim2.new(1,-36,0,4))
+                end
 
-                local gesture, gestureStartValue
+                local gesture, gestureStartValue, gestureInput
 
                 local bar = button(r,"",UDim2.new(1,-20,0,18),UDim2.fromOffset(10,35))
+
+                -- No MOBILE uma area invisivel maior captura o toque sem alterar o visual.
+                local touchArea = bar
+                if LKZ_IS_MOBILE then
+                    touchArea = make("TextButton",{
+                        Name="SliderTouchArea",
+                        Text="",
+                        Size=UDim2.new(1,-20,0,32),
+                        Position=UDim2.fromOffset(10,30),
+                        BackgroundTransparency=1,
+                        BorderSizePixel=0,
+                        AutoButtonColor=false,
+                        Active=true,
+                        ZIndex=bar.ZIndex+1
+                    },r)
+                end
 
                 local fill = make("Frame",{
                     BackgroundColor3 = white,
@@ -5169,9 +5323,14 @@ do
                     remember(key,value,sliding,gesture)
                 end
 
-                local function move()
+                local function move(input)
                     local inset = game:GetService("GuiService"):GetGuiInset()
-                    local x = UIS:GetMouseLocation().X - inset.X
+                    local x
+                    if input and input.UserInputType == Enum.UserInputType.Touch then
+                        x = input.Position.X - inset.X
+                    else
+                        x = UIS:GetMouseLocation().X - inset.X
+                    end
 
                     set(
                         s.Min + math.clamp(
@@ -5210,26 +5369,32 @@ do
                     end
                 end)
 
-                on(bar.InputBegan,function(input)
-                    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+                on(touchArea.InputBegan,function(input)
+                    local kind = input.UserInputType
+                    if kind == Enum.UserInputType.MouseButton1 or kind == Enum.UserInputType.Touch then
                         cancelBind()
                         gesture={}
                         gestureStartValue=value
+                        gestureInput = kind == Enum.UserInputType.Touch and input or nil
                         sliding=true
-                        move()
+                        move(input)
                     end
                 end)
 
                 on(UIS.InputChanged,function(input)
-                    if sliding and input.UserInputType == Enum.UserInputType.MouseMovement then
+                    if not sliding then return end
+
+                    if input.UserInputType == Enum.UserInputType.MouseMovement and not gestureInput then
                         move()
+                    elseif input.UserInputType == Enum.UserInputType.Touch and input == gestureInput then
+                        move(input)
                     end
                 end)
 
                 local function finishDrag()
                     if not sliding then return end
 
-                    sliding,gesture=false,nil
+                    sliding,gesture,gestureInput=false,nil,nil
 
                     if ready and not closed then
                         if gestureStartValue ~= nil and gestureStartValue ~= value then
@@ -5247,6 +5412,8 @@ do
 
                 on(UIS.InputEnded,function(input)
                     if input.UserInputType == Enum.UserInputType.MouseButton1 then
+                        finishDrag()
+                    elseif input.UserInputType == Enum.UserInputType.Touch and input == gestureInput then
                         finishDrag()
                     end
                 end)
@@ -5291,6 +5458,10 @@ do
                     Size = UDim2.new(1,-20,0,158),
                     CanvasSize = UDim2.new(),
                     AutomaticCanvasSize = Enum.AutomaticSize.Y,
+                    Active = true,
+                    ScrollingEnabled = true,
+                    ScrollingDirection = Enum.ScrollingDirection.Y,
+                    ElasticBehavior = Enum.ElasticBehavior.Never,
                     ScrollBarThickness = 4,
                     ScrollBarImageColor3 = Color3.fromRGB(205,24,50),
                     BackgroundColor3 = Color3.fromRGB(13,8,12),
@@ -6161,10 +6332,7 @@ local state = {
     espRGB = true,
     lineThickness = 2,
     identify = true,
-    espOpacity = 1,
-    admNear = 80,
-    admAlert = true,
-    admPreviewUntil = 0
+    espOpacity = 1
 }
 
 -- Layout compartilhado entre a prévia R6 e os elementos do ESP existente.
@@ -6412,6 +6580,554 @@ local function ui(class, properties, parent)
 
     obj.Parent = parent
     return obj
+end
+
+-- ============================================================
+-- CONTROLES DE TOQUE (MOBILE)
+-- Painel flutuante, botao de mira (segurar) e controles de Fly/Ghost.
+-- ============================================================
+local lkzMobile = nil
+
+do
+    local function buildMobileControls()
+        local gui = ui("ScreenGui",{
+            Name = "LKZ_MobileControls",
+            ResetOnSpawn = false,
+            IgnoreGuiInset = true,
+            DisplayOrder = 2147483645,
+            ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+        },localGui)
+
+        local accent = Color3.fromRGB(255,65,90)
+        local dark = Color3.fromRGB(30,10,18)
+        local textColor = Color3.fromRGB(255,236,240)
+
+        local controls = {
+            gui = gui,
+            connections = {},
+            aim = false,
+            aimDown = false,
+            mode = nil,
+            moveX = 0,
+            moveY = 0,
+            vertical = 0,
+            boost = false,
+            touchCount = 0,
+            lookGate = nil,
+            lookDelta = Vector2.zero,
+            lookTouches = {},
+            onAimRelease = nil
+        }
+
+        local function addCorner(object,radius)
+            ui("UICorner",{CornerRadius=UDim.new(0,radius)},object)
+        end
+
+        local function addStroke(object,color,transparency,thickness)
+            ui("UIStroke",{
+                ApplyStrokeMode=Enum.ApplyStrokeMode.Border,
+                Color=color or accent,
+                Transparency=transparency or 0.25,
+                Thickness=thickness or 1.3
+            },object)
+        end
+
+        -- Botao flutuante que abre e fecha o painel no celular.
+        local panelButton = ui("TextButton",{
+            Name = "LKZPanelToggle",
+            Text = "LKZ",
+            Font = Enum.Font.GothamBlack,
+            TextSize = 13,
+            TextColor3 = textColor,
+            BackgroundColor3 = Color3.fromRGB(44,11,23),
+            BackgroundTransparency = 0.06,
+            BorderSizePixel = 0,
+            AutoButtonColor = false,
+            Active = true,
+            Size = UDim2.fromOffset(56,46),
+            AnchorPoint = Vector2.new(1,0),
+            ZIndex = 30
+        },gui)
+        addCorner(panelButton,13)
+        addStroke(panelButton,accent,0.18,1.5)
+
+        -- Botao de mira: segurar para o Aimbot seguir o alvo mais proximo do centro.
+        local aimButton = ui("TextButton",{
+            Name = "LKZAimButton",
+            Text = "MIRA",
+            Font = Enum.Font.GothamBlack,
+            TextSize = 13,
+            TextColor3 = textColor,
+            BackgroundColor3 = Color3.fromRGB(64,12,29),
+            BackgroundTransparency = 0.08,
+            BorderSizePixel = 0,
+            AutoButtonColor = false,
+            Active = true,
+            Visible = false,
+            Size = UDim2.fromOffset(76,76),
+            ZIndex = 26
+        },gui)
+        addCorner(aimButton,38)
+        addStroke(aimButton,Color3.fromRGB(255,105,125),0.08,1.8)
+
+        -- Joystick virtual (Fly/Ghost).
+        local joyBase = ui("Frame",{
+            Name = "LKZMovePad",
+            Size = UDim2.fromOffset(124,124),
+            BackgroundColor3 = dark,
+            BackgroundTransparency = 0.42,
+            BorderSizePixel = 0,
+            Active = true,
+            Visible = false,
+            ZIndex = 22
+        },gui)
+        addCorner(joyBase,62)
+        addStroke(joyBase,accent,0.2,1.7)
+
+        local joyRing = ui("Frame",{
+            Name = "Ring",
+            Size = UDim2.fromScale(0.62,0.62),
+            Position = UDim2.fromScale(0.5,0.5),
+            AnchorPoint = Vector2.new(0.5,0.5),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            Active = false,
+            ZIndex = 22
+        },joyBase)
+        addCorner(joyRing,999)
+        addStroke(joyRing,Color3.fromRGB(255,120,138),0.45,1)
+
+        local joyKnob = ui("Frame",{
+            Name = "Knob",
+            Size = UDim2.fromOffset(48,48),
+            Position = UDim2.fromScale(0.5,0.5),
+            AnchorPoint = Vector2.new(0.5,0.5),
+            BackgroundColor3 = Color3.fromRGB(190,30,62),
+            BackgroundTransparency = 0.06,
+            BorderSizePixel = 0,
+            Active = false,
+            ZIndex = 23
+        },joyBase)
+        addCorner(joyKnob,24)
+        addStroke(joyKnob,Color3.fromRGB(255,150,165),0.15,1.4)
+
+        local function roundButton(name,label)
+            local b = ui("TextButton",{
+                Name = name,
+                Text = label,
+                Font = Enum.Font.GothamBold,
+                TextSize = 10,
+                TextColor3 = textColor,
+                BackgroundColor3 = dark,
+                BackgroundTransparency = 0.12,
+                BorderSizePixel = 0,
+                AutoButtonColor = false,
+                Active = true,
+                Visible = false,
+                Size = UDim2.fromOffset(64,56),
+                ZIndex = 24
+            },gui)
+            addCorner(b,15)
+            addStroke(b,accent,0.24,1.4)
+            return b
+        end
+
+        local upButton = roundButton("LKZFlyUp","SUBIR")
+        local downButton = roundButton("LKZFlyDown","DESCER")
+        local boostButton = roundButton("LKZBoost","TURBO")
+        boostButton.TextSize = 9
+
+        local aimRef = nil
+        local joyRef = nil
+        local upRef = nil
+        local downRef = nil
+
+        local function resetMovementState()
+            joyRef = nil
+            upRef = nil
+            downRef = nil
+            controls.moveX, controls.moveY = 0, 0
+            controls.vertical = 0
+            joyKnob.Position = UDim2.fromScale(0.5,0.5)
+            joyBase.BackgroundTransparency = 0.42
+        end
+
+        local function refreshVertical()
+            controls.vertical = (upRef and 1 or 0) - (downRef and 1 or 0)
+        end
+
+        local function setBoostVisual()
+            if controls.boost then
+                boostButton.BackgroundColor3 = Color3.fromRGB(132,18,46)
+                boostButton.BackgroundTransparency = 0.04
+            else
+                boostButton.BackgroundColor3 = dark
+                boostButton.BackgroundTransparency = 0.12
+            end
+        end
+
+        local function setAimVisual(down)
+            aimButton.BackgroundTransparency = down and 0.28 or 0.08
+            aimButton.Text = down and "MIRANDO" or "MIRA"
+        end
+
+        local function setPressedVisual(button, pressed)
+            button.BackgroundTransparency = pressed and 0.34 or 0.12
+        end
+
+        local function isTouchLike(input)
+            local kind = input.UserInputType
+            return kind == Enum.UserInputType.Touch or kind == Enum.UserInputType.MouseButton1
+        end
+
+        local function pointerPosition(input)
+            if input.UserInputType == Enum.UserInputType.Touch then
+                return input.Position.X, input.Position.Y
+            end
+            local pos = UIS:GetMouseLocation()
+            return pos.X, pos.Y
+        end
+
+        local function updateJoystick()
+            if not joyRef then return end
+            local px, py = pointerPosition(joyRef)
+            local pos = joyBase.AbsolutePosition
+            local size = joyBase.AbsoluteSize
+            local halfX = math.max(size.X * 0.5, 1)
+            local halfY = math.max(size.Y * 0.5, 1)
+            local dx = (px - (pos.X + halfX)) / halfX
+            local dy = (py - (pos.Y + halfY)) / halfY
+            local magnitude = math.sqrt(dx*dx + dy*dy)
+            if magnitude > 1 then
+                dx, dy = dx / magnitude, dy / magnitude
+            end
+            controls.moveX, controls.moveY = dx, dy
+            joyKnob.Position = UDim2.new(0.5, dx * 38, 0.5, dy * 38)
+        end
+
+        local function refreshControlsVisibility()
+            local movementActive = controls.mode ~= nil
+            joyBase.Visible = movementActive
+            upButton.Visible = movementActive
+            downButton.Visible = movementActive
+            boostButton.Visible = movementActive
+            aimButton.Visible = controls.aim == true
+        end
+
+        local function layoutControls()
+            local screenSize = gui and gui.AbsoluteSize
+            local width = screenSize and screenSize.X or 0
+            local height = screenSize and screenSize.Y or 0
+            if width <= 0 or height <= 0 then
+                local camera = Workspace.CurrentCamera
+                local viewport = camera and camera.ViewportSize
+                if not viewport or viewport.X <= 0 or viewport.Y <= 0 then return end
+                width, height = viewport.X, viewport.Y
+            end
+
+            local topInset = 0
+            pcall(function()
+                topInset = math.max(0, game:GetService("GuiService"):GetGuiInset().Y)
+            end)
+            -- Fica abaixo da barra nativa do Roblox para o toque nao ser roubado.
+            local floatY = math.clamp(math.max(56, topInset + 8), 56, math.max(56, height * 0.22))
+
+            panelButton.Position = UDim2.fromOffset(width - 66, floatY)
+            aimButton.Position = UDim2.fromOffset(12, math.floor(height * 0.5 - 38))
+
+            local joyTop = math.max(40, height - 144)
+            joyBase.Position = UDim2.fromOffset(18, joyTop)
+
+            local columnX = math.max(12, width - 80)
+            local downY = math.max(60, height - 128 - 56)
+            local upY = downY - 64
+            local boostY = upY - 64
+            local minY = 66
+            if boostY < minY then
+                local shift = minY - boostY
+                boostY = boostY + shift
+                upY = upY + shift
+                downY = downY + shift
+            end
+
+            boostButton.Position = UDim2.fromOffset(columnX, boostY)
+            upButton.Position = UDim2.fromOffset(columnX, upY)
+            downButton.Position = UDim2.fromOffset(columnX, downY)
+        end
+
+        local function pointInside(object, px, py)
+            if not object or not object.Visible then return false end
+            local pos = object.AbsolutePosition
+            local size = object.AbsoluteSize
+            return px >= pos.X and py >= pos.Y and px <= pos.X + size.X and py <= pos.Y + size.Y
+        end
+
+        local function overOwnControl(px, py)
+            if pointInside(panelButton, px, py) then return true end
+            if pointInside(aimButton, px, py) then return true end
+            if controls.mode then
+                return pointInside(joyBase, px, py)
+                    or pointInside(upButton, px, py)
+                    or pointInside(downButton, px, py)
+                    or pointInside(boostButton, px, py)
+            end
+            return false
+        end
+
+        local function releaseAim()
+            if not controls.aimDown and not aimRef then return end
+            aimRef = nil
+            controls.aimDown = false
+            setAimVisual(false)
+            if controls.onAimRelease then pcall(controls.onAimRelease) end
+        end
+
+        local function releaseAllInputs()
+            releaseAim()
+            resetMovementState()
+            controls.touchCount = 0
+            controls.lookDelta = Vector2.zero
+            table.clear(controls.lookTouches)
+            setPressedVisual(upButton, false)
+            setPressedVisual(downButton, false)
+        end
+
+        local function connect(signal, fn)
+            local c = signal:Connect(fn)
+            controls.connections[#controls.connections + 1] = c
+            return c
+        end
+
+        connect(panelButton.InputBegan, function(input)
+            if isTouchLike(input) then
+                panelButton.BackgroundTransparency = 0.26
+            end
+        end)
+
+        connect(panelButton.Activated, function()
+            panelButton.BackgroundTransparency = 0.06
+            if OrionLib and type(OrionLib.TogglePanel) == "function" then
+                pcall(OrionLib.TogglePanel)
+            end
+        end)
+
+        connect(aimButton.InputBegan, function(input)
+            if not isTouchLike(input) or not aimButton.Visible or aimRef then return end
+            aimRef = input
+            controls.aimDown = true
+            setAimVisual(true)
+        end)
+
+        connect(joyBase.InputBegan, function(input)
+            if not isTouchLike(input) or not joyBase.Visible or joyRef then return end
+            joyRef = input
+            joyBase.BackgroundTransparency = 0.28
+            updateJoystick()
+        end)
+
+        connect(upButton.InputBegan, function(input)
+            if not isTouchLike(input) or not upButton.Visible or upRef then return end
+            upRef = input
+            setPressedVisual(upButton, true)
+            refreshVertical()
+        end)
+
+        connect(downButton.InputBegan, function(input)
+            if not isTouchLike(input) or not downButton.Visible or downRef then return end
+            downRef = input
+            setPressedVisual(downButton, true)
+            refreshVertical()
+        end)
+
+        connect(boostButton.Activated, function()
+            if not boostButton.Visible then return end
+            controls.boost = not controls.boost
+            setBoostVisual()
+        end)
+
+        connect(UIS.InputBegan, function(input, processed)
+            if input.UserInputType ~= Enum.UserInputType.Touch then return end
+            controls.touchCount = controls.touchCount + 1
+
+            if controls.lookGate and controls.lookGate()
+                and not processed
+                and not overOwnControl(input.Position.X, input.Position.Y) then
+                controls.lookTouches[input] = true
+            end
+        end)
+
+        connect(UIS.InputChanged, function(input)
+            local kind = input.UserInputType
+
+            if kind == Enum.UserInputType.Touch then
+                if joyRef and input == joyRef then
+                    updateJoystick()
+                elseif controls.lookTouches[input] and controls.lookGate and controls.lookGate() then
+                    local delta = input.Delta
+                    local nextDelta = controls.lookDelta + Vector2.new(delta.X, delta.Y)
+                    if nextDelta.Magnitude > 260 then
+                        nextDelta = nextDelta.Unit * 260
+                    end
+                    controls.lookDelta = nextDelta
+                end
+            elseif kind == Enum.UserInputType.MouseMovement and joyRef
+                and joyRef.UserInputType == Enum.UserInputType.MouseButton1 then
+                updateJoystick()
+            end
+        end)
+
+        connect(UIS.InputEnded, function(input)
+            if input.UserInputType == Enum.UserInputType.Touch then
+                controls.touchCount = math.max(0, controls.touchCount - 1)
+                controls.lookTouches[input] = nil
+            end
+
+            if input == aimRef then
+                releaseAim()
+            end
+
+            if input == joyRef then
+                joyRef = nil
+                controls.moveX, controls.moveY = 0, 0
+                joyKnob.Position = UDim2.fromScale(0.5,0.5)
+                joyBase.BackgroundTransparency = 0.42
+            end
+
+            if input == upRef then
+                upRef = nil
+                setPressedVisual(upButton, false)
+                refreshVertical()
+            end
+
+            if input == downRef then
+                downRef = nil
+                setPressedVisual(downButton, false)
+                refreshVertical()
+            end
+        end)
+
+        connect(UIS.WindowFocusReleased, releaseAllInputs)
+
+        local cameraConnection = nil
+        local function bindViewport()
+            if cameraConnection then
+                pcall(function() cameraConnection:Disconnect() end)
+                cameraConnection = nil
+            end
+            local camera = Workspace.CurrentCamera
+            if camera then
+                cameraConnection = camera:GetPropertyChangedSignal("ViewportSize"):Connect(layoutControls)
+                controls.connections[#controls.connections + 1] = cameraConnection
+            end
+            layoutControls()
+        end
+
+        connect(Workspace:GetPropertyChangedSignal("CurrentCamera"), bindViewport)
+        pcall(function()
+            connect(gui:GetPropertyChangedSignal("AbsoluteSize"), layoutControls)
+        end)
+        bindViewport()
+
+        function controls.isAimDown()
+            return controls.aimDown == true and aimRef ~= nil
+        end
+
+        function controls.getMove()
+            return -controls.moveY, controls.moveX
+        end
+
+        function controls.getVertical()
+            return controls.vertical
+        end
+
+        function controls.isBoost()
+            return controls.boost == true
+        end
+
+        function controls.setAim(enabled)
+            controls.aim = enabled == true
+            if not controls.aim then
+                releaseAim()
+            end
+            aimButton.Visible = controls.aim
+        end
+
+        function controls.setMode(mode)
+            controls.mode = mode
+            resetMovementState()
+            setPressedVisual(upButton, false)
+            setPressedVisual(downButton, false)
+            controls.boost = false
+            setBoostVisual()
+            refreshControlsVisibility()
+            layoutControls()
+        end
+
+        function controls.getMode()
+            return controls.mode
+        end
+
+        function controls.setLookGate(gate)
+            controls.lookGate = gate
+            controls.lookDelta = Vector2.zero
+            table.clear(controls.lookTouches)
+        end
+
+        function controls.consumeLookDelta()
+            local delta = controls.lookDelta
+            controls.lookDelta = Vector2.zero
+            return delta
+        end
+
+        function controls.clearLook()
+            controls.lookDelta = Vector2.zero
+            table.clear(controls.lookTouches)
+        end
+
+        function controls.destroy()
+            if controls.destroyed then return end
+            controls.destroyed = true
+            controls.lookGate = nil
+
+            for _, connection in ipairs(controls.connections) do
+                pcall(function() connection:Disconnect() end)
+            end
+            table.clear(controls.connections)
+
+            if cameraConnection then
+                pcall(function() cameraConnection:Disconnect() end)
+                cameraConnection = nil
+            end
+
+            if gui then
+                pcall(function() gui:Destroy() end)
+                controls.gui = nil
+            end
+        end
+
+        refreshControlsVisibility()
+        setBoostVisual()
+        setAimVisual(false)
+        layoutControls()
+
+        return controls
+    end
+
+    if LKZ_IS_MOBILE then
+        local ok, result = pcall(buildMobileControls)
+        if ok and result then
+            lkzMobile = result
+        else
+            issue("mobile", result)
+        end
+    end
+
+    controller.StopMobile = function()
+        if lkzMobile then
+            pcall(function() lkzMobile.destroy() end)
+            lkzMobile = nil
+        end
+    end
 end
 
 local function getESPGui()
@@ -7399,1295 +8115,9 @@ do
     end
 end
 
--- ============================================================
--- LKZ ADM DETECTOR: sempre ativo, independente do ESP normal.
--- Detecta administradores (nome, time, grupo, atributos, ferramentas
--- e GUI de admin), acompanha corpo mesmo invisivel/voado/morto/ghost
--- e avisa no canto direito superior quando estao perto ou observando.
--- ============================================================
-local admStep = function(dt, camera) end
-
-do
-    local admGui, admAlertGui
-    local admTargets = {}      -- [player] = { checkedAt, admin, flags }
-    local admGroupCache = {}   -- [player] = { at, pending, admin }
-    local admVisuals = {}      -- [player] = overlay ESP/Highlight
-    local admCards = {}        -- [key] = card de alerta
-    local admGhostCache = {}   -- [player] = corpo alternativo (ghost/clone)
-    local admAir = {}          -- [player] = tempo fora do chao
-    local admSusCache = {}     -- [player] = checagem de oculto nao-admin
-    local admLastCardsAt = 0
-    local admColor = Color3.fromRGB(255, 140, 46)
-    local admHot = Color3.fromRGB(255, 42, 74)
-
-    -- Listas conservadoras: apenas titulos ligados a administracao real.
-    -- Termos genericos (dev, oficial, helper, gerente, master, host, diretor,
-    -- coordenador, suporte etc.) ficavam marcando jogadores normais em jogos
-    -- de RP/faccao e foram removidos.
-    local admNameExact = {}
-    for _, word in ipairs({
-        "adm","adm1","adm2","adml","admins","admin","administrator","administrador",
-        "administradora","administracao","owner","dono","dona","founder","fundador",
-        "fundadora","creator","criador","criadora","developer","moderator",
-        "moderador","moderadora","mod","staff"
-    }) do admNameExact[word] = true end
-
-    local admNameSub = {
-        "admin","administra","moderador","moderator","fundador","founder",
-        "criador","creator"
-    }
-
-    local admToolStrong = {}
-    for _, word in ipairs({
-        "admin","adm","admins","administrator","administrador","kohls","kohlsadmin",
-        "adonis","dex","infiniteyield","hdadmin","basicadmin",
-        "adminpanel","paineladmin","staffpanel","ban","kick","jail","slay","freeze",
-        "noclip","vanish","spectate","espectador","espiao","comando","command",
-        "serveradmin","admintools","commandbar","admincommands",
-        "painelcomandos"
-    }) do admToolStrong[word] = true end
-
-    local admPlainRoles = {
-        "membro","member","player","jogador","jogadora","user","usuario","vip","fan",
-        "fa","convidado","guest","iniciante","novato","comum","normal"
-    }
-
-    local admKnownNames = {
-        ["007xtreme2011"] = true,
-        ["cristianeschnaider23"] = true
-    }
-
-    local function admTokens(text)
-        local s = tostring(text or "")
-        s = s:gsub("(%u)(%u%l)", "%1 %2")
-        s = s:gsub("(%l)(%u)", "%1 %2")
-        s = s:gsub("(%a)(%d)", "%1 %2")
-        s = s:gsub("(%d)(%a)", "%1 %2")
-        s = string.lower(s)
-        local out = {}
-
-        for word in s:gmatch("[%w]+") do
-            out[word] = true
-        end
-
-        return out
-    end
-
-    local function admNameLooksAdmin(tokens)
-        for word in pairs(tokens) do
-            if admNameExact[word] then return true end
-
-            if #word >= 5 then
-                for _, sub in ipairs(admNameSub) do
-                    -- Prefixo apenas (adminzinho, administrar...). Evita falsos
-                    -- positivos como "badminton" ou "stafford".
-                    if word:sub(1, #sub) == sub then
-                        return true
-                    end
-                end
-            end
-        end
-
-        return false
-    end
-
-    local function admToolClass(text)
-        local tokens = admTokens(text)
-
-        for word in pairs(tokens) do
-            if admToolStrong[word] then return "strong" end
-        end
-
-        local plain = string.lower(tostring(text or ""))
-        if plain:find("admin", 1, true) or plain:find("kohls", 1, true)
-            or plain:find("adonis", 1, true) or plain:find("infinite yield", 1, true)
-            or plain:find("infiniteyield", 1, true)
-            or plain:find("spectate", 1, true) or plain:find("espectador", 1, true)
-            or plain:find("noclip", 1, true) or plain:find("vanish", 1, true) then
-            return "strong"
-        end
-
-        -- Ferramentas comuns (Fly, Camera, Tool, Teleport, Ghost etc.) nao
-        -- contam mais como admin: antes duas delas ja marcavam o jogador.
-        return nil
-    end
-
-    local function admRoleLooksPlain(role)
-        local tokens = admTokens(role)
-
-        for _, word in ipairs(admPlainRoles) do
-            if tokens[word] then return true end
-        end
-
-        return false
-    end
-
-    local function admQueueGroupCheck(player)
-        local entry = admGroupCache[player]
-        local now = os.clock()
-
-        if entry and (entry.pending or now - (entry.at or 0) < 20) then
-            return
-        end
-
-        admGroupCache[player] = {
-            at = now,
-            pending = true,
-            admin = entry and entry.admin or false
-        }
-
-        task.spawn(function()
-            local result = false
-
-            pcall(function()
-                if game.CreatorType == Enum.CreatorType.Group then
-                    local creatorId = game.CreatorId
-                    local role = player:GetRoleInGroup(creatorId)
-                    local rank = player:GetRankInGroup(creatorId)
-
-                    if type(rank) == "number" and rank >= 250 and not admRoleLooksPlain(role) then
-                        result = true
-                    end
-
-                    if type(role) == "string" and role ~= ""
-                        and admNameLooksAdmin(admTokens(role)) then
-                        result = true
-                    end
-                end
-            end)
-
-            local current = admGroupCache[player]
-
-            if current then
-                current.at = os.clock()
-                current.pending = false
-                current.admin = result
-            end
-        end)
-    end
-
-    local function admComputeAdmin(player, now)
-        local cached = admTargets[player]
-
-        if cached and now - cached.checkedAt < 1.5 then
-            return cached
-        end
-
-        local flags = {}
-        local strong = false
-        local plainName = string.lower(tostring(player.Name or ""))
-        local displayName = string.lower(tostring(player.DisplayName or ""))
-
-        if admKnownNames[plainName] or admKnownNames[displayName] then
-            strong = true
-            flags.conhecido = true
-        end
-
-        if admNameLooksAdmin(admTokens((player.Name or "") .. " " .. (player.DisplayName or ""))) then
-            strong = true
-            flags.nome = true
-        end
-
-        local team = player.Team
-
-        if team then
-            local teamName = tostring(team.Name or "")
-
-            if admNameLooksAdmin(admTokens(teamName)) then
-                strong = true
-                flags.time = true
-            end
-        end
-
-        admQueueGroupCheck(player)
-
-        local group = admGroupCache[player]
-
-        if group and group.admin then
-            strong = true
-            flags.grupo = true
-        end
-
-        -- Atributos: apenas chaves explicitamente de admin/staff contam.
-        -- Chaves comuns em jogos (Role, Rank, Cargo, Owner, Creator, Mod etc.)
-        -- existiam em jogadores normais e marcavam todo mundo como ADM.
-        local function admAttributeIsTruthy(value)
-            if value == nil or value == false or value == 0 or value == "" then return false end
-            if value == true then return true end
-            if type(value) == "number" then return value > 0 end
-
-            if type(value) == "string" then
-                local trimmed = string.lower(value):match("^%s*(.-)%s*$") or ""
-
-                if trimmed == "" or trimmed == "false" or trimmed == "0"
-                    or trimmed == "nao" or trimmed == "no" or trimmed == "none"
-                    or trimmed == "nil" or trimmed == "null" or trimmed == "membro"
-                    or trimmed == "member" or trimmed == "player" or trimmed == "jogador"
-                    or trimmed == "user" or trimmed == "usuario" or trimmed == "civil"
-                    or trimmed == "civilian" or trimmed == "guest" or trimmed == "convidado" then
-                    return false
-                end
-
-                if trimmed == "true" or trimmed == "yes" or trimmed == "sim" then return true end
-                if admNameLooksAdmin(admTokens(trimmed)) then return true end
-
-                local number = tonumber(trimmed)
-                return number ~= nil and number > 0
-            end
-
-            return false
-        end
-
-        local function checkAttributes(instance)
-            if not instance or type(instance.GetAttributes) ~= "function" then return end
-
-            local ok, attrs = pcall(instance.GetAttributes, instance)
-            if not ok or type(attrs) ~= "table" then return end
-
-            for key, value in pairs(attrs) do
-                local tokens = admTokens(key)
-                local adminKey = tokens.admin or tokens.adm or tokens.admins
-                    or tokens.staff or tokens.administrator or tokens.administrador
-
-                if adminKey and admAttributeIsTruthy(value) then
-                    strong = true
-                    flags.atributo = true
-                end
-            end
-        end
-
-        checkAttributes(player)
-        checkAttributes(player.Character)
-
-        local function checkContainer(container, isGui)
-            if not container then return end
-
-            local ok, children = pcall(function() return container:GetChildren() end)
-            if not ok or type(children) ~= "table" then return end
-
-            for _, child in ipairs(children) do
-                if admToolClass(child.Name) == "strong" then
-                    strong = true
-                    flags.ferramenta = true
-                end
-
-                if isGui then
-                    local lower = string.lower(tostring(child.Name or ""))
-                    if lower:find("admin", 1, true) or lower:find("kohls", 1, true)
-                        or lower:find("adonis", 1, true) or lower:find("spectate", 1, true)
-                        or lower:find("staff", 1, true) or lower:find("espect", 1, true) then
-                        strong = true
-                        flags.ferramenta = true
-                    end
-                end
-            end
-        end
-
-        checkContainer(player:FindFirstChildOfClass("Backpack"), false)
-        checkContainer(player.Character, false)
-        checkContainer(player:FindFirstChild("PlayerGui"), true)
-
-        local info = {
-            checkedAt = now,
-            admin = strong,
-            flags = flags
-        }
-
-        admTargets[player] = info
-        return info
-    end
-
-    local function admModelMatches(model, player)
-        if not model or not model.Parent then return false end
-
-        local owner = Players:GetPlayerFromCharacter(model)
-        if owner == player then return false end
-
-        if model.Name == player.Name or model.Name == player.DisplayName then
-            return true
-        end
-
-        if type(model.GetAttributes) == "function" then
-            local ok, attrs = pcall(model.GetAttributes, model)
-            if ok and type(attrs) == "table" then
-                for key, value in pairs(attrs) do
-                    local lower = string.lower(tostring(key))
-
-                    if (lower:find("userid", 1, true) or lower == "player" or lower == "owner"
-                        or lower:find("creator", 1, true))
-                        and (value == player.UserId or tostring(value) == player.Name) then
-                        return true
-                    end
-                end
-            end
-        end
-
-        return false
-    end
-
-    local function admRootOfModel(model)
-        if not model or not model.Parent then return nil end
-
-        local root = model:FindFirstChild("HumanoidRootPart")
-        if root and root:IsA("BasePart") then return root end
-
-        if model:IsA("BasePart") then return model end
-
-        if model.PrimaryPart and model.PrimaryPart:IsA("BasePart") then
-            return model.PrimaryPart
-        end
-
-        return model:FindFirstChildWhichIsA("BasePart")
-    end
-
-    local function admFindGhostBody(player)
-        local candidates = {}
-
-        local ok, children = pcall(function() return Workspace:GetChildren() end)
-        if not ok or type(children) ~= "table" then return nil end
-
-        for _, child in ipairs(children) do
-            if child ~= me.Character and child ~= player.Character then
-                if admModelMatches(child, player) then
-                    candidates[#candidates + 1] = child
-                elseif child:IsA("Folder") or child:IsA("Model") then
-                    local subOK, subs = pcall(function() return child:GetChildren() end)
-                    if subOK and type(subs) == "table" then
-                        for _, sub in ipairs(subs) do
-                            if sub ~= player.Character and admModelMatches(sub, player) then
-                                candidates[#candidates + 1] = sub
-                            end
-                        end
-                    end
-                end
-            end
-        end
-
-        for _, model in ipairs(candidates) do
-            local root = admRootOfModel(model)
-            if root then
-                local humanoid = model:FindFirstChildOfClass("Humanoid")
-                return model, root, humanoid
-            end
-        end
-
-        return nil
-    end
-
-    local function admResolveBody(player, now)
-        local character = player.Character
-
-        if character and character.Parent then
-            local root = character:FindFirstChild("HumanoidRootPart")
-            if not root or not root:IsA("BasePart") then
-                root = admRootOfModel(character)
-            end
-
-            if root then
-                return character, root, false
-            end
-        end
-
-        local cached = admGhostCache[player]
-
-        if cached and cached.root and cached.root.Parent and cached.model and cached.model.Parent
-            and now - (cached.at or 0) < 0.6 then
-            return cached.model, cached.root, true
-        end
-
-        if not cached or now - (cached.at or 0) >= 0.5 then
-            local model, root, humanoid = admFindGhostBody(player)
-
-            admGhostCache[player] = {
-                at = now,
-                model = model,
-                root = root,
-                humanoid = humanoid
-            }
-
-            if model and root then
-                return model, root, true
-            end
-        end
-
-        return nil, nil, false
-    end
-
-    local function admIsInvisible(body)
-        if not body then return false end
-
-        local parts, visible = 0, 0
-
-        local ok, descendants = pcall(function() return body:GetDescendants() end)
-        if not ok or type(descendants) ~= "table" then return false end
-
-        for _, item in ipairs(descendants) do
-            if item:IsA("BasePart") then
-                parts = parts + 1
-                local transparency = item.Transparency or 0
-                local localModifier = 0
-                pcall(function() localModifier = item.LocalTransparencyModifier or 0 end)
-
-                if transparency < 0.92 and localModifier < 0.92 then
-                    visible = visible + 1
-                end
-            end
-        end
-
-        return parts > 0 and visible == 0
-    end
-
-    local function admFlagsLine(flags)
-        local list = {}
-
-        for _, name in ipairs({
-            "conhecido","nome","time","grupo","atributo","ferramenta","oculto"
-        }) do
-            if flags[name] then
-                if name == "conhecido" then list[#list + 1] = "ADMIN CONHECIDO"
-                elseif name == "nome" then list[#list + 1] = "NOME ADMIN"
-                elseif name == "time" then list[#list + 1] = "TIME ADMIN"
-                elseif name == "grupo" then list[#list + 1] = "GRUPO ADMIN"
-                elseif name == "atributo" then list[#list + 1] = "ATRIBUTO ADMIN"
-                elseif name == "ferramenta" then list[#list + 1] = "FERRAMENTA ADMIN"
-                elseif name == "oculto" then list[#list + 1] = "OCULTO" end
-            end
-        end
-
-        return table.concat(list, " | ")
-    end
-
-    local function admEnsureGui()
-        if not admGui or not admGui.Parent then
-            admGui = ui("ScreenGui", {
-                Name = "LKZ_ADM_ESP",
-                ResetOnSpawn = false,
-                IgnoreGuiInset = true,
-                DisplayOrder = 2147483640,
-                ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-                Enabled = true
-            }, localGui)
-        end
-
-        if not admAlertGui or not admAlertGui.Parent then
-            admAlertGui = ui("ScreenGui", {
-                Name = "LKZ_ADM_Alert",
-                ResetOnSpawn = false,
-                IgnoreGuiInset = true,
-                DisplayOrder = 2147483641,
-                ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-                Enabled = true
-            }, localGui)
-        end
-    end
-
-    local function admNewVisual(player)
-        local root = ui("Frame", {
-            Name = "Adm_" .. player.UserId,
-            Size = UDim2.fromScale(1, 1),
-            BackgroundTransparency = 1,
-            Active = false,
-            Visible = false
-        }, admGui)
-
-        local box = ui("Frame", {
-            Name = "Box",
-            BackgroundTransparency = 1,
-            BorderSizePixel = 0,
-            Active = false,
-            Visible = false
-        }, root)
-
-        local stroke = ui("UIStroke", {
-            Color = admColor,
-            Thickness = 1.6,
-            Transparency = 0.08,
-            ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-        }, box)
-
-        local badge = ui("Frame", {
-            Name = "Badge",
-            Position = UDim2.fromOffset(0, -20),
-            Size = UDim2.fromOffset(38, 18),
-            BackgroundColor3 = Color3.fromRGB(96, 14, 26),
-            BorderSizePixel = 0,
-            Active = false
-        }, box)
-        ui("UICorner", {CornerRadius = UDim.new(0, 5)}, badge)
-        ui("UIStroke", {Color = admHot, Thickness = 1, Transparency = 0.15}, badge)
-        ui("TextLabel", {
-            Size = UDim2.fromScale(1, 1),
-            BackgroundTransparency = 1,
-            Font = Enum.Font.GothamBlack,
-            TextSize = 10,
-            TextColor3 = Color3.fromRGB(255, 236, 236),
-            Text = "ADM"
-        }, badge)
-
-        local label = ui("TextLabel", {
-            Name = "Label",
-            BackgroundTransparency = 1,
-            Font = Enum.Font.GothamBlack,
-            TextSize = 12,
-            TextColor3 = Color3.fromRGB(255, 244, 244),
-            TextStrokeColor3 = Color3.fromRGB(20, 4, 8),
-            TextStrokeTransparency = 0.25,
-            TextXAlignment = Enum.TextXAlignment.Left,
-            Size = UDim2.fromOffset(280, 16),
-            Active = false,
-            Text = ""
-        }, root)
-
-        local tags = ui("TextLabel", {
-            Name = "Tags",
-            BackgroundTransparency = 1,
-            Font = Enum.Font.GothamBold,
-            TextSize = 10,
-            TextColor3 = Color3.fromRGB(255, 176, 122),
-            TextStrokeColor3 = Color3.fromRGB(20, 4, 8),
-            TextStrokeTransparency = 0.3,
-            TextXAlignment = Enum.TextXAlignment.Left,
-            Size = UDim2.fromOffset(300, 14),
-            Active = false,
-            Text = ""
-        }, root)
-
-        local edge = ui("Frame", {
-            Name = "Edge",
-            AnchorPoint = Vector2.new(0.5, 0.5),
-            Size = UDim2.fromOffset(170, 26),
-            BackgroundColor3 = Color3.fromRGB(34, 8, 13),
-            BackgroundTransparency = 0.06,
-            BorderSizePixel = 0,
-            Active = false,
-            Visible = false
-        }, root)
-        ui("UICorner", {CornerRadius = UDim.new(0, 8)}, edge)
-        ui("UIStroke", {Color = admHot, Thickness = 1.2, Transparency = 0.12}, edge)
-        local edgeLabel = ui("TextLabel", {
-            Size = UDim2.fromScale(1, 1),
-            BackgroundTransparency = 1,
-            Font = Enum.Font.GothamBold,
-            TextSize = 10,
-            TextColor3 = Color3.fromRGB(255, 238, 238),
-            Text = "",
-            Active = false
-        }, edge)
-
-        local visual = {
-            root = root,
-            box = box,
-            stroke = stroke,
-            badge = badge,
-            label = label,
-            tags = tags,
-            edge = edge,
-            edgeLabel = edgeLabel,
-            highlight = nil,
-            adornee = nil,
-            lastText = "",
-            lastTags = "",
-            lastEdge = ""
-        }
-
-        admVisuals[player] = visual
-        return visual
-    end
-
-    local function admApplyHighlight(visual, body)
-        if visual.adornee ~= body or not visual.highlight or not visual.highlight.Parent then
-            if visual.highlight then
-                pcall(function() visual.highlight:Destroy() end)
-                visual.highlight = nil
-            end
-
-            if body then
-                local highlight = Instance.new("Highlight")
-                highlight.Name = "LKZ_ADM_Highlight"
-                highlight.Adornee = body
-                highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-                highlight.FillColor = admHot
-                highlight.OutlineColor = admColor
-                highlight.FillTransparency = 0.62
-                highlight.OutlineTransparency = 0.04
-                highlight.Enabled = true
-                highlight.Parent = body
-                visual.highlight = highlight
-                visual.adornee = body
-            else
-                visual.adornee = nil
-            end
-        end
-
-        if visual.highlight and body then
-            if visual.highlight.Adornee ~= body then
-                visual.highlight.Adornee = body
-            end
-        end
-    end
-
-    local function admRemoveVisual(player)
-        local visual = admVisuals[player]
-
-        if visual then
-            if visual.highlight then
-                pcall(function() visual.highlight:Destroy() end)
-            end
-            if visual.root then
-                pcall(function() visual.root:Destroy() end)
-            end
-            admVisuals[player] = nil
-        end
-    end
-
-    local function admEdgePosition(camera, position, size, marginX, marginY)
-        local rel = camera.CFrame:PointToObjectSpace(position)
-        local dx, dy = rel.X, -rel.Y
-
-        if rel.Z > 0 then
-            dx, dy = -dx, -dy
-        end
-
-        local length = math.sqrt(dx*dx + dy*dy)
-        if length < 0.001 then dx, dy, length = 0, 1, 1 end
-        dx, dy = dx / length, dy / length
-
-        local halfW = math.max(10, size.X * 0.5 - marginX)
-        local halfH = math.max(10, size.Y * 0.5 - marginY)
-        local scrollH = math.abs(dy) > 0.001 and halfH / math.abs(dy) or math.huge
-        local scrollW = math.abs(dx) > 0.001 and halfW / math.abs(dx) or math.huge
-        local scale = math.min(scrollW, scrollH)
-
-        return Vector2.new(size.X * 0.5 + dx * scale, size.Y * 0.5 + dy * scale)
-    end
-
-    local function admDrawVisual(player, camera, entry)
-        local visual = admVisuals[player] or admNewVisual(player)
-
-        admApplyHighlight(visual, entry.body)
-
-        local size = camera and camera.ViewportSize
-        if not size or not entry.root or not entry.root.Parent then
-            visual.root.Visible = false
-            return
-        end
-
-        local head = entry.body and entry.body:FindFirstChild("Head")
-        local headPos = entry.root.Position + Vector3.new(0, 2.6, 0)
-
-        if head and head:IsA("BasePart") then
-            headPos = head.Position + Vector3.new(0, head.Size.Y * 0.5 + 0.45, 0)
-        end
-
-        local footPos = entry.root.Position - Vector3.new(0, 2.9, 0)
-        local topPoint = project(camera, headPos)
-        local bottomPoint = project(camera, footPos)
-        local distance = entry.distance or 0
-        local active = entry.observing or entry.near
-        local color = active and admHot or admColor
-
-        visual.stroke.Color = color
-
-        if topPoint and bottomPoint then
-            visual.box.Visible = true
-            visual.edge.Visible = false
-            visual.root.Visible = true
-
-            local height = math.max(30, math.abs(bottomPoint.Y - topPoint.Y))
-            local width = math.max(22, height * 0.5)
-            local centerX = (topPoint.X + bottomPoint.X) * 0.5
-            local centerY = (topPoint.Y + bottomPoint.Y) * 0.5
-            local left = centerX - width * 0.5
-            local top = centerY - height * 0.5
-
-            visual.box.Position = UDim2.fromOffset(left, top)
-            visual.box.Size = UDim2.fromOffset(width, height)
-
-            local title = "ADM " .. player.Name .. "  |  " .. tostring(distance) .. " studs"
-            if visual.lastText ~= title then
-                visual.lastText = title
-                visual.label.Text = title
-            end
-
-            visual.label.Position = UDim2.fromOffset(left, top - 36)
-
-            local tagText = entry.tags or ""
-            if visual.lastTags ~= tagText then
-                visual.lastTags = tagText
-                visual.tags.Text = tagText
-            end
-
-            visual.tags.Position = UDim2.fromOffset(left, top + height + 3)
-            visual.root.Visible = true
-        else
-            visual.box.Visible = false
-            visual.root.Visible = true
-            visual.edge.Visible = true
-
-            local edgePos = admEdgePosition(camera, entry.root.Position, size, 110, 46)
-            visual.edge.Position = UDim2.fromOffset(edgePos.X, edgePos.Y)
-
-            local edgeText = "ADM " .. player.Name .. "  " .. tostring(distance) .. " studs"
-            if visual.lastEdge ~= edgeText then
-                visual.lastEdge = edgeText
-                visual.edgeLabel.Text = edgeText
-            end
-
-            if visual.lastText ~= "" then
-                visual.lastText = ""
-                visual.label.Text = ""
-            end
-            if visual.lastTags ~= "" then
-                visual.lastTags = ""
-                visual.tags.Text = ""
-            end
-        end
-    end
-
-    local function admNewCard(key)
-        local card = ui("Frame", {
-            Name = "LKZ_AdmAlert_" .. tostring(key),
-            AnchorPoint = Vector2.new(1, 0),
-            Position = UDim2.new(1, 380, 0, 16),
-            Size = UDim2.fromOffset(356, 68),
-            BackgroundColor3 = Color3.fromRGB(25, 7, 11),
-            BackgroundTransparency = 0.03,
-            BorderSizePixel = 0,
-            Active = false
-        }, admAlertGui)
-        ui("UICorner", {CornerRadius = UDim.new(0, 10)}, card)
-        ui("UIGradient", {
-            Rotation = 18,
-            Color = ColorSequence.new({
-                ColorSequenceKeypoint.new(0, Color3.fromRGB(70, 9, 20)),
-                ColorSequenceKeypoint.new(0.5, Color3.fromRGB(28, 8, 14)),
-                ColorSequenceKeypoint.new(1, Color3.fromRGB(82, 14, 14))
-            })
-        }, card)
-        local stroke = ui("UIStroke", {
-            Color = Color3.fromRGB(255, 66, 88),
-            Thickness = 1.4,
-            Transparency = 0.08
-        }, card)
-        ui("Frame", {
-            Position = UDim2.fromOffset(0, 9),
-            Size = UDim2.fromOffset(4, 50),
-            BackgroundColor3 = Color3.fromRGB(255, 44, 74),
-            BorderSizePixel = 0
-        }, card)
-
-        local badge = ui("Frame", {
-            Position = UDim2.fromOffset(14, 13),
-            Size = UDim2.fromOffset(42, 42),
-            BackgroundColor3 = Color3.fromRGB(92, 11, 26),
-            BorderSizePixel = 0
-        }, card)
-        ui("UICorner", {CornerRadius = UDim.new(0, 8)}, badge)
-        ui("UIStroke", {Color = Color3.fromRGB(255, 130, 140), Thickness = 1, Transparency = 0.22}, badge)
-        ui("TextLabel", {
-            Size = UDim2.fromScale(1, 1),
-            BackgroundTransparency = 1,
-            Font = Enum.Font.GothamBlack,
-            TextSize = 13,
-            TextColor3 = Color3.fromRGB(255, 240, 240),
-            Text = "ADM"
-        }, badge)
-
-        local title = ui("TextLabel", {
-            Position = UDim2.fromOffset(66, 8),
-            Size = UDim2.new(1, -80, 0, 22),
-            BackgroundTransparency = 1,
-            Font = Enum.Font.GothamBlack,
-            TextSize = 13,
-            TextColor3 = Color3.fromRGB(255, 244, 244),
-            TextXAlignment = Enum.TextXAlignment.Left,
-            TextTruncate = Enum.TextTruncate.AtEnd,
-            Text = ""
-        }, card)
-
-        local sub = ui("TextLabel", {
-            Position = UDim2.fromOffset(66, 31),
-            Size = UDim2.new(1, -80, 0, 15),
-            BackgroundTransparency = 1,
-            Font = Enum.Font.GothamBold,
-            TextSize = 10,
-            TextColor3 = Color3.fromRGB(255, 164, 172),
-            TextXAlignment = Enum.TextXAlignment.Left,
-            TextTruncate = Enum.TextTruncate.AtEnd,
-            Text = ""
-        }, card)
-
-        local foot = ui("TextLabel", {
-            Position = UDim2.fromOffset(66, 46),
-            Size = UDim2.new(1, -80, 0, 14),
-            BackgroundTransparency = 1,
-            Font = Enum.Font.GothamMedium,
-            TextSize = 9,
-            TextColor3 = Color3.fromRGB(212, 196, 202),
-            TextXAlignment = Enum.TextXAlignment.Left,
-            TextTruncate = Enum.TextTruncate.AtEnd,
-            Text = ""
-        }, card)
-
-        return {
-            card = card,
-            stroke = stroke,
-            title = title,
-            sub = sub,
-            foot = foot,
-            slide = false,
-            lastTitle = "",
-            lastSub = "",
-            lastFoot = "",
-            hideAt = nil,
-            priority = 0
-        }
-    end
-
-    local function admToastOffset()
-        local y = 16
-        local ok, rootGui = pcall(function() return OrionLib.Root end)
-
-        if ok and rootGui then
-            for _, child in ipairs(rootGui:GetChildren()) do
-                if child.Name == "LKZ_RubyToast" then
-                    y = y + 62
-                end
-            end
-        end
-
-        return y
-    end
-
-    local function admSetCardText(card, title, sub, foot)
-        if card.lastTitle ~= title then
-            card.lastTitle = title
-            card.title.Text = title
-        end
-
-        if card.lastSub ~= sub then
-            card.lastSub = sub
-            card.sub.Text = sub
-        end
-
-        if card.lastFoot ~= foot then
-            card.lastFoot = foot
-            card.foot.Text = foot
-        end
-    end
-
-    local function admUpdateCards(now)
-        admEnsureGui()
-
-        local list = {}
-        local listed = {}
-
-        for player, info in pairs(admTargets) do
-            if player.Parent ~= Players then
-                admTargets[player] = nil
-            elseif info.snapshot and info.snapshot.alert then
-                local snap = info.snapshot
-                list[#list + 1] = {
-                    key = tostring(player.UserId),
-                    player = player,
-                    name = player.Name,
-                    distance = snap.distance,
-                    observing = snap.observing,
-                    near = snap.near,
-                    flags = snap.flags,
-                    priority = snap.priority
-                }
-                listed[tostring(player.UserId)] = true
-            end
-        end
-
-        if state.admPreviewUntil and os.clock() < state.admPreviewUntil then
-            list[#list + 1] = {
-                key = "preview",
-                name = "007xtreme2011",
-                distance = 80,
-                observing = true,
-                near = true,
-                flags = { "TE OBSERVANDO", "MUITO PERTO", "ADMIN" },
-                priority = 100,
-                preview = true
-            }
-            listed["preview"] = true
-        end
-
-        table.sort(list, function(a, b)
-            if a.priority ~= b.priority then return a.priority > b.priority end
-            return tostring(a.name) < tostring(b.name)
-        end)
-
-        if not state.admAlert then
-            list = {}
-        end
-
-        local activeKeys = {}
-        for index, item in ipairs(list) do
-            activeKeys[item.key] = true
-
-            local card = admCards[item.key]
-            if not card or not card.card.Parent then
-                card = admNewCard(item.key)
-                admCards[item.key] = card
-            end
-
-            card.hideAt = nil
-            card.priority = item.priority
-            card.order = index
-
-            local mainText
-            if item.observing then
-                mainText = "ADM " .. item.name .. " a " .. tostring(math.floor(item.distance + 0.5)) .. " studs esta te observando"
-            elseif item.near then
-                mainText = "ADM " .. item.name .. " a " .. tostring(math.floor(item.distance + 0.5)) .. " studs esta muito perto"
-            else
-                mainText = "ADM " .. item.name .. " a " .. tostring(math.floor(item.distance + 0.5)) .. " studs"
-            end
-
-            local subText = table.concat(item.flags or {}, "  |  ")
-            local footText = item.preview and "Exemplo de aviso | Detector ADM sempre ativo"
-                or "Detector ADM LKZ | observe o marcador no mapa"
-
-            admSetCardText(card, mainText, subText, footText)
-            card.stroke.Color = item.observing and Color3.fromRGB(255, 66, 88)
-                or (item.near and Color3.fromRGB(255, 150, 62) or Color3.fromRGB(255, 200, 120))
-            card.stroke.Thickness = item.observing and 1.8 or 1.3
-        end
-
-        for key, card in pairs(admCards) do
-            if not activeKeys[key] then
-                if not card.hideAt then
-                    card.hideAt = now + 1.0
-                elseif now >= card.hideAt then
-                    if card.card and card.card.Parent then
-                        card.card:Destroy()
-                    end
-                    admCards[key] = nil
-                end
-            end
-        end
-    end
-
-    local function admLayoutCards(now)
-        local baseY = admToastOffset()
-        local ordered = {}
-
-        for key, card in pairs(admCards) do
-            if card.card and card.card.Parent then
-                ordered[#ordered + 1] = { key = key, card = card }
-            end
-        end
-
-        table.sort(ordered, function(a, b)
-            local ao, bo = a.card.order or 99, b.card.order or 99
-            if ao ~= bo then return ao < bo end
-            return tostring(a.key) < tostring(b.key)
-        end)
-
-        local tween = game:GetService("TweenService")
-
-        for index, item in ipairs(ordered) do
-            local card = item.card
-            local targetY = baseY + (index - 1) * 74
-            local leaving = card.hideAt ~= nil
-            local targetX = leaving and 390 or -16
-
-            if not card.shown then
-                card.shown = true
-                card.card.Position = UDim2.new(1, 390, 0, targetY)
-                card.lastX, card.lastY = targetX, targetY
-                pcall(function()
-                    tween:Create(
-                        card.card,
-                        TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
-                        { Position = UDim2.new(1, targetX, 0, targetY) }
-                    ):Play()
-                end)
-            elseif card.lastX ~= targetX or card.lastY ~= targetY then
-                local duration = leaving and 0.22 or 0.18
-                local style = leaving and Enum.EasingStyle.Quad or Enum.EasingStyle.Quad
-                local direction = leaving and Enum.EasingDirection.In or Enum.EasingDirection.Out
-                card.lastX, card.lastY = targetX, targetY
-                pcall(function()
-                    tween:Create(
-                        card.card,
-                        TweenInfo.new(duration, style, direction),
-                        { Position = UDim2.new(1, targetX, 0, targetY) }
-                    ):Play()
-                end)
-            end
-        end
-    end
-
-    admStep = function(dt, camera)
-        if destroyed then return end
-        if not camera then camera = Workspace.CurrentCamera end
-        if not camera then return end
-
-        admEnsureGui()
-
-        local now = os.clock()
-        local myCharacter = me.Character
-        local myRoot = myCharacter and myCharacter:FindFirstChild("HumanoidRootPart")
-        if not myRoot or not myRoot:IsA("BasePart") then
-            myRoot = myCharacter and myCharacter:FindFirstChildWhichIsA("BasePart") or nil
-        end
-
-        local myPos = myRoot and myRoot.Position or camera.CFrame.Position
-        local players = Players:GetPlayers()
-        local nearLimit = tonumber(state.admNear) or 80
-
-        for _, player in ipairs(players) do
-            if player ~= me then
-                local info = admComputeAdmin(player, now)
-                local admin = info.admin == true
-                local suspicious = false
-                local flags = info.flags or {}
-                local body, root, ghost = nil, nil, false
-
-                info.snapshot = nil
-
-                if admin then
-                    body, root, ghost = admResolveBody(player, now)
-                else
-                    -- Jogador invisivel/oculto olhando ou voando perto tambem entra como suspeito.
-                    local sus = admSusCache[player]
-
-                    if not sus or now - (sus.at or 0) >= 0.25 then
-                        local ch = player.Character
-                        local r = ch and (ch:FindFirstChild("HumanoidRootPart") or ch:FindFirstChildWhichIsA("BasePart")) or nil
-                        local hum = ch and ch:FindFirstChildOfClass("Humanoid") or nil
-                        local hiddenNow, flyingNow, distNow, lookNow = false, false, nil, false
-
-                        if r and r.Parent then
-                            hiddenNow = admIsInvisible(ch)
-                            distNow = (r.Position - myPos).Magnitude
-
-                            if hiddenNow and distNow <= 180 then
-                                local velocityY = 0
-                                pcall(function() velocityY = math.abs(r.AssemblyLinearVelocity.Y) end)
-                                flyingNow = r.Anchored == true or velocityY > 8
-                                    or (hum ~= nil and hum.FloorMaterial == Enum.Material.Air and velocityY > 2)
-
-                                local toMe = myPos - r.Position
-                                if toMe.Magnitude > 0.5 then
-                                    lookNow = r.CFrame.LookVector:Dot(toMe.Unit) >= 0.72
-                                end
-                            end
-                        end
-
-                        sus = {
-                            at = now,
-                            hidden = hiddenNow,
-                            flying = flyingNow,
-                            observing = lookNow,
-                            distance = distNow
-                        }
-                        admSusCache[player] = sus
-                    end
-
-                    -- Para nao confundir jogadores normais com habilidades do jogo,
-                    -- o suspeito sem marca de ADM precisa estar invisivel, voando e
-                    -- olhando diretamente para voce ao mesmo tempo e bem perto.
-                    if sus and sus.hidden and sus.flying and sus.observing
-                        and sus.distance and sus.distance <= 180 then
-                        local ch = player.Character
-                        local r = ch and (ch:FindFirstChild("HumanoidRootPart") or ch:FindFirstChildWhichIsA("BasePart")) or nil
-
-                        if r then
-                            admin = true
-                            suspicious = true
-                            flags = { oculto = true }
-                            body, root, ghost = ch, r, false
-                        end
-                    end
-                end
-
-                if admin then
-                    local distance, observing, near, hidden, flying, dead = nil, false, false, false, false, false
-
-                    if root and root.Parent then
-                        local position = root.Position
-                        distance = (position - myPos).Magnitude
-
-                        local look = root.CFrame.LookVector
-
-                        if ghost and body and body.PrimaryPart then
-                            look = body.PrimaryPart.CFrame.LookVector
-                        end
-
-                        local toMe = myPos - position
-
-                        if toMe.Magnitude > 0.5 then
-                            local dot = look:Dot(toMe.Unit)
-                            observing = dot >= 0.6 and distance <= 2500
-                        end
-
-                        near = distance <= nearLimit
-                        hidden = admIsInvisible(body)
-
-                        local humanoid = body and body:FindFirstChildOfClass("Humanoid")
-
-                        if humanoid then
-                            if humanoid.Health <= 0 then dead = true end
-
-                            local air = admAir[player] or {}
-                            admAir[player] = air
-
-                            if humanoid.Health > 0 and not dead then
-                                local grounded = humanoid.FloorMaterial ~= Enum.Material.Air
-
-                                if grounded then
-                                    air.since = nil
-                                    air.fly = false
-                                    air.lastY = position.Y
-                                else
-                                    air.since = air.since or now
-                                    local anchored = root.Anchored == true
-                                    local velocityY = 0
-                                    pcall(function() velocityY = math.abs(root.AssemblyLinearVelocity.Y) end)
-                                    local moved = air.lastY == nil or math.abs(position.Y - air.lastY) > 0.12
-
-                                    if now - air.since >= 1.0 and (anchored or velocityY > 4 or moved) then
-                                        air.fly = true
-                                    end
-
-                                    air.lastY = position.Y
-                                end
-                            else
-                                air.since = nil
-                                air.fly = false
-                            end
-
-                            flying = air.fly == true
-                        else
-                            dead = true
-                            flying = root.Anchored == true or ghost
-                        end
-
-                        if ghost then
-                            flying = true
-                        end
-                    else
-                        hidden = true
-                    end
-
-                    local tagList = {}
-
-                    if observing then tagList[#tagList + 1] = "TE OBSERVANDO" end
-                    if distance and distance <= 25 then
-                        tagList[#tagList + 1] = "MUITO PERTO"
-                    elseif near then
-                        tagList[#tagList + 1] = "PERTO"
-                    end
-                    if hidden then tagList[#tagList + 1] = "INVISIVEL" end
-                    if flying then tagList[#tagList + 1] = "VOANDO" end
-                    if dead then tagList[#tagList + 1] = "MORTO" end
-                    if ghost then tagList[#tagList + 1] = "SEM CORPO" end
-
-                    local adminFlags = admFlagsLine(flags)
-                    if adminFlags ~= "" then tagList[#tagList + 1] = adminFlags end
-
-                    if root and root.Parent then
-                        admDrawVisual(player, camera, {
-                            player = player,
-                            body = body,
-                            root = root,
-                            distance = distance,
-                            observing = observing,
-                            near = near or (distance ~= nil and distance <= 25),
-                            hidden = hidden,
-                            flying = flying,
-                            dead = dead,
-                            ghost = ghost,
-                            tags = table.concat(tagList, "  |  "),
-                            flags = tagList,
-                            admin = not suspicious,
-                            suspicious = suspicious
-                        })
-                    else
-                        admRemoveVisual(player)
-                    end
-
-                    if root and root.Parent and not suspicious
-                        and (observing or (distance and distance <= nearLimit) or (distance and distance <= 25)) then
-                        local priority = (observing and 2 or 0) + ((distance and distance <= 25) and 1 or 0)
-                        if hidden then priority = priority + 0.5 end
-                        if flying then priority = priority + 0.25 end
-
-                        info.snapshot = {
-                            alert = true,
-                            distance = distance or 0,
-                            observing = observing,
-                            near = near or (distance ~= nil and distance <= 25),
-                            flags = tagList,
-                            priority = priority
-                        }
-                    end
-                else
-                    info.snapshot = nil
-                    if admVisuals[player] then
-                        admRemoveVisual(player)
-                    end
-                    admGhostCache[player] = nil
-                    admAir[player] = nil
-                end
-            end
-        end
-
-        -- Remove visuals/caches de jogadores que sairam.
-        for player in pairs(admVisuals) do
-            if player.Parent ~= Players then
-                admRemoveVisual(player)
-            end
-        end
-
-        for player in pairs(admSusCache) do
-            if player.Parent ~= Players then
-                admSusCache[player] = nil
-                admAir[player] = nil
-                admGhostCache[player] = nil
-            end
-        end
-
-        if now - admLastCardsAt >= 0.12 then
-            admLastCardsAt = now
-            admUpdateCards(now)
-            admLayoutCards(now)
-        end
-    end
-
-    controller.StopAdm = function()
-        for player in pairs(admVisuals) do
-            admRemoveVisual(player)
-        end
-
-        for _, card in pairs(admCards) do
-            if card.card then
-                pcall(function() card.card:Destroy() end)
-            end
-        end
-
-        admCards = {}
-
-        if admGui then
-            pcall(function() admGui:Destroy() end)
-            admGui = nil
-        end
-
-        if admAlertGui then
-            pcall(function() admAlertGui:Destroy() end)
-            admAlertGui = nil
-        end
-    end
-end
-
 local function notify(message)
     OrionLib:MakeNotification({
-        Name = "Orion PC",
+        Name = "LKZ " .. LKZ_DEVICE_LABEL,
         Content = message,
         Image = "rbxassetid://4483345998",
         Time = 6
@@ -8771,8 +8201,18 @@ local function renderCircle(camera)
 
     if not ensureCircle() then return end
 
-    local mouse = UIS:GetMouseLocation()
-    circle.Position = UDim2.fromOffset(mouse.X, mouse.Y)
+    local cursor
+    if LKZ_IS_MOBILE then
+        local cameraRef = camera or Workspace.CurrentCamera
+        local viewport = cameraRef and cameraRef.ViewportSize
+        if viewport and viewport.X > 0 and viewport.Y > 0 then
+            cursor = Vector2.new(viewport.X*0.5, viewport.Y*0.5)
+        end
+    end
+    if not cursor then
+        cursor = UIS:GetMouseLocation()
+    end
+    circle.Position = UDim2.fromOffset(cursor.X, cursor.Y)
 
     if circleSize ~= state.radius then
         circleSize = state.radius
@@ -8796,6 +8236,10 @@ sight.IgnoreWater = true
 local function resetAim()
     lock.player, lock.head, lock.offset = nil, nil, nil
     lock.lost, lock.cooldown = 0, 0
+end
+
+if lkzMobile then
+    lkzMobile.onAimRelease = resetAim
 end
 
 local function inspectTarget(player, camera, cursor, ownRoot, radius)
@@ -8967,8 +8411,9 @@ end
 
 local function aimFrame(dt, input)
     local camera = Workspace.CurrentCamera
+    local held = (input and input:IsDown()) or (LKZ_IS_MOBILE and lkzMobile and lkzMobile.isAimDown())
 
-    if destroyed or not state.aim or not hasFocus or not camera or not input:IsDown() then
+    if destroyed or not state.aim or (not hasFocus and not LKZ_IS_MOBILE) or not camera or not held then
         if lock.player or lock.cooldown > 0 then
             resetAim()
         end
@@ -8992,7 +8437,14 @@ local function aimFrame(dt, input)
         sight.FilterDescendantsInstances = {character, camera}
     end
 
-    local cursor = UIS:GetMouseLocation()
+    local cursor
+    if LKZ_IS_MOBILE then
+        local viewport = camera.ViewportSize
+        cursor = Vector2.new(viewport.X*0.5, viewport.Y*0.5)
+    else
+        cursor = UIS:GetMouseLocation()
+    end
+
     local head, torso = pickTarget(camera, cursor, root, dt)
 
     if not head then return end
@@ -9218,8 +8670,8 @@ function controller.Destroy()
         pcall(controller.StopTpAll)
     end
 
-    if controller.StopAdm then
-        pcall(controller.StopAdm)
+    if controller.StopMobile then
+        pcall(controller.StopMobile)
     end
 
     -- Depois de encerrar o painel, garante que o ponteiro continue visivel.
@@ -9281,7 +8733,7 @@ local aimInput
 
 local function startPanel()
     local Window = OrionLib:MakeWindow({
-        Name = "LKZ PAINEL | PC",
+        Name = "LKZ PAINEL | " .. LKZ_DEVICE_LABEL,
         HidePremium = true,
         SaveConfig = false,
         IntroEnabled = true,
@@ -9307,6 +8759,13 @@ local function startPanel()
         "Funções universais usam a câmera e os personagens padrão do Roblox. Outras exigem integração com o jogo."
     )
 
+    Home:AddParagraph(
+        "Dispositivo " .. LKZ_DEVICE_LABEL,
+        LKZ_IS_MOBILE
+            and "Toque detectado: o painel adaptou os controles para celular e tablet. Use o botao flutuante LKZ para abrir ou fechar o painel e arraste o cabecalho para mover a janela. Aimbot: segure MIRA. Fly e Ghost: joystick virtual, SUBIR/DESCER, TURBO e arraste a tela para olhar. Botoes de teclado continuam disponiveis se houver teclado fisico."
+            or "Mouse e teclado detectados: o painel usa o perfil PC. Arraste o cabecalho com o mouse, use o botao direito configurado para a mira e W/A/S/D + Espaco/Ctrl no Fly e no Ghost."
+    )
+
     local ESP = Window:MakeTab({
         Name = "ESP",
         Icon = "rbxassetid://4483345998",
@@ -9317,7 +8776,9 @@ local function startPanel()
 
     ESP:AddParagraph(
         "Editor visual R6",
-        "Use a janela LKZ R6 ao lado do painel. Clique diretamente na barra, no nome, na identificação ou na distância e arraste para qualquer ponto da prévia. Solte para aplicar a posição ao ESP; o perfil salva os ajustes. O tracer também pode ser movido pela alça vermelha."
+        LKZ_IS_MOBILE
+            and "Use a janela LKZ R6 ao lado do painel. Toque e arraste a barra, o nome, a identificação, a distância ou a alça vermelha do tracer para qualquer ponto da prévia. Solte para aplicar a posição ao ESP; o perfil salva os ajustes. Arraste o cabeçalho da prévia para move-la."
+            or "Use a janela LKZ R6 ao lado do painel. Clique diretamente na barra, no nome, na identificação ou na distância e arraste para qualquer ponto da prévia. Solte para aplicar a posição ao ESP; o perfil salva os ajustes. O tracer também pode ser movido pela alça vermelha."
     )
 
     ESP:AddParagraph(
@@ -9450,40 +8911,6 @@ local function startPanel()
         end
     })
 
-    ESP:AddSection({Name = "ESP | ADM (SEMPRE ATIVO)"})
-
-    ESP:AddParagraph(
-        "Detector de ADM",
-        "Sempre ativo, mesmo com o ESP normal desligado. Procura administradores pelo nome, time, grupo, atributos, ferramentas e telas de admin (Admin, Kohl's, Adonis, HD Admin, Basic Admin, Spectate, Vanish, Noclip etc.). O marcador e o Highlight continuam aparecendo mesmo se o ADM estiver invisivel, voando, morto, com o corpo trocado ou em modo ghost. Quando um ADM entra no seu raio ou vira a direcao para voce, aparece um aviso no canto direito superior: ADM Nome a X studs esta te observando."
-    )
-
-    ESP:AddSlider({
-        Name = "Distancia de alerta de ADM",
-        Min = 20,
-        Max = 500,
-        Default = 80,
-        Increment = 5,
-        ValueName = "studs",
-        Callback = function(v)
-            state.admNear = v
-        end
-    })
-
-    ESP:AddToggle({
-        Name = "Aviso visual de ADM",
-        Default = true,
-        Callback = function(v)
-            state.admAlert = v
-        end
-    })
-
-    ESP:AddButton({
-        Name = "Testar aviso de ADM",
-        Callback = function()
-            state.admPreviewUntil = os.clock() + 5
-        end
-    })
-
     local Aim = Window:MakeTab({
         Name = "Aimbot",
         Icon = "rbxassetid://4483345998",
@@ -9492,7 +8919,9 @@ local function startPanel()
 
     Aim:AddParagraph(
         "Como usar",
-        "Segure a tecla configurada (padrao: botao direito). Solte e segure de novo para trocar de alvo. Comece com forca de 35%."
+        LKZ_IS_MOBILE
+            and "Ative o Aimbot e feche o painel pelo botao flutuante LKZ. Segure o botao MIRA na tela: a mira acompanha a cabeca visivel mais perto do centro do FOV. Solte e segure de novo para trocar de alvo. Comece com forca de 35%."
+            or "Segure a tecla configurada (padrao: botao direito). Solte e segure de novo para trocar de alvo. Comece com forca de 35%."
     )
 
     Aim:AddToggle({
@@ -9500,6 +8929,10 @@ local function startPanel()
         Default = false,
         Callback = function(v)
             state.aim = v and not destroyed
+
+            if lkzMobile then
+                lkzMobile.setAim(state.aim)
+            end
 
             if not state.aim then
                 resetAim()
@@ -10728,43 +10161,64 @@ local function startPanel()
         local paused = panelOpen or typing or menuOpen
 
         if not paused then
-            if UIS.MouseBehavior ~= Enum.MouseBehavior.LockCenter then
-                pcall(function() UIS.MouseBehavior = Enum.MouseBehavior.LockCenter end)
-            end
+            if LKZ_IS_MOBILE then
+                if lkzMobile then
+                    local delta = lkzMobile.consumeLookDelta()
+                    if delta.X ~= 0 or delta.Y ~= 0 then
+                        local sensitivity = 0.0042
+                        run.yaw = run.yaw - delta.X * sensitivity
+                        run.pitch = math.clamp(run.pitch - delta.Y * sensitivity, -1.52, 1.52)
+                    end
+                end
+            else
+                if UIS.MouseBehavior ~= Enum.MouseBehavior.LockCenter then
+                    pcall(function() UIS.MouseBehavior = Enum.MouseBehavior.LockCenter end)
+                end
 
-            local delta = UIS:GetMouseDelta()
-            local sensitivity = 0.003
-            run.yaw = run.yaw - delta.X * sensitivity
-            run.pitch = math.clamp(run.pitch - delta.Y * sensitivity, -1.52, 1.52)
-        elseif UIS.MouseBehavior == Enum.MouseBehavior.LockCenter then
+                local delta = UIS:GetMouseDelta()
+                local sensitivity = 0.003
+                run.yaw = run.yaw - delta.X * sensitivity
+                run.pitch = math.clamp(run.pitch - delta.Y * sensitivity, -1.52, 1.52)
+            end
+        elseif not LKZ_IS_MOBILE and UIS.MouseBehavior == Enum.MouseBehavior.LockCenter then
             pcall(function() UIS.MouseBehavior = Enum.MouseBehavior.Default end)
         end
 
         local orientation = CFrame.fromOrientation(run.pitch, run.yaw, 0)
 
         if not paused then
-            local move = Vector3.zero
             local forward, right = orientation.LookVector, orientation.RightVector
 
-            if UIS:IsKeyDown(Enum.KeyCode.W) then move = move + forward end
-            if UIS:IsKeyDown(Enum.KeyCode.S) then move = move - forward end
-            if UIS:IsKeyDown(Enum.KeyCode.D) then move = move + right end
-            if UIS:IsKeyDown(Enum.KeyCode.A) then move = move - right end
-            if UIS:IsKeyDown(Enum.KeyCode.Space) or UIS:IsKeyDown(Enum.KeyCode.E) then
-                move = move + Vector3.new(0, 1, 0)
+            local forwardInput = (UIS:IsKeyDown(Enum.KeyCode.W) and 1 or 0)
+                - (UIS:IsKeyDown(Enum.KeyCode.S) and 1 or 0)
+            local strafeInput = (UIS:IsKeyDown(Enum.KeyCode.D) and 1 or 0)
+                - (UIS:IsKeyDown(Enum.KeyCode.A) and 1 or 0)
+            local verticalInput = (
+                (UIS:IsKeyDown(Enum.KeyCode.Space) or UIS:IsKeyDown(Enum.KeyCode.E)) and 1 or 0
+            ) - (
+                (UIS:IsKeyDown(Enum.KeyCode.LeftControl) or UIS:IsKeyDown(Enum.KeyCode.Q)) and 1 or 0
+            )
+
+            if LKZ_IS_MOBILE and lkzMobile then
+                local touchForward, touchStrafe = lkzMobile.getMove()
+                forwardInput = math.clamp(forwardInput + touchForward, -1, 1)
+                strafeInput = math.clamp(strafeInput + touchStrafe, -1, 1)
+                verticalInput = math.clamp(verticalInput + lkzMobile.getVertical(), -1, 1)
             end
-            if UIS:IsKeyDown(Enum.KeyCode.LeftControl) or UIS:IsKeyDown(Enum.KeyCode.Q) then
-                move = move - Vector3.new(0, 1, 0)
-            end
+
+            local move = forward * forwardInput + right * strafeInput
+                + Vector3.new(0, verticalInput, 0)
 
             if move.Magnitude > 0 then
                 local speed = math.clamp(tonumber(ghostState.speed) or 60, 5, 600)
 
-                if UIS:IsKeyDown(Enum.KeyCode.LeftShift) then
+                if UIS:IsKeyDown(Enum.KeyCode.LeftShift)
+                    or (LKZ_IS_MOBILE and lkzMobile and lkzMobile.isBoost()) then
                     speed = speed * 2.5
                 end
 
-                run.rootPos = run.rootPos + move.Unit * speed * math.clamp(dt, 0, 0.1)
+                local moveScale = math.min(1, move.Magnitude)
+                run.rootPos = run.rootPos + move.Unit * speed * moveScale * math.clamp(dt, 0, 0.1)
             end
         end
 
@@ -10784,6 +10238,14 @@ local function startPanel()
         local run = ghostRun
         if not run then return end
         ghostRun = nil
+
+        if lkzMobile then
+            lkzMobile.clearLook()
+            lkzMobile.setLookGate(nil)
+            if lkzMobile.getMode() == "ghost" then
+                lkzMobile.setMode(nil)
+            end
+        end
 
         if run.renderBound then
             pcall(function() RunService:UnbindFromRenderStep(ghostRenderStepName) end)
@@ -10974,6 +10436,13 @@ local function startPanel()
 
         ghostRun = run
 
+        if lkzMobile then
+            lkzMobile.setMode("ghost")
+            lkzMobile.setLookGate(function()
+                return ghostRun == run and not ghostPanelOpen()
+            end)
+        end
+
         run.healthConnection = humanoid.HealthChanged:Connect(function(newHealth)
             if ghostRun ~= run then return end
 
@@ -11005,7 +10474,11 @@ local function startPanel()
             run.renderConnection = RunService.RenderStepped:Connect(step)
         end
 
-        notify("Modo Ghost ativado. W A S D voa, Espaco sobe, Ctrl desce, Shift acelera. Feche o painel (Insert) para controlar a camera.")
+        if LKZ_IS_MOBILE then
+            notify("Modo Ghost ativado. Joystick move, SUBIR/DESCER mudam a altura, TURBO acelera e arrastar a tela gira a camera. Feche o painel pelo botao LKZ.")
+        else
+            notify("Modo Ghost ativado. W A S D voa, Espaco sobe, Ctrl desce, Shift acelera. Feche o painel (Insert) para controlar a camera.")
+        end
         return true
     end
 
@@ -11028,7 +10501,9 @@ local function startPanel()
 
     Outros:AddParagraph(
         "Como usar",
-        "Ao ativar, seu corpo fica parado na posicao original para os outros jogadores enquanto voce voa livremente atravessando paredes. Feche o painel (Insert) para controlar a camera com o mouse. W/A/S/D move, Espaco/E sobe, Ctrl/Q desce e Shift acelera. Ao desligar, o destino e validado e seu personagem aparece la; se estiver dentro de uma parede ou fora do mapa, voce volta para a posicao original."
+        LKZ_IS_MOBILE
+            and "Ao ativar, seu corpo fica parado na posicao original enquanto voce voa livremente atravessando paredes. Feche o painel pelo botao flutuante LKZ. Use o joystick virtual para mover, os botoes SUBIR/DESCER para a altura, TURBO para acelerar e arraste a tela para girar a camera. Ao desligar, o destino e validado; se estiver dentro de uma parede ou fora do mapa, voce volta para a posicao original."
+            or "Ao ativar, seu corpo fica parado na posicao original para os outros jogadores enquanto voce voa livremente atravessando paredes. Feche o painel (Insert) para controlar a camera com o mouse. W/A/S/D move, Espaco/E sobe, Ctrl/Q desce e Shift acelera. Ao desligar, o destino e validado e seu personagem aparece la; se estiver dentro de uma parede ou fora do mapa, voce volta para a posicao original."
     )
 
     local ghostToggle
@@ -11141,6 +10616,10 @@ local function startPanel()
 
         flyRun = nil
 
+        if lkzMobile and lkzMobile.getMode() == "fly" then
+            lkzMobile.setMode(nil)
+        end
+
         if run.bound then
             pcall(function()
                 RunService:UnbindFromRenderStep(flyRenderStepName)
@@ -11249,7 +10728,10 @@ local function startPanel()
 
         local speed = math.clamp(tonumber(flyState.speed) or 45, 5, 400)
 
-        if flyState.boost and UIS:IsKeyDown(Enum.KeyCode.LeftShift) then
+        if flyState.boost and (
+            UIS:IsKeyDown(Enum.KeyCode.LeftShift)
+            or (LKZ_IS_MOBILE and lkzMobile and lkzMobile.isBoost())
+        ) then
             speed = speed * 1.8
         end
 
@@ -11281,6 +10763,13 @@ local function startPanel()
             ) - (
                 (UIS:IsKeyDown(Enum.KeyCode.LeftControl) or UIS:IsKeyDown(Enum.KeyCode.Q)) and 1 or 0
             )
+
+            if LKZ_IS_MOBILE and lkzMobile then
+                local touchForward, touchStrafe = lkzMobile.getMove()
+                forwardInput = math.clamp(forwardInput + touchForward, -1, 1)
+                strafeInput = math.clamp(strafeInput + touchStrafe, -1, 1)
+                verticalInput = math.clamp(verticalInput + lkzMobile.getVertical(), -1, 1)
+            end
 
             if forwardInput ~= 0 or strafeInput ~= 0 or verticalInput ~= 0 then
                 local camera = Workspace.CurrentCamera
@@ -11392,13 +10881,21 @@ local function startPanel()
             return false
         end
 
+        if lkzMobile then
+            lkzMobile.setMode("fly")
+        end
+
         pcall(function()
             root.AssemblyLinearVelocity = Vector3.zero
             root.AssemblyAngularVelocity = Vector3.zero
             humanoid:Move(Vector3.zero, false)
         end)
 
-        notify("Fly indetectavel ativado. W A S D voa, Espaco/E sobe, Ctrl/Q desce, Shift acelera.")
+        if LKZ_IS_MOBILE then
+            notify("Fly indetectavel ativado. Joystick move, SUBIR/DESCER mudam a altura e TURBO acelera. Feche o painel pelo botao LKZ para girar a camera.")
+        else
+            notify("Fly indetectavel ativado. W A S D voa, Espaco/E sobe, Ctrl/Q desce, Shift acelera.")
+        end
         return true
     end
 
@@ -11421,7 +10918,9 @@ local function startPanel()
 
     Fly:AddParagraph(
         "Como usar",
-        "Ative pelo botao ou pela tecla F (atalho configuravel). W/A/S/D voa na direcao da camera, Espaco ou E sobe, Ctrl ou Q desce e Shift acelera. Campo de texto e menu do Roblox pausam o voo. Ativar Ghost ou Fly desliga o outro."
+        LKZ_IS_MOBILE
+            and "Ative pelo botao. Feche o painel pelo botao flutuante LKZ para girar a camera com o dedo. Use o joystick virtual para voar na direcao da camera, SUBIR/DESCER para a altura e TURBO para acelerar (com Impulso ativo). Campo de texto e menu do Roblox pausam o voo. Ativar Ghost ou Fly desliga o outro."
+            or "Ative pelo botao ou pela tecla F (atalho configuravel). W/A/S/D voa na direcao da camera, Espaco ou E sobe, Ctrl ou Q desce e Shift acelera. Campo de texto e menu do Roblox pausam o voo. Ativar Ghost ou Fly desliga o outro."
     )
 
     flyToggle = Fly:AddToggle({
@@ -12328,7 +11827,8 @@ local function startPanel()
         local auto = ammoAutoCalling == true
         local pressed1 = UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
         local pressed2 = UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
-        local mouseDown = pressed1 or pressed2
+        local touchDown = LKZ_IS_MOBILE and lkzMobile ~= nil and lkzMobile.touchCount > 0
+        local mouseDown = pressed1 or pressed2 or touchDown
 
         ammoLastLog[#ammoLastLog + 1] = {
             inst = self,
@@ -12388,7 +11888,9 @@ local function startPanel()
 
             ammoLastShotAt = now
 
-            if pressed1 and not pressed2 then
+            if touchDown and not pressed1 and not pressed2 then
+                ammoDetectedFireButton = "Touch"
+            elseif pressed1 and not pressed2 then
                 ammoFireButtonHits.MouseButton1 = ammoFireButtonHits.MouseButton1 + 1
             elseif pressed2 and not pressed1 then
                 ammoFireButtonHits.MouseButton2 = ammoFireButtonHits.MouseButton2 + 1
@@ -12617,6 +12119,7 @@ local function startPanel()
 
     local function ammoSimulateReloadKey()
         if not ammoState.simulateKey then return false end
+        if LKZ_IS_MOBILE then return false end
 
         local name = ammoBindName()
 
@@ -12867,6 +12370,19 @@ local function startPanel()
         end
     })
 
+    if LKZ_IS_MOBILE then
+        Outros:AddButton({
+            Name = "Recarregar arma agora (mobile)",
+            Callback = function()
+                if destroyed or not ammoAlive or not ammoState.enabled then return end
+
+                ammoLastReloadIntent = os.clock()
+                ammoLearnReloadFromLog(ammoLastReloadIntent, 0.45)
+                ammoDoReload(true)
+            end
+        })
+    end
+
     Outros:AddButton({
         Name = "Escanear arma equipada",
         Callback = function()
@@ -12886,9 +12402,18 @@ local function startPanel()
     })
 
     Settings:AddParagraph(
-        "PC",
-        "O atalho da janela pode ser alterado em Aparencia (padrao: Insert). Clique no atalho e pressione uma tecla ou botao do mouse. Esc limpa. Para o botao esquerdo, clique outra vez no mesmo atalho."
+        "Plataforma detectada: " .. LKZ_DEVICE_LABEL,
+        LKZ_IS_MOBILE
+            and "Toque detectado: o painel adaptou a interface e os controles para celular/tablet. Use o botao flutuante LKZ para abrir ou fechar o painel e arraste o cabecalho para mover a janela. Aimbot: segure o botao MIRA. Fly e Ghost: joystick virtual, SUBIR/DESCER, TURBO e arraste a tela para girar a camera no Ghost."
+            or "Mouse e teclado detectados: o painel usa o perfil PC. O atalho da janela pode ser alterado em Aparencia (padrao: Insert). Clique no atalho e pressione uma tecla ou botao do mouse. Esc limpa. Para o botao esquerdo, clique outra vez no mesmo atalho."
     )
+
+    if LKZ_IS_MOBILE then
+        Settings:AddParagraph(
+            "Atalhos de teclado",
+            "As linhas de atalho mostram apenas o equivalente de toque. Teclas continuam funcionando se voce conectar um teclado fisico, mas nao sao necessarias no celular. Arraste listas e paginas com o dedo; botoes e barras aceitam toque."
+        )
+    end
 
     Settings:AddParagraph(
         "Busca e histórico",
@@ -12897,7 +12422,7 @@ local function startPanel()
 
     Settings:AddSection({Name = "PERFIL DE CONTROLE (SOMENTE PAINEL)"})
 
-    local controlProfile = "PC"
+    local controlProfile = LKZ_IS_MOBILE and "Celular" or "PC"
 
     local function chooseControlProfile(value)
         controlProfile = value
@@ -12961,10 +12486,6 @@ local function startPanel()
             if not ok then issue("ESP",err) end
         end
 
-        -- Detector ADM sempre ativo: nao depende do ESP normal estar ligado.
-        local admOK, admErr = pcall(admStep, dt, camera)
-        if not admOK then issue("ADM", admErr) end
-
         if circle or (state.aim and state.showFOV) then
             local ok, err = pcall(renderCircle,camera)
             if not ok then issue("FOV",err) end
@@ -12978,7 +12499,9 @@ local function startPanel()
     end)
 
     connect(UIS.WindowFocusReleased, function()
-        hasFocus = false
+        if not LKZ_IS_MOBILE then
+            hasFocus = false
+        end
         resetAim()
     end)
 
