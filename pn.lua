@@ -1,9 +1,9 @@
--- LKZ Painel PC + MOBILE V5.0 - perfil separado por conta e cartao visual de identidade.
+-- LKZ Painel PC + MOBILE V5.1 BRUTO - funcoes inteligentes e atualizadas.
 -- Use somente em experiencias em que esses recursos sao autorizados.
 -- Opcional para pastas isoladas: cole o JSON de Aparencia > Exportar perfil
 -- entre os delimitadores abaixo. Usado somente onde ainda nao existe perfil da conta.
 -- Versao desta compilacao: mantenha este numero igual ao version.txt em cada publicacao.
-local LKZ_BUILD_VERSION = "1.0.26"
+local LKZ_BUILD_VERSION = "1.0.28"
 local portableProfile = [====[
 {"count":60,"revision":46,"schema":2,"values":{"ESP:Transparencia do preenchimento":45,"ESP:bind:Atalho: ESP Skeleton":"None","ESP:RGB nos elementos ESP":true,"ESP:bind:Atalho: Ativar ESP RGB":"None","ESP:ESP Distancia":false,"Aimbot:Forca da mira":50,"Ataque TP:Duracao do clique direito":1,"ESP:bind:Atalho: ESP Distancia":"None","Aparencia:bind:Atalho: Animação de abertura":"None","Aparencia:Cursor LKZ habilitado V2":true,"ESP:bind:Atalho: ESP Name":"None","Ataque TP:Distancia do alvo":4,"Iluminação:Intensidade do brilho":40,"Iluminação:bind:Atalho: Brilho extra":"None","ESP:Velocidade RGB":12,"Aparencia:Animação de abertura":true,"Ataque TP:Ignorar aliados no TP":true,"Aparencia:bind:Atalho: Animacao do fundo":"None","Ataque TP:bind:Atalho: Ignorar aliados no TP":"None","ESP:ESP Skeleton":true,"ESP:bind:Atalho: ESP Vida":"None","Aparencia:Poeira no fundo":true,"ESP:ESP Line":false,"Aimbot:Mostrar circulo FOV":false,"Aparencia:Velocidade da animacao":100,"Aimbot:Ativar Aimbot":true,"Iluminação:bind:Atalho: Sempre de dia":"None","Aimbot:bind:Segurar para mirar":"MouseButton2","Aimbot:bind:Atalho: Identificar aliado e inimigo":"None","ESP:Opacidade geral do ESP":100,"TP Jogadores:Distancia atras do jogador":5,"Ataque TP:Ativar ataque TP":false,"ESP:Ativar ESP RGB":true,"ESP:bind:Atalho: Ignorar aliados no ESP":"None","Aparencia:Escala do painel":100,"Aparencia:Usar mouse personalizado LKZ":true,"Iluminação:Brilho extra":false,"ESP:Espessura das linhas ESP":1,"Aimbot:Team check":true,"Aparencia:bind:Mostrar / ocultar janela":"Insert","Aimbot:bind:Atalho: Ativar Aimbot":"None","Ataque TP:Intervalo entre tentativas":600,"Aimbot:Distancia maxima":0,"Aparencia:Animacao do fundo":true,"Aparencia:bind:Atalho: Poeira no fundo":"None","Aparencia:Quantidade de particulas":24,"Aimbot:bind:Atalho: Mostrar circulo FOV":"None","ESP:ESP Name":true,"ESP:Identificar aliado e inimigo":true,"Aimbot:Raio do FOV":150,"Ataque TP:bind:Atalho: Ativar ataque TP":"None","Iluminação:Sempre de dia":false,"ESP:bind:Atalho: RGB nos elementos ESP":"None","ESP:Ignorar aliados no ESP":false,"Aparencia:bind:Atalho: Usar mouse personalizado LKZ":"None","Aimbot:bind:Atalho: Team check":"None","Aparencia:Tamanho do cursor LKZ V2":30,"ESP:bind:Atalho: ESP Line":"None","Aparencia:Tamanho do mouse LKZ":30,"ESP:ESP Vida":false}}
 ]====]
@@ -31,16 +31,20 @@ local function sampleFrame(dt)
 end
 
 local OrionLib = {}
+-- Alguns presets alteram varios toggles de uma vez sem disparar uma notificacao por item.
+local suppressToggleNotify = false
 
 local controlDescriptions = {
-    ["Team check"] = "Universal: exclui aliados da selecao de mira quando o jogo usa Teams do Roblox. Jogadores neutros continuam elegiveis. Nao reconhece times personalizados.",
+    ["Team check"] = "Universal: exclui aliados da mira usando Teams, TeamColor e atributos de time (Team, TeamId, Ally). Jogadores sem relacao continuam elegiveis.",
     ["Distancia maxima"] = "Universal: limita a distancia fisica dos alvos em studs. Zero desativa o limite.",
     ["Poeira no fundo"] = "Mostra pequenas faíscas vermelhas sobre as ondas do fundo.",
     ["Quantidade de particulas"] = "Escolha quantas faíscas aparecem no fundo do painel.",
     ["Ativar ESP RGB"] = "Universal: destaca outros personagens com cores RGB, inclusive atraves de paredes. Depende de personagens compativeis com Highlight.",
     ["ESP Skeleton"] = "Mostra as articulacoes e membros de rigs R6/R15.",
+    ["ESP Caixa"] = "Contorno 2D inteligente ao redor do personagem, calculado pela cabeca e pelos pes. Funciona com qualquer rig e respeita a cor RGB.",
+    ["ESP Visibilidade inteligente"] = "Faz raycast da camera ate o alvo: quem esta atras de parede fica esmaecido automaticamente, inclusive o preenchimento RGB.",
     ["ESP Line"] = "Linha da base da tela ate o personagem visivel na tela.",
-    ["Identificar aliado e inimigo"] = "Com um visual do ESP ligado, exibe ALIADO na mesma equipe, INIMIGO em outra e INDEFINIDO se faltar uma equipe do Roblox.",
+    ["Identificar aliado e inimigo"] = "Exibe ALIADO para mesmo Team, TeamColor ou atributo de time, INIMIGO quando o time e diferente e INDEFINIDO quando o jogo nao informa relacao.",
     ["Opacidade geral do ESP"] = "0% oculta todo o ESP. 100% preserva o visual original, incluindo a transparencia do preenchimento. O painel e o FOV nao mudam.",
     ["ESP Name"] = "Mostra o nome acima do personagem.",
     ["ESP Vida"] = "Barra de vida e valor atual/maximo.",
@@ -50,7 +54,13 @@ local controlDescriptions = {
     ["Espessura das linhas ESP"] = "Ajusta a espessura do esqueleto e do tracer.",
     ["Velocidade RGB"] = "Universal: controla a velocidade da troca de cores do ESP.",
     ["Transparencia do preenchimento"] = "Universal: 0% deixa o preenchimento solido; 100% deixa apenas o contorno.",
-    ["Ativar Aimbot"] = "Ao segurar, a mira acompanha a cabeca visivel mais perto do cursor no FOV. Mantem o alvo ate perder a visao ou sair da area. Nao altera projeteis ou dano. No MOBILE, segure o botao MIRA na tela: o alvo mais proximo do centro e seguido.",
+    ["Ativar Aimbot"] = "Ao segurar, a mira acompanha o alvo visivel escolhido pela prioridade ativa dentro do FOV e mantem o alvo ate perder a visao. O circulo FOV muda de cor: ciano ocioso, ambar procurando, verde travado e vermelho com alvo bloqueado. No MOBILE nao existe botao de mira: ao atirar (Tool, toque ou remoto de disparo) a mira gruda sozinha no alvo e renova a cada tiro.",
+    ["Alvo: Centro do FOV"] = "Prioridade padrao: escolhe o alvo mais perto do centro do cursor (PC) ou do centro da tela (MOBILE).",
+    ["Alvo: Mais proximo"] = "Prioridade por distancia fisica: escolhe o alvo mais perto de voce dentro do FOV.",
+    ["Alvo: Menor vida"] = "Prioridade por vida: escolhe o alvo com menos HP dentro do FOV e usa a distancia ao centro como desempate.",
+    ["Mira no corpo (peito)"] = "Move o ponto de mira da cabeca para o tronco (HumanoidRootPart). Util contra chapeus, acessorios e cabecas grandes.",
+    ["Compensar movimento do alvo"] = "Adiciona antecedencia baseada na velocidade do alvo e na distancia, ajudando a acompanhar alvos correndo ou pulando.",
+    ["Antecipacao do movimento"] = "Define a janela de previsao em milissegundos. A antecipacao e ajustada pela distancia e limitada para evitar saltos bruscos da mira.",
     ["Mostrar circulo FOV"] = "Universal: mostra a area de selecao da mira. Desenhado na interface do jogo.",
     ["Raio do FOV"] = "Universal: tamanho em pixels da area ao redor do mouse (ou do centro da tela no MOBILE) usada para selecionar alvos.",
     ["Forca da mira"] = "Universal: valores maiores orientam a camera mais rapidamente para o alvo.",
@@ -61,9 +71,16 @@ local controlDescriptions = {
     ["Salvar configuracoes agora"] = "Painel: grava as opcoes atuais no arquivo local do executor.",
     ["Encerrar painel"] = "Painel: remove a interface, os destaques e as conexoes ativas.",
     ["Fly indetectavel"] = "Voo suave por CFrame, sem BodyMover e sem alterar o estado do Humanoid. W/A/S/D voa, Espaco/E sobe, Ctrl/Q desce e Shift acelera. No MOBILE, use o joystick virtual, os botoes SUBIR/DESCER e TURBO.",
-    ["Velocidade do fly"] = "Universal: velocidade do voo em studs/s. Valores baixos sao mais discretos para anti-cheats de velocidade.",
+    ["Velocidade do fly"] = "Universal: velocidade do voo em studs/s, de 10 a 400. Valores baixos sao mais discretos para anti-cheats de velocidade.",
     ["Suavidade do voo"] = "Controla a inercia da aceleracao e da parada do voo. Mais suave evita mudancas bruscas de posicao.",
-    ["Impulso com Shift"] = "Segurar Shift multiplica a velocidade do fly por 1,8x. No MOBILE, o botao TURBO faz o mesmo papel."
+    ["Impulso com Shift"] = "Segurar Shift multiplica a velocidade do fly pelo Multiplicador do impulso (padrao 1,8x). No MOBILE, o botao TURBO faz o mesmo papel.",
+    ["Multiplicador do impulso"] = "Fator aplicado a velocidade base quando o Impulso/TURBO esta ativo. 180% = 1,8x; maximo 400% = 4x.",
+    ["Turbo do ghost"] = "Fator do TURBO/Shift no Ghost. 250% = 2,5x a velocidade base; maximo 500% = 5x.",
+    ["TP All: ignorar aliados"] = "Exclui aliados (Teams, TeamColor e atributos de time) da lista do TP All. Inimigos e NPCs continuam sendo seguidos.",
+    ["Preset: rajada total"] = "Liga todos os metodos de teleporte e a rajada, com o intervalo e a duracao atuais.",
+    ["Preset: rajada rapida"] = "Usa apenas CFrame direto, PivotTo, Posicao direta e CFrame ancorado: maximo de deslocamento com minimo de objetos.",
+    ["Preset: rajada suave"] = "Usa Tween, Velocidade, BodyPosition e MoveTo: deslocamento mais suave para jogos que bloqueiam CFrame direto.",
+    ["Preencher municao agora"] = "Forca a leitura dos contadores e preenche imediatamente pente e reserva com os alvos calculados (capacidade e reserva infinita)."
 }
 
 local HttpService = game:GetService("HttpService")
@@ -2624,6 +2641,10 @@ do
 
             pcall(r6PreviewRefreshVisibility)
 
+            if type(self._onPanelVisibility) == "function" then
+                pcall(self._onPanelVisibility, visible)
+            end
+
             -- Sem fade rasterizado de grupo: abrir/fechar nao reduz a nitidez do texto.
             return true
         end
@@ -5056,7 +5077,7 @@ do
                 if s.Name == "Mostrar / ocultar janela" then
                     mobileBindLabel = "Botao LKZ"
                 elseif s.Name == "Segurar para mirar" then
-                    mobileBindLabel = "Botao MIRA"
+                    mobileBindLabel = "Auto ao atirar"
                 elseif s.Name == "Tecla de recarga" then
                     mobileBindLabel = "Botao na aba"
                 elseif type(s.Name) == "string" and string.sub(s.Name,1,9) == "Atalho: " then
@@ -5209,7 +5230,7 @@ do
                     invoke(s.Callback,value)
                     remember(key,value)
 
-                    if ready and not importing and before ~= value then
+                    if ready and not importing and before ~= value and not suppressToggleNotify then
                         OrionLib:MakeNotification({
                             Content=s.Name .. (value and " ativado" or " desativado"),
                             Time=3
@@ -5981,6 +6002,16 @@ do
                 end
             end
 
+            -- O orbe flutuante do MOBILE acompanha a mesma paleta do painel.
+            if type(self._applyMobileTheme) == "function" then
+                pcall(
+                    self._applyMobileTheme,
+                    getPanelThemeHue(),
+                    activePanelTheme == "RGB Dinâmico",
+                    panelThemeRGBSpeed
+                )
+            end
+
             return true
         end
 
@@ -6047,6 +6078,10 @@ do
                         end
                     end
                 end
+            end
+
+            if type(self._applyMobileTheme) == "function" then
+                pcall(self._applyMobileTheme, hue, true, panelThemeRGBSpeed)
             end
         end)
 
@@ -6167,6 +6202,11 @@ do
                 end
             end
 
+            visual:AddParagraph(
+                "Fechar e reabrir",
+                "O X no canto superior apenas oculta o painel: ESP, Aimbot, Fly, Ghost e Municao continuam ativos. No celular, toque no orbe LKZ animado para abrir de novo; no PC, use Insert ou o atalho Mostrar / ocultar janela. Para encerrar tudo, use Configuracoes > Encerrar painel."
+            )
+
             visual:AddToggle({
                 Name="Animação de abertura",
                 Default=true,
@@ -6193,6 +6233,7 @@ do
                 Default = true,
                 Callback = function(v)
                     animationEnabled = v
+                    OrionLib._mobileMotionEnabled = v == true
                 end
             })
 
@@ -6225,6 +6266,7 @@ do
                 ValueName = "%",
                 Callback = function(v)
                     animationSpeed = v / 100
+                    OrionLib._mobileMotionSpeed = animationSpeed
                 end
             })
 
@@ -6332,7 +6374,13 @@ local state = {
     espRGB = true,
     lineThickness = 2,
     identify = true,
-    espOpacity = 1
+    espOpacity = 1,
+    box = false,
+    smartVis = false,
+    aimBody = false,
+    aimPredict = false,
+    aimLead = 0.09,
+    targetMode = "crosshair"
 }
 
 -- Layout compartilhado entre a prévia R6 e os elementos do ESP existente.
@@ -6472,6 +6520,7 @@ if preferences[healthPresetMigrationKey] ~= true then
 end
 
 local connections, tracked, highlights = {}, {}, {}
+local highlightPenalty, occlusionCache = {}, {}
 local circle, destroyed = nil, false
 local controller = {}
 
@@ -6492,7 +6541,7 @@ local white = Color3.fromRGB(255, 255, 255)
 
 local function anyOverlay()
     return state.skeleton or state.tracer or state.names or state.health or state.distance
-        or (state.esp and state.identify)
+        or state.box or (state.esp and state.identify)
 end
 
 local function anyESP()
@@ -6515,29 +6564,79 @@ local unknownTag = {
     color=Color3.fromRGB(208,214,226)
 }
 
+local teamAttributes = {"Team", "team", "TeamId", "Ally", "ally"}
+
+-- Mesmo time por Team, TeamColor ou atributos usados por jogos sem Teams.
+local function sameTeam(player)
+    if not player or player == me then return true end
+
+    local myTeam, otherTeam = me.Team, player.Team
+    if myTeam ~= nil and otherTeam ~= nil then
+        return myTeam == otherTeam
+    end
+
+    if me.Neutral == true or player.Neutral == true then
+        return false
+    end
+
+    local myColor, otherColor = me.TeamColor, player.TeamColor
+    if myColor ~= nil and otherColor ~= nil
+        and (myColor ~= Enum.TeamColor.White or otherColor ~= Enum.TeamColor.White) then
+        return myColor == otherColor
+    end
+
+    for _, attribute in ipairs(teamAttributes) do
+        local mine, other = me:GetAttribute(attribute), player:GetAttribute(attribute)
+        if mine ~= nil and other ~= nil then
+            return mine == other
+        end
+    end
+
+    return false
+end
+
 local function relation(player)
-    if me.Neutral or player.Neutral then return unknownTag end
+    if not player or player == me then return unknownTag end
+    if sameTeam(player) then return allyTag end
 
-    local mine, other = me.Team, player.Team
+    local known = false
+    if me.Team ~= nil and player.Team ~= nil then
+        known = true
+    else
+        local myColor, otherColor = me.TeamColor, player.TeamColor
+        if myColor ~= nil and otherColor ~= nil
+            and (myColor ~= Enum.TeamColor.White or otherColor ~= Enum.TeamColor.White) then
+            known = true
+        end
+    end
 
-    if not mine or not other then return unknownTag end
-    if mine == other then return allyTag end
+    if not known then
+        for _, attribute in ipairs(teamAttributes) do
+            if me:GetAttribute(attribute) ~= nil and player:GetAttribute(attribute) ~= nil then
+                known = true
+                break
+            end
+        end
+    end
 
-    return enemyTag
+    return known and enemyTag or unknownTag
 end
 
-local function highlightOpacity(h)
-    h.OutlineTransparency = 1 - state.espOpacity
-    h.FillTransparency = 1 - (1 - state.transparency) * state.espOpacity
+local function highlightOpacity(h, penalty)
+    local fade = math.clamp(1 - state.espOpacity + (penalty or 0), 0, 1)
+    h.OutlineTransparency = fade
+    h.FillTransparency = math.clamp(1 - (1 - state.transparency) * state.espOpacity + (penalty or 0), 0, 1)
 end
 
-local function textOpacity(item)
-    item.TextTransparency = 1 - state.espOpacity
-    item.TextStrokeTransparency = 1 - 0.85 * state.espOpacity
+local function textOpacity(item, penalty)
+    local fade = math.clamp(1 - state.espOpacity + (penalty or 0), 0, 1)
+    item.TextTransparency = fade
+    item.TextStrokeTransparency = math.clamp(1 - 0.85 * state.espOpacity + (penalty or 0), 0, 1)
 end
 
 local function visualOpacity(v)
-    local alpha = 1 - state.espOpacity
+    local penalty = v.penalty or 0
+    local alpha = math.clamp(1 - state.espOpacity + penalty, 0, 1)
 
     v.tracer.BackgroundTransparency = alpha
     v.empty.BackgroundTransparency = alpha
@@ -6547,17 +6646,23 @@ local function visualOpacity(v)
         line.BackgroundTransparency = alpha
     end
 
-    textOpacity(v.tag)
-    textOpacity(v.name)
-    textOpacity(v.hp)
-    textOpacity(v.distance)
+    if v.boxLines then
+        for _,line in pairs(v.boxLines) do
+            line.BackgroundTransparency = alpha
+        end
+    end
+
+    textOpacity(v.tag, penalty)
+    textOpacity(v.name, penalty)
+    textOpacity(v.hp, penalty)
+    textOpacity(v.distance, penalty)
 end
 
 local function setOpacity(percent)
     state.espOpacity = math.clamp(percent/100,0,1)
 
-    for _,h in pairs(highlights) do
-        highlightOpacity(h)
+    for player, h in pairs(highlights) do
+        highlightOpacity(h, highlightPenalty[player] or 0)
     end
 
     for _,v in pairs(visuals) do
@@ -6584,7 +6689,8 @@ end
 
 -- ============================================================
 -- CONTROLES DE TOQUE (MOBILE)
--- Painel flutuante, botao de mira (segurar) e controles de Fly/Ghost.
+-- Orbe flutuante animado que abre/fecha o painel + controles de Fly/Ghost.
+-- O Aimbot no celular dispara sozinho ao atirar (Tool, toque ou remoto).
 -- ============================================================
 local lkzMobile = nil
 
@@ -6605,8 +6711,10 @@ do
         local controls = {
             gui = gui,
             connections = {},
-            aim = false,
-            aimDown = false,
+            autoAim = false,
+            fireUntil = 0,
+            wasAiming = false,
+            combatTouches = 0,
             mode = nil,
             moveX = 0,
             moveY = 0,
@@ -6632,43 +6740,295 @@ do
             },object)
         end
 
-        -- Botao flutuante que abre e fecha o painel no celular.
+        -- Orbe flutuante LKZ (abre/fecha o painel). Segue o visual do painel:
+        -- vidro vinho, aro metalico em gradiente, brilho varrendo, halo pulsante,
+        -- diamantes em orbita e onda de choque ao tocar. Reage ao tema ativo.
+        local themeTargets = {}
+        local function themeColor(color, hue)
+            local h, s, v = color:ToHSV()
+            if s < 0.20 or v < 0.12 then return color end
+            if h > 0.105 and h < 0.91 then return color end
+            local offset = h > 0.5 and h - 1 or h
+            local target = (hue + math.clamp(offset * 0.18, -0.014, 0.014)) % 1
+            return Color3.fromHSV(target, s, v)
+        end
+        local function trackTheme(object, property)
+            local ok, original = pcall(function() return object[property] end)
+            if not ok or original == nil then return end
+            themeTargets[#themeTargets + 1] = {
+                object = object,
+                property = property,
+                original = original
+            }
+        end
+        local function applyOrbTheme(hue)
+            hue = (tonumber(hue) or 0.995) % 1
+            for _, item in ipairs(themeTargets) do
+                local original = item.original
+                local kind = typeof(original)
+                local mapped = original
+                if kind == "Color3" then
+                    mapped = themeColor(original, hue)
+                elseif kind == "ColorSequence" then
+                    local points = {}
+                    for i, keypoint in ipairs(original.Keypoints) do
+                        points[i] = ColorSequenceKeypoint.new(
+                            keypoint.Time,
+                            themeColor(keypoint.Value, hue)
+                        )
+                    end
+                    mapped = ColorSequence.new(points)
+                end
+                pcall(function() item.object[item.property] = mapped end)
+            end
+        end
+
         local panelButton = ui("TextButton",{
             Name = "LKZPanelToggle",
-            Text = "LKZ",
-            Font = Enum.Font.GothamBlack,
-            TextSize = 13,
-            TextColor3 = textColor,
-            BackgroundColor3 = Color3.fromRGB(44,11,23),
-            BackgroundTransparency = 0.06,
-            BorderSizePixel = 0,
+            Text = "",
             AutoButtonColor = false,
             Active = true,
-            Size = UDim2.fromOffset(56,46),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            Size = UDim2.fromOffset(64,64),
             AnchorPoint = Vector2.new(1,0),
             ZIndex = 30
         },gui)
-        addCorner(panelButton,13)
-        addStroke(panelButton,accent,0.18,1.5)
 
-        -- Botao de mira: segurar para o Aimbot seguir o alvo mais proximo do centro.
-        local aimButton = ui("TextButton",{
-            Name = "LKZAimButton",
-            Text = "MIRA",
-            Font = Enum.Font.GothamBlack,
-            TextSize = 13,
-            TextColor3 = textColor,
-            BackgroundColor3 = Color3.fromRGB(64,12,29),
-            BackgroundTransparency = 0.08,
+        local orbAura = ui("Frame",{
+            Name = "Aura",
+            AnchorPoint = Vector2.new(0.5,0.5),
+            Position = UDim2.fromScale(0.5,0.5),
+            Size = UDim2.new(1,26,1,26),
+            BackgroundColor3 = Color3.fromRGB(255,45,72),
+            BackgroundTransparency = 0.82,
             BorderSizePixel = 0,
-            AutoButtonColor = false,
-            Active = true,
-            Visible = false,
-            Size = UDim2.fromOffset(76,76),
-            ZIndex = 26
-        },gui)
-        addCorner(aimButton,38)
-        addStroke(aimButton,Color3.fromRGB(255,105,125),0.08,1.8)
+            ZIndex = 1
+        },panelButton)
+        ui("UICorner",{CornerRadius=UDim.new(0,999)},orbAura)
+        trackTheme(orbAura,"BackgroundColor3")
+
+        local orbHalo = ui("Frame",{
+            Name = "Halo",
+            AnchorPoint = Vector2.new(0.5,0.5),
+            Position = UDim2.fromScale(0.5,0.5),
+            Size = UDim2.new(1,12,1,12),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            ZIndex = 2
+        },panelButton)
+        ui("UICorner",{CornerRadius=UDim.new(0,999)},orbHalo)
+        local orbHaloStroke = ui("UIStroke",{
+            ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+            Color = Color3.fromRGB(255,86,106),
+            Transparency = 0.4,
+            Thickness = 1.3
+        },orbHalo)
+        trackTheme(orbHaloStroke,"Color")
+
+        local orbOrbit = ui("Frame",{
+            Name = "Orbit",
+            AnchorPoint = Vector2.new(0.5,0.5),
+            Position = UDim2.fromScale(0.5,0.5),
+            Size = UDim2.new(1,10,1,10),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            ZIndex = 3
+        },panelButton)
+        local orbDots = {}
+        for i = 1, 2 do
+            local dot = ui("Frame",{
+                Name = "Spark" .. i,
+                AnchorPoint = Vector2.new(0.5,0.5),
+                Position = i == 1 and UDim2.new(0.5,0,0,0) or UDim2.new(0.5,0,1,0),
+                Size = UDim2.fromOffset(i == 1 and 5 or 3, i == 1 and 5 or 3),
+                BackgroundColor3 = i == 1 and Color3.fromRGB(255,150,160) or Color3.fromRGB(255,70,92),
+                BackgroundTransparency = i == 1 and 0.12 or 0.35,
+                BorderSizePixel = 0,
+                Rotation = 45,
+                ZIndex = 3
+            },orbOrbit)
+            ui("UICorner",{CornerRadius=UDim.new(0,1)},dot)
+            trackTheme(dot,"BackgroundColor3")
+            orbDots[i] = dot
+        end
+
+        -- Nucleo: aro, corpo, reflexo e texto. Escala junto no toque.
+        local orbCore = ui("Frame",{
+            Name = "Core",
+            AnchorPoint = Vector2.new(0.5,0.5),
+            Position = UDim2.fromScale(0.5,0.5),
+            Size = UDim2.fromScale(1,1),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            ZIndex = 4
+        },panelButton)
+
+        local orbRing = ui("Frame",{
+            Name = "Ring",
+            AnchorPoint = Vector2.new(0.5,0.5),
+            Position = UDim2.fromScale(0.5,0.5),
+            Size = UDim2.fromScale(1,1),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            ZIndex = 4
+        },orbCore)
+        ui("UICorner",{CornerRadius=UDim.new(0,999)},orbRing)
+        local orbRingStroke = ui("UIStroke",{
+            ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+            Color = Color3.fromRGB(255,255,255),
+            Transparency = 0.05,
+            Thickness = 2.2
+        },orbRing)
+        local orbRingGradient = ui("UIGradient",{
+            Rotation = 0,
+            Color = ColorSequence.new({
+                ColorSequenceKeypoint.new(0, Color3.fromRGB(80,6,20)),
+                ColorSequenceKeypoint.new(0.22, Color3.fromRGB(255,74,92)),
+                ColorSequenceKeypoint.new(0.36, Color3.fromRGB(255,188,176)),
+                ColorSequenceKeypoint.new(0.52, Color3.fromRGB(170,14,40)),
+                ColorSequenceKeypoint.new(0.78, Color3.fromRGB(255,104,112)),
+                ColorSequenceKeypoint.new(1, Color3.fromRGB(64,4,16))
+            })
+        },orbRingStroke)
+        trackTheme(orbRingGradient,"Color")
+
+        local orbBody = ui("Frame",{
+            Name = "Body",
+            AnchorPoint = Vector2.new(0.5,0.5),
+            Position = UDim2.fromScale(0.5,0.5),
+            Size = UDim2.new(1,-7,1,-7),
+            BackgroundColor3 = Color3.fromRGB(255,255,255),
+            BorderSizePixel = 0,
+            ZIndex = 5
+        },orbCore)
+        ui("UICorner",{CornerRadius=UDim.new(0,999)},orbBody)
+        local orbBodyGradient = ui("UIGradient",{
+            Rotation = 125,
+            Color = ColorSequence.new({
+                ColorSequenceKeypoint.new(0, Color3.fromRGB(108,8,30)),
+                ColorSequenceKeypoint.new(0.42, Color3.fromRGB(34,6,14)),
+                ColorSequenceKeypoint.new(0.72, Color3.fromRGB(64,8,22)),
+                ColorSequenceKeypoint.new(1, Color3.fromRGB(255,52,82))
+            })
+        },orbBody)
+        trackTheme(orbBodyGradient,"Color")
+        local orbBodyStroke = ui("UIStroke",{
+            ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+            Color = Color3.fromRGB(255,112,126),
+            Transparency = 0.55,
+            Thickness = 1
+        },orbBody)
+        trackTheme(orbBodyStroke,"Color")
+
+        local orbFace = ui("Frame",{
+            Name = "Face",
+            AnchorPoint = Vector2.new(0.5,0.5),
+            Position = UDim2.fromScale(0.5,0.5),
+            Size = UDim2.new(1,-7,1,-7),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            ClipsDescendants = true,
+            ZIndex = 6
+        },orbCore)
+        ui("UICorner",{CornerRadius=UDim.new(0,999)},orbFace)
+
+        local orbSheen = ui("Frame",{
+            Name = "Sheen",
+            AnchorPoint = Vector2.new(0.5,0.5),
+            Position = UDim2.new(-0.35,0,0.5,0),
+            Size = UDim2.new(0.34,0,1,12),
+            Rotation = 22,
+            BackgroundColor3 = Color3.fromRGB(255,236,232),
+            BackgroundTransparency = 0.45,
+            BorderSizePixel = 0,
+            ZIndex = 6
+        },orbFace)
+        ui("UIGradient",{
+            Transparency = NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 1),
+                NumberSequenceKeypoint.new(0.5, 0.15),
+                NumberSequenceKeypoint.new(1, 1)
+            })
+        },orbSheen)
+
+        local orbGloss = ui("Frame",{
+            Name = "Gloss",
+            AnchorPoint = Vector2.new(0.5,0),
+            Position = UDim2.new(0.5,0,0.09,0),
+            Size = UDim2.fromScale(0.58,0.32),
+            BackgroundColor3 = Color3.fromRGB(255,255,255),
+            BackgroundTransparency = 0.74,
+            BorderSizePixel = 0,
+            Rotation = -8,
+            ZIndex = 7
+        },orbFace)
+        ui("UICorner",{CornerRadius=UDim.new(0,999)},orbGloss)
+        ui("UIGradient",{
+            Transparency = NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 0.15),
+                NumberSequenceKeypoint.new(1, 1)
+            })
+        },orbGloss)
+
+        local orbMark = ui("TextLabel",{
+            Name = "Mark",
+            AnchorPoint = Vector2.new(0.5,0.5),
+            Position = UDim2.new(0.5,0,0.5,1),
+            Size = UDim2.new(1,0,0,22),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            Font = Enum.Font.GothamBlack,
+            Text = "LKZ",
+            TextSize = 17,
+            TextColor3 = Color3.fromRGB(255,255,255),
+            ZIndex = 8
+        },orbCore)
+        local okOrbFont, orbFaceFont = pcall(function()
+            local base = Font.fromEnum(Enum.Font.GothamBlack)
+            return Font.new(base.Family, base.Weight, Enum.FontStyle.Italic)
+        end)
+        if okOrbFont and orbFaceFont then
+            pcall(function() orbMark.FontFace = orbFaceFont end)
+        end
+        local orbMarkStroke = ui("UIStroke",{
+            ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual,
+            Color = Color3.fromRGB(48,4,14),
+            Transparency = 0.3,
+            Thickness = 1.2
+        },orbMark)
+        trackTheme(orbMarkStroke,"Color")
+        local orbMarkGradient = ui("UIGradient",{
+            Rotation = 18,
+            Color = ColorSequence.new({
+                ColorSequenceKeypoint.new(0, Color3.fromRGB(255,214,208)),
+                ColorSequenceKeypoint.new(0.34, Color3.fromRGB(255,106,112)),
+                ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255,250,246)),
+                ColorSequenceKeypoint.new(0.68, Color3.fromRGB(255,64,82)),
+                ColorSequenceKeypoint.new(1, Color3.fromRGB(176,20,44))
+            })
+        },orbMark)
+        trackTheme(orbMarkGradient,"Color")
+
+        local orbRipple = ui("Frame",{
+            Name = "Ripple",
+            AnchorPoint = Vector2.new(0.5,0.5),
+            Position = UDim2.fromScale(0.5,0.5),
+            Size = UDim2.fromScale(1,1),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            ZIndex = 9
+        },panelButton)
+        ui("UICorner",{CornerRadius=UDim.new(0,999)},orbRipple)
+        local orbRippleStroke = ui("UIStroke",{
+            ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+            Color = Color3.fromRGB(255,96,112),
+            Transparency = 1,
+            Thickness = 1.8
+        },orbRipple)
+        trackTheme(orbRippleStroke,"Color")
+
+        applyOrbTheme(0.995)
 
         -- Joystick virtual (Fly/Ghost).
         local joyBase = ui("Frame",{
@@ -6737,10 +7097,256 @@ do
         local boostButton = roundButton("LKZBoost","TURBO")
         boostButton.TextSize = 9
 
-        local aimRef = nil
         local joyRef = nil
         local upRef = nil
         local downRef = nil
+
+        -- Estado do orbe, do painel e do gatilho automatico de mira.
+        local orbClock = 0
+        local orbScale = 1
+        local orbPressed = false
+        local orbPressRef = nil
+        local orbKick = 0
+        local orbRippleT = -1
+        local orbOpen = false
+        local orbHue = 0.995
+        local orbHueClock = 0
+        local orbRGB = false
+        local orbRGBSpeed = 100
+        local orbLastHue = -1
+        local touchPoints = {}
+        local toolConnections = {}
+        local currentCharacterConnections = {}
+
+        local function panelOpen()
+            local rootGui = OrionLib and OrionLib.Root
+            local shell = rootGui and rootGui:FindFirstChild("Shell")
+            return shell ~= nil and shell.Visible == true
+        end
+
+        local function releaseAim()
+            local had = controls.fireUntil > 0 or controls.wasAiming
+            controls.fireUntil = 0
+            controls.wasAiming = false
+            if had and controls.onAimRelease then
+                pcall(controls.onAimRelease)
+            end
+        end
+
+        -- Janela de mira automatica: cada disparo renova o tempo em que a mira gruda no alvo.
+        local function noteShot(duration)
+            if not controls.autoAim or controls.destroyed or panelOpen() then return end
+            local untilTime = os.clock() + (tonumber(duration) or 0.85)
+            if untilTime > controls.fireUntil then
+                controls.fireUntil = untilTime
+            end
+        end
+
+        local FIRE_TOKENS = {
+            "fire","shoot","shot","trigger","bullet","projectile","attack","swing",
+            "slash","stab","punch","atirar","disparo","tiro","ataque","golpe"
+        }
+        local NOT_FIRE_TOKENS = {
+            "reload","recarreg","ammo","muni","refill","equip","inventory","inventario",
+            "move","walk","sprint","jump","crouch","slide","dash","look","camera",
+            "interact","chat","ping","menu","spawn","respawn","ready","join","leave"
+        }
+        local function nameHasToken(name, tokens)
+            if type(name) ~= "string" then return false end
+            local low = name:lower()
+            for _, token in ipairs(tokens) do
+                if low:find(token, 1, true) then return true end
+            end
+            return false
+        end
+
+        -- Ferramentas equipadas: Tool.Activated cobre jogos com arma padrao do Roblox.
+        local function bindTool(tool)
+            if not tool or not tool:IsA("Tool") or toolConnections[tool] then return end
+            toolConnections[tool] = tool.Activated:Connect(function()
+                noteShot(0.95)
+            end)
+        end
+
+        local function clearToolConnections()
+            for tool, connection in pairs(toolConnections) do
+                pcall(function() connection:Disconnect() end)
+                toolConnections[tool] = nil
+            end
+        end
+
+        local function clearCharacterConnections()
+            for _, connection in ipairs(currentCharacterConnections) do
+                pcall(function() connection:Disconnect() end)
+            end
+            table.clear(currentCharacterConnections)
+        end
+
+        local function bindCharacter(character)
+            clearCharacterConnections()
+            clearToolConnections()
+            if not character then return end
+
+            for _, child in ipairs(character:GetChildren()) do
+                if child:IsA("Tool") then bindTool(child) end
+            end
+
+            local list = currentCharacterConnections
+            list[#list + 1] = character.ChildAdded:Connect(function(child)
+                if child:IsA("Tool") then bindTool(child) end
+            end)
+            list[#list + 1] = character.ChildRemoved:Connect(function(child)
+                local connection = toolConnections[child]
+                if connection then
+                    pcall(function() connection:Disconnect() end)
+                    toolConnections[child] = nil
+                end
+            end)
+        end
+
+        -- Remotos de disparo: escuta FireServer/InvokeServer com nomes ou toque de combate ativo.
+        local shotHookInstalled, shotOldNamecall, shotInside = false, nil, false
+
+        local function remoteInEquippedTool(inst)
+            local character = me.Character
+            if not character or not inst then return false end
+            local node = inst
+            for _ = 1, 6 do
+                node = node.Parent
+                if not node then return false end
+                if node == character then return false end
+                if node:IsA("Tool") and node:IsDescendantOf(character) then return true end
+            end
+            return false
+        end
+
+        local function installShotHook()
+            if shotHookInstalled then return true end
+
+            local mm = type(hookmetamethod) == "function" and hookmetamethod
+                or (type(env.hookmetamethod) == "function" and env.hookmetamethod or nil)
+            local rawmeta = type(getrawmetatable) == "function" and getrawmetatable
+                or (type(env.getrawmetatable) == "function" and env.getrawmetatable or nil)
+            local makeClosure = type(newcclosure) == "function" and newcclosure
+                or (type(env.newcclosure) == "function" and env.newcclosure or nil)
+            local toggleReadonly = type(setreadonly) == "function" and setreadonly
+                or (type(env.setreadonly) == "function" and env.setreadonly or nil)
+            local getMethod = type(getnamecallmethod) == "function" and getnamecallmethod
+                or (type(env.getnamecallmethod) == "function" and env.getnamecallmethod or nil)
+
+            if not getMethod then return false end
+
+            local function wrapper(self, ...)
+                if not shotInside and controls.autoAim and not controls.destroyed then
+                    local okMethod, method = pcall(getMethod)
+                    if okMethod and (method == "FireServer" or method == "InvokeServer") then
+                        shotInside = true
+                        local ok, isShot = pcall(function()
+                            local className = self.ClassName
+                            if className ~= "RemoteEvent" and className ~= "UnreliableRemoteEvent"
+                                and className ~= "RemoteFunction" then
+                                return false
+                            end
+                            local name = self.Name
+                            if nameHasToken(name, NOT_FIRE_TOKENS) then return false end
+                            if remoteInEquippedTool(self) then return true end
+                            if nameHasToken(name, FIRE_TOKENS) then return true end
+                            return controls.combatTouches > 0
+                        end)
+                        shotInside = false
+                        if ok and isShot then noteShot(0.9) end
+                    end
+                end
+
+                if not shotOldNamecall then return nil end
+                return shotOldNamecall(self, ...)
+            end
+
+            local wrapperClosure = makeClosure and makeClosure(wrapper) or wrapper
+
+            if mm then
+                local ok, original = pcall(function()
+                    return mm(game, "__namecall", wrapperClosure)
+                end)
+                if ok and type(original) == "function" then
+                    shotOldNamecall = original
+                    shotHookInstalled = true
+                    return true
+                end
+            end
+
+            if rawmeta then
+                local ok, mt = pcall(rawmeta, game)
+                if ok and type(mt) == "table" and type(mt.__namecall) == "function" then
+                    local original = mt.__namecall
+                    local assignOK = pcall(function()
+                        if toggleReadonly then pcall(toggleReadonly, mt, false) end
+                        mt.__namecall = wrapperClosure
+                        if toggleReadonly then pcall(toggleReadonly, mt, true) end
+                    end)
+                    if assignOK then
+                        shotOldNamecall = original
+                        shotHookInstalled = true
+                        return true
+                    end
+                end
+            end
+
+            return false
+        end
+
+        -- Animacao do orbe: respira, gira o aro, varre o brilho, pulsa no toque e segue o tema.
+        local function applyOrbMotion(dt)
+            local enabled = OrionLib._mobileMotionEnabled ~= false
+            local speed = math.clamp(tonumber(OrionLib._mobileMotionSpeed) or 1, 0.1, 2)
+            local motion = enabled and speed or 0
+            orbClock = orbClock + dt * motion
+            orbKick = math.max(0, orbKick - dt * 3.2)
+
+            if orbRippleT >= 0 then
+                orbRippleT = orbRippleT + dt
+                if orbRippleT > 0.55 then orbRippleT = -1 end
+            end
+
+            local targetScale = orbPressed and 0.9 or 1
+            orbScale = orbScale + (targetScale - orbScale) * math.min(1, dt * 18)
+            local scale = orbScale + math.sin(orbKick * math.pi) * 0.09
+            orbCore.Size = UDim2.fromScale(scale, scale)
+
+            local breathe = 0.5 + 0.5 * math.sin(orbClock * (orbOpen and 3.4 or 2.2))
+            local auraSize = (orbOpen and 1.16 or 0.94) + breathe * (orbOpen and 0.10 or 0.07)
+            orbAura.Size = UDim2.new(auraSize, 20, auraSize, 20)
+            orbAura.BackgroundTransparency = orbOpen and (0.66 - breathe * 0.10) or (0.80 - breathe * 0.08)
+            orbHalo.Size = UDim2.new(0.98 + breathe * 0.10, 8, 0.98 + breathe * 0.10, 8)
+            orbHaloStroke.Transparency = 0.36 + breathe * 0.3
+
+            orbRingGradient.Rotation = (orbClock * (orbOpen and 110 or 66)) % 360
+            orbOrbit.Rotation = (-orbClock * (orbOpen and 96 or 54)) % 360
+
+            local sweep = (orbClock * (orbOpen and 0.85 or 0.55)) % 1
+            orbSheen.Position = UDim2.new(-0.38 + sweep * 1.76, 0, 0.5, 0)
+            orbSheen.BackgroundTransparency = motion > 0 and 0.42 or 1
+            orbMarkGradient.Offset = Vector2.new(0.28 * math.sin(orbClock * 0.9), 0)
+
+            local hue = orbRGB
+                and ((orbHue + (os.clock() - orbHueClock) * (orbRGBSpeed / 100) * 0.14) % 1)
+                or orbHue
+            if orbLastHue < 0
+                or (orbRGB and math.abs(hue - orbLastHue) > 0.006)
+                or (not orbRGB and hue ~= orbLastHue) then
+                orbLastHue = hue
+                applyOrbTheme(hue)
+            end
+
+            if orbRippleT >= 0 then
+                local p = orbRippleT / 0.55
+                local s = 1 + p * 0.85
+                orbRipple.Size = UDim2.fromScale(s, s)
+                orbRippleStroke.Transparency = p
+            else
+                orbRippleStroke.Transparency = 1
+            end
+        end
 
         local function resetMovementState()
             joyRef = nil
@@ -6764,11 +7370,6 @@ do
                 boostButton.BackgroundColor3 = dark
                 boostButton.BackgroundTransparency = 0.12
             end
-        end
-
-        local function setAimVisual(down)
-            aimButton.BackgroundTransparency = down and 0.28 or 0.08
-            aimButton.Text = down and "MIRANDO" or "MIRA"
         end
 
         local function setPressedVisual(button, pressed)
@@ -6811,7 +7412,6 @@ do
             upButton.Visible = movementActive
             downButton.Visible = movementActive
             boostButton.Visible = movementActive
-            aimButton.Visible = controls.aim == true
         end
 
         local function layoutControls()
@@ -6830,10 +7430,9 @@ do
                 topInset = math.max(0, game:GetService("GuiService"):GetGuiInset().Y)
             end)
             -- Fica abaixo da barra nativa do Roblox para o toque nao ser roubado.
-            local floatY = math.clamp(math.max(56, topInset + 8), 56, math.max(56, height * 0.22))
+            local floatY = math.clamp(math.max(64, topInset + 10), 64, math.max(64, height * 0.24))
 
-            panelButton.Position = UDim2.fromOffset(width - 66, floatY)
-            aimButton.Position = UDim2.fromOffset(12, math.floor(height * 0.5 - 38))
+            panelButton.Position = UDim2.fromOffset(width - 18, floatY)
 
             local joyTop = math.max(40, height - 144)
             joyBase.Position = UDim2.fromOffset(18, joyTop)
@@ -6864,7 +7463,6 @@ do
 
         local function overOwnControl(px, py)
             if pointInside(panelButton, px, py) then return true end
-            if pointInside(aimButton, px, py) then return true end
             if controls.mode then
                 return pointInside(joyBase, px, py)
                     or pointInside(upButton, px, py)
@@ -6874,20 +7472,16 @@ do
             return false
         end
 
-        local function releaseAim()
-            if not controls.aimDown and not aimRef then return end
-            aimRef = nil
-            controls.aimDown = false
-            setAimVisual(false)
-            if controls.onAimRelease then pcall(controls.onAimRelease) end
-        end
-
         local function releaseAllInputs()
             releaseAim()
             resetMovementState()
             controls.touchCount = 0
+            controls.combatTouches = 0
             controls.lookDelta = Vector2.zero
             table.clear(controls.lookTouches)
+            table.clear(touchPoints)
+            orbPressed = false
+            orbPressRef = nil
             setPressedVisual(upButton, false)
             setPressedVisual(downButton, false)
         end
@@ -6899,23 +7493,20 @@ do
         end
 
         connect(panelButton.InputBegan, function(input)
-            if isTouchLike(input) then
-                panelButton.BackgroundTransparency = 0.26
+            if isTouchLike(input) and not orbPressRef then
+                orbPressRef = input
+                orbPressed = true
             end
         end)
 
         connect(panelButton.Activated, function()
-            panelButton.BackgroundTransparency = 0.06
+            orbPressed = false
+            orbPressRef = nil
+            orbKick = 1
+            orbRippleT = 0
             if OrionLib and type(OrionLib.TogglePanel) == "function" then
                 pcall(OrionLib.TogglePanel)
             end
-        end)
-
-        connect(aimButton.InputBegan, function(input)
-            if not isTouchLike(input) or not aimButton.Visible or aimRef then return end
-            aimRef = input
-            controls.aimDown = true
-            setAimVisual(true)
         end)
 
         connect(joyBase.InputBegan, function(input)
@@ -6949,9 +7540,35 @@ do
             if input.UserInputType ~= Enum.UserInputType.Touch then return end
             controls.touchCount = controls.touchCount + 1
 
+            local px, py = input.Position.X, input.Position.Y
+            local own = overOwnControl(px, py)
+
+            if not own and not panelOpen() then
+                local width, height = 0, 0
+                local camera = Workspace.CurrentCamera
+                local viewport = camera and camera.ViewportSize
+                if viewport then width, height = viewport.X, viewport.Y end
+
+                -- Zona de combate: lado direito/dedo do botao de tiro (fora da barra superior).
+                local combat = (width <= 0 or px > width * 0.42)
+                    and (height <= 0 or py > height * 0.16)
+
+                touchPoints[input] = {
+                    x = px,
+                    y = py,
+                    at = os.clock(),
+                    moved = 0,
+                    combat = combat
+                }
+
+                if combat then
+                    controls.combatTouches = controls.combatTouches + 1
+                end
+            end
+
             if controls.lookGate and controls.lookGate()
                 and not processed
-                and not overOwnControl(input.Position.X, input.Position.Y) then
+                and not own then
                 controls.lookTouches[input] = true
             end
         end)
@@ -6960,6 +7577,14 @@ do
             local kind = input.UserInputType
 
             if kind == Enum.UserInputType.Touch then
+                local data = touchPoints[input]
+                if data then
+                    local dx = input.Position.X - data.x
+                    local dy = input.Position.Y - data.y
+                    local distance = math.sqrt(dx * dx + dy * dy)
+                    if distance > data.moved then data.moved = distance end
+                end
+
                 if joyRef and input == joyRef then
                     updateJoystick()
                 elseif controls.lookTouches[input] and controls.lookGate and controls.lookGate() then
@@ -6977,13 +7602,29 @@ do
         end)
 
         connect(UIS.InputEnded, function(input)
+            if input == orbPressRef then
+                orbPressRef = nil
+                orbPressed = false
+                orbKick = math.max(orbKick, 0.45)
+            end
+
             if input.UserInputType == Enum.UserInputType.Touch then
                 controls.touchCount = math.max(0, controls.touchCount - 1)
                 controls.lookTouches[input] = nil
-            end
 
-            if input == aimRef then
-                releaseAim()
+                local data = touchPoints[input]
+                if data then
+                    touchPoints[input] = nil
+                    if data.combat then
+                        controls.combatTouches = math.max(0, controls.combatTouches - 1)
+                    end
+
+                    -- Toque rapido sem arrastar: tiro por toque (tap to shoot) ou botao de tiro.
+                    local held = os.clock() - data.at
+                    if data.moved < 14 and held < 0.42 then
+                        noteShot(0.65)
+                    end
+                end
             end
 
             if input == joyRef then
@@ -7028,8 +7669,46 @@ do
         end)
         bindViewport()
 
+        bindCharacter(me.Character)
+        connect(me.CharacterAdded, function(character)
+            bindCharacter(character)
+        end)
+        connect(me.CharacterRemoving, function()
+            bindCharacter(nil)
+        end)
+
+        connect(RunService.RenderStepped, function(dt)
+            if controls.destroyed then return end
+            applyOrbMotion(dt)
+
+            -- Segurar o disparo sem arrastar (botao de tiro) mantem a mira grudada.
+            if controls.autoAim and next(touchPoints) ~= nil and not panelOpen() then
+                local now = os.clock()
+                for _, data in pairs(touchPoints) do
+                    if data.combat and now - data.at > 0.12 and data.moved < 14 then
+                        noteShot(0.24)
+                        break
+                    end
+                end
+            end
+        end)
+
+        controls.noteShot = noteShot
+
         function controls.isAimDown()
-            return controls.aimDown == true and aimRef ~= nil
+            if not controls.autoAim or controls.destroyed then return false end
+
+            if os.clock() < controls.fireUntil then
+                controls.wasAiming = true
+                return true
+            end
+
+            if controls.wasAiming then
+                controls.wasAiming = false
+                if controls.onAimRelease then pcall(controls.onAimRelease) end
+            end
+
+            return false
         end
 
         function controls.getMove()
@@ -7045,11 +7724,42 @@ do
         end
 
         function controls.setAim(enabled)
-            controls.aim = enabled == true
-            if not controls.aim then
+            controls.autoAim = enabled == true
+            if controls.autoAim then
+                installShotHook()
+            else
                 releaseAim()
             end
-            aimButton.Visible = controls.aim
+        end
+
+        function controls.setPanelOpen(open)
+            open = open == true
+            if orbOpen == open then return end
+            orbOpen = open
+            orbKick = 1
+            orbRippleT = 0
+            orbPressed = false
+            orbPressRef = nil
+
+            if open then
+                controls.combatTouches = 0
+                table.clear(touchPoints)
+                releaseAim()
+            end
+        end
+
+        function controls.applyTheme(hue, isRGB, speed)
+            orbHue = (tonumber(hue) or 0.995) % 1
+            orbHueClock = os.clock()
+            orbRGB = isRGB == true
+            if type(speed) == "number" then
+                orbRGBSpeed = math.clamp(speed, 10, 200)
+            end
+            orbLastHue = -1
+            if not orbRGB then
+                orbLastHue = orbHue
+                applyOrbTheme(orbHue)
+            end
         end
 
         function controls.setMode(mode)
@@ -7088,6 +7798,20 @@ do
             if controls.destroyed then return end
             controls.destroyed = true
             controls.lookGate = nil
+            controls.autoAim = false
+
+            clearCharacterConnections()
+            clearToolConnections()
+            releaseAim()
+
+            if OrionLib then
+                if OrionLib._onPanelVisibility == controls.setPanelOpen then
+                    OrionLib._onPanelVisibility = nil
+                end
+                if OrionLib._applyMobileTheme == controls.applyTheme then
+                    OrionLib._applyMobileTheme = nil
+                end
+            end
 
             for _, connection in ipairs(controls.connections) do
                 pcall(function() connection:Disconnect() end)
@@ -7107,7 +7831,7 @@ do
 
         refreshControlsVisibility()
         setBoostVisual()
-        setAimVisual(false)
+        applyOrbMotion(0)
         layoutControls()
 
         return controls
@@ -7117,6 +7841,8 @@ do
         local ok, result = pcall(buildMobileControls)
         if ok and result then
             lkzMobile = result
+            OrionLib._onPanelVisibility = result.setPanelOpen
+            OrionLib._applyMobileTheme = result.applyTheme
         else
             issue("mobile", result)
         end
@@ -7181,10 +7907,12 @@ local function newVisual(player, character)
 
     local v = {
         character = character,
+        player = player,
         root = root,
         lines = {},
         lineCount = 0,
         parts = {},
+        penalty = 0,
         tracer = newLine(root)
     }
 
@@ -7192,6 +7920,11 @@ local function newVisual(player, character)
     v.name = newText(root, 220, 16)
     v.distance = newText(root, 150, 15)
     v.hp = newText(root, 120, 15)
+    v.boxLines = {}
+
+    for i = 1, 4 do
+        v.boxLines[i] = newLine(root)
+    end
 
     v.bar = ui("Frame",{
         Size = UDim2.fromOffset(64,5),
@@ -7237,6 +7970,7 @@ local function removeHighlight(player)
     end
 
     highlights[player] = nil
+    highlightPenalty[player] = nil
 end
 
 local function applyHighlight(player, character)
@@ -7248,8 +7982,9 @@ local function applyHighlight(player, character)
     h.Name = "OrionPC_RGB"
     h.Adornee = character
     h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+    highlightPenalty[player] = 0
 
-    highlightOpacity(h)
+    highlightOpacity(h, 0)
 
     h.FillColor = Color3.fromHSV((os.clock() * state.speed) % 1, 1, 1)
     h.OutlineColor = h.FillColor
@@ -7272,6 +8007,8 @@ local function untrack(player)
     end
 
     tracked[player] = nil
+    highlightPenalty[player] = nil
+    occlusionCache[player] = nil
     removeHighlight(player)
     removeVisual(player)
 end
@@ -7992,8 +8729,98 @@ do
 
     local rgbClock, lastRGB = 1, baseColor
 
+    local espSight = RaycastParams.new()
+    espSight.FilterType = Enum.RaycastFilterType.Exclude
+    espSight.IgnoreWater = true
+
+    -- Visibilidade inteligente premium: amostra cabeca, tronco e raiz.
+    -- O alvo so e considerado oculto quando todos os pontos validos estao bloqueados.
+    -- Cache curto evita varios raycasts repetidos a cada quadro.
+    local function espOccluded(player, character, rootPart, camera, now)
+        local cache = occlusionCache[player]
+        if cache and cache.character == character and now - cache.at < 0.085 then
+            return cache.occluded
+        end
+
+        local occluded = false
+        if camera and rootPart and rootPart.Parent then
+            local ignore = {character}
+            if me.Character then ignore[#ignore + 1] = me.Character end
+            espSight.FilterDescendantsInstances = ignore
+
+            local points = {}
+            local head = character:FindFirstChild("Head",true)
+            local upper = character:FindFirstChild("UpperTorso",true)
+                or character:FindFirstChild("Torso",true)
+                or character:FindFirstChild("Chest",true)
+
+            if head and head:IsA("BasePart") then
+                points[#points+1] = head.Position
+            end
+            if upper and upper:IsA("BasePart") then
+                points[#points+1] = upper.Position
+            end
+            points[#points+1] = rootPart.Position + Vector3.new(0,1.1,0)
+
+            local origin = camera.CFrame.Position
+            occluded = true
+
+            for _,targetPos in ipairs(points) do
+                local delta = targetPos-origin
+                if delta.Magnitude > 0.05 then
+                    local hit = Workspace:Raycast(origin,delta,espSight)
+                    if not hit or hit.Instance:IsDescendantOf(character) then
+                        occluded = false
+                        break
+                    end
+                end
+            end
+        end
+
+        occlusionCache[player] = {character=character,at=now,occluded=occluded}
+        return occluded
+    end
+
+    local function setVisualPenalty(v, penalty)
+        if (v.penalty or 0) == penalty then return end
+        v.penalty = penalty
+        visualOpacity(v)
+    end
+
+    local function drawBox(v, camera, rootPart, humanoid, color)
+        local boxLines = v.boxLines
+        if not boxLines then return end
+
+        local headPart = cachedPart(v, "Head")
+        local top = headPart and project(camera, headPart.Position + Vector3.new(0, headPart.Size.Y * 0.5 + 0.35, 0))
+        local hip = (humanoid and tonumber(humanoid.HipHeight)) or 2
+        local bottom = project(camera, rootPart.Position - Vector3.new(0, hip + rootPart.Size.Y * 0.5, 0))
+
+        if not top or not bottom then
+            for _, line in ipairs(boxLines) do
+                if line.Visible then show(line, false) end
+            end
+            return
+        end
+
+        local boxHeight = math.max(bottom.Y - top.Y, 18)
+        local boxWidth = math.max(boxHeight * 0.56, 14)
+        local centerX = (top.X + bottom.X) * 0.5
+        local leftX, rightX = centerX - boxWidth * 0.5, centerX + boxWidth * 0.5
+        local topLeft = Vector2.new(leftX, top.Y)
+        local topRight = Vector2.new(rightX, top.Y)
+        local bottomLeft = Vector2.new(leftX, bottom.Y)
+        local bottomRight = Vector2.new(rightX, bottom.Y)
+
+        drawLine(boxLines[1], topLeft, topRight, color)
+        drawLine(boxLines[2], bottomLeft, bottomRight, color)
+        drawLine(boxLines[3], topLeft, bottomLeft, color)
+        drawLine(boxLines[4], topRight, bottomRight, color)
+    end
+
     updateESP = function(camera,dt)
         if not anyESP() then return end
+        local now = os.clock()
 
         local overlay = anyOverlay()
         local labels = state.identify or state.names or state.health or state.distance
@@ -8025,7 +8852,7 @@ do
 
         if refresh then
             rgbClock = rgbClock % perf.rgb
-            lastRGB = Color3.fromHSV((os.clock()*state.speed)%1,1,1)
+            lastRGB = Color3.fromHSV((now*state.speed)%1,1,1)
         end
 
         local color = state.espRGB and lastRGB or baseColor
@@ -8063,6 +8890,15 @@ do
 
             local active = rootPart ~= nil and humanoid ~= nil and humanoid.Health > 0
 
+            local penalty = 0
+            if state.smartVis and active and rootPart and camera then
+                if espOccluded(player, character, rootPart, camera, now) then
+                    penalty = 0.58
+                end
+            elseif state.smartVis then
+                occlusionCache[player] = nil
+            end
+
             if h and h.Parent then
                 local enabled = active and state.esp
 
@@ -8074,8 +8910,14 @@ do
                     h.FillColor = lastRGB
                     h.OutlineColor = lastRGB
                 end
+
+                if enabled and (highlightPenalty[player] or 0) ~= penalty then
+                    highlightPenalty[player] = penalty
+                    highlightOpacity(h, penalty)
+                end
             elseif h then
                 highlights[player] = nil
+                highlightPenalty[player] = nil
             end
 
             if overlay and active and size and nearViewport(camera,rootPart.Position,size,scale) then
@@ -8083,6 +8925,7 @@ do
                     v = newVisual(player,character)
                 end
 
+                setVisualPenalty(v, penalty)
                 show(v.root,true)
 
                 if tracerOrigin then
@@ -8093,6 +8936,14 @@ do
 
                 if state.skeleton or v.lineCount > 0 then
                     updateSkeleton(v,camera,humanoid,color)
+                end
+
+                if state.box then
+                    drawBox(v,camera,rootPart,humanoid,color)
+                elseif v.boxLines then
+                    for _, line in ipairs(v.boxLines) do
+                        if line.Visible then show(line,false) end
+                    end
                 end
 
                 if labels or v.labels then
@@ -8127,7 +8978,7 @@ end
 -- Ataque TP removido: nenhum ciclo de teleporte/ataque e iniciado pelo painel.
 
 -- Circulo nativo, sem depender de leitura/escrita de propriedades externas.
-local circleGui, circleSize
+local circleGui, circleSize, circleStroke
 local circleRetry = 0
 
 local function removeCircle()
@@ -8137,7 +8988,7 @@ local function removeCircle()
         end)
     end
 
-    circleGui, circle, circleSize = nil, nil, nil
+    circleGui, circle, circleSize, circleStroke = nil, nil, nil, nil
 end
 
 local function ensureCircle()
@@ -8172,7 +9023,7 @@ local function ensureCircle()
             CornerRadius=UDim.new(0.5,0)
         },circle)
 
-        ui("UIStroke",{
+        circleStroke = ui("UIStroke",{
             ApplyStrokeMode=Enum.ApplyStrokeMode.Border,
             Color=Color3.fromRGB(0,255,255),
             Thickness=1.5
@@ -8234,55 +9085,96 @@ sight.FilterType = Enum.RaycastFilterType.Exclude
 sight.IgnoreWater = true
 
 local function resetAim()
-    lock.player, lock.head, lock.offset = nil, nil, nil
+    lock.player, lock.head, lock.aimPart, lock.offset = nil, nil, nil, nil
     lock.lost, lock.cooldown = 0, 0
+end
+
+-- Cor do circulo FOV: ciano ocioso, ambar procurando, verde travado, vermelho bloqueado.
+local AIM_CIRCLE_IDLE = Color3.fromRGB(0, 255, 255)
+local AIM_CIRCLE_SEARCH = Color3.fromRGB(255, 190, 70)
+local AIM_CIRCLE_LOCKED = Color3.fromRGB(80, 255, 140)
+local AIM_CIRCLE_BLOCKED = Color3.fromRGB(255, 80, 90)
+
+local function setCircleColor(color)
+    if not circleStroke or circleStroke.Color == color then return end
+    circleStroke.Color = color
 end
 
 if lkzMobile then
     lkzMobile.onAimRelease = resetAim
 end
 
+local function findAimBasePart(model,names)
+    for _,name in ipairs(names) do
+        local candidate = model:FindFirstChild(name,true)
+        if candidate and candidate:IsA("BasePart") then
+            return candidate
+        end
+    end
+    return nil
+end
+
 local function inspectTarget(player, camera, cursor, ownRoot, radius)
     if player == me or player.Parent ~= Players then return end
 
-    if state.teamCheck and not me.Neutral and not player.Neutral and me.Team and me.Team == player.Team then
+    if state.teamCheck and sameTeam(player) then
         return
     end
 
     local model = player.Character
-    local head = model and model:FindFirstChild("Head")
-    local torso = model and model:FindFirstChild("HumanoidRootPart")
     local hum = model and model:FindFirstChildOfClass("Humanoid")
+    if not model or not hum or hum.Health <= 0 then return end
 
-    if not head or not head:IsA("BasePart") or not torso or not torso:IsA("BasePart")
-        or not hum or hum.Health <= 0 then
+    -- Nomes alternativos cobrem R6, R15 e rigs customizados que usam outra raiz.
+    local torso = findAimBasePart(model,{
+        "HumanoidRootPart","RootPart","Root","LowerTorso","Torso","UpperTorso","Chest"
+    }) or smartRootPart(model,hum)
+
+    if not torso then return end
+
+    local head = findAimBasePart(model,{"Head","head","Skull"})
+        or findAimBasePart(model,{"UpperTorso","Torso","Chest"})
+        or torso
+
+    local bodyPart = findAimBasePart(model,{"UpperTorso","Torso","Chest","LowerTorso"})
+        or torso
+
+    local distance = ownRoot and (torso.Position-ownRoot.Position).Magnitude or 0
+    if state.maxDistance > 0 and distance > state.maxDistance then
         return
     end
 
-    if state.maxDistance > 0 and (torso.Position - ownRoot.Position).Magnitude > state.maxDistance then
-        return
+    local aimPart = state.aimBody and bodyPart or head
+    local point,inFrame = camera:WorldToViewportPoint(aimPart.Position)
+    local x,y = point.X-cursor.X,point.Y-cursor.Y
+    local pixel = math.sqrt(x*x+y*y)
+
+    if not inFrame or point.Z <= 0 or pixel > radius then
+        return head,torso,nil,aimPart,hum,distance
     end
 
-    local point, inFrame = camera:WorldToViewportPoint(head.Position)
-    local x, y = point.X - cursor.X, point.Y - cursor.Y
-    local score = x*x + y*y
-
-    if not inFrame or point.Z <= 0 or score > radius*radius then
-        return head, torso, nil
+    local score
+    if state.targetMode=="distance" then
+        score = distance
+    elseif state.targetMode=="health" then
+        score = hum.Health + pixel*0.01
+    else
+        score = pixel
     end
 
-    return head, torso, score
+    return head,torso,score,aimPart,hum,distance
 end
 
-local function clearView(camera, head)
+local function clearView(camera,targetPart)
     local origin = camera.CFrame.Position
-    local delta = head.Position - origin
-
+    local delta = targetPart.Position-origin
     if delta.Magnitude < 0.01 then return false end
 
-    local hit = Workspace:Raycast(origin, delta, sight)
+    local hit = Workspace:Raycast(origin,delta,sight)
+    if not hit then return true end
 
-    return not hit or hit.Instance:IsDescendantOf(head.Parent)
+    local targetModel = targetPart:FindFirstAncestorOfClass("Model")
+    return targetModel ~= nil and hit.Instance:IsDescendantOf(targetModel)
 end
 
 local function pickTarget(camera, cursor, ownRoot, dt)
@@ -8290,7 +9182,7 @@ local function pickTarget(camera, cursor, ownRoot, dt)
         -- A pequena margem evita perder o alvo a cada oscilacao na borda do FOV.
         local margin = math.clamp(state.radius * 0.12, 4, 24)
 
-        local head, torso, score = inspectTarget(
+        local head, torso, score, aimPart = inspectTarget(
             lock.player,
             camera,
             cursor,
@@ -8299,9 +9191,10 @@ local function pickTarget(camera, cursor, ownRoot, dt)
         )
 
         if head and head == lock.head then
-            if score and clearView(camera, head) then
+            if score and clearView(camera, aimPart) then
                 lock.lost = 0
-                return head, torso
+                lock.aimPart = aimPart
+                return head, torso, aimPart
             end
 
             -- Pausa a correcao imediatamente se houver obstaculo. Nao pula para outro alvo por um quadro.
@@ -8318,16 +9211,16 @@ local function pickTarget(camera, cursor, ownRoot, dt)
     lock.cooldown = lock.cooldown - dt
     if lock.cooldown > 0 then return end
 
-    local bestScore, bestPlayer, bestHead, bestTorso
+    local bestScore, bestPlayer, bestHead, bestTorso, bestAimPart
 
     for _, p in ipairs(Players:GetPlayers()) do
-        local head, torso, score = inspectTarget(p, camera, cursor, ownRoot, state.radius)
+        local head, torso, score, aimPart = inspectTarget(p, camera, cursor, ownRoot, state.radius)
 
         if score
             and (not bestScore or score < bestScore or (score == bestScore and p.UserId < bestPlayer.UserId))
-            and clearView(camera, head) then
+            and clearView(camera, aimPart) then
 
-            bestScore, bestPlayer, bestHead, bestTorso = score, p, head, torso
+            bestScore, bestPlayer, bestHead, bestTorso, bestAimPart = score, p, head, torso, aimPart
         end
     end
 
@@ -8336,8 +9229,8 @@ local function pickTarget(camera, cursor, ownRoot, dt)
         return
     end
 
-    lock.player, lock.head = bestPlayer, bestHead
-    return bestHead, bestTorso
+    lock.player, lock.head, lock.aimPart = bestPlayer, bestHead, bestAimPart
+    return bestHead, bestTorso, bestAimPart
 end
 
 local function stablePoint(head, torso, dt)
@@ -8418,12 +9311,16 @@ local function aimFrame(dt, input)
             resetAim()
         end
 
+        setCircleColor(AIM_CIRCLE_IDLE)
         return
     end
 
     local character = me.Character
-    local root = character and character:FindFirstChild("HumanoidRootPart")
     local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+    local root = character and (
+        character:FindFirstChild("HumanoidRootPart")
+        or smartRootPart(character,humanoid)
+    )
 
     if not root or not humanoid or humanoid.Health <= 0 then
         resetAim()
@@ -8445,13 +9342,41 @@ local function aimFrame(dt, input)
         cursor = UIS:GetMouseLocation()
     end
 
-    local head, torso = pickTarget(camera, cursor, root, dt)
+    local head, torso, aimPart = pickTarget(camera, cursor, root, dt)
 
-    if not head then return end
+    if not head or not torso then
+        setCircleColor(lock.player and AIM_CIRCLE_BLOCKED or AIM_CIRCLE_SEARCH)
+        return
+    end
 
     dt = math.clamp(dt, 0, 1/15)
 
-    rotateCamera(camera, cursor, stablePoint(head, torso, dt), dt)
+    local targetPoint
+    if state.aimBody or aimPart == torso then
+        targetPoint = torso.Position
+    else
+        targetPoint = stablePoint(head, torso, dt)
+    end
+
+    if state.aimPredict then
+        local velocity = torso.AssemblyLinearVelocity
+        if velocity.Magnitude > 0.5 then
+            local distance = (torso.Position-camera.CFrame.Position).Magnitude
+            local distanceFactor = 0.65 + math.clamp(distance/220,0,0.65)
+            local leadTime = math.clamp(state.aimLead*distanceFactor,0,0.20)
+            local leadOffset = velocity*leadTime
+
+            -- Limite de deslocamento evita previsao exagerada em impulsos/teleportes.
+            if leadOffset.Magnitude > 8 then
+                leadOffset = leadOffset.Unit*8
+            end
+
+            targetPoint = targetPoint+leadOffset
+        end
+    end
+
+    rotateCamera(camera, cursor, targetPoint, dt)
+    setCircleColor(lock.lost > 0 and AIM_CIRCLE_BLOCKED or AIM_CIRCLE_LOCKED)
 end
 
 -- Iluminacao local. Apenas os valores alterados por este painel sao restaurados.
@@ -8704,8 +9629,8 @@ function controller.Destroy()
 
     closed = true
 
-    -- Invalida a sessão de atualização ao fechar pelo X ou Encerrar painel.
-    -- Uma nova execução poderá assumir uma sessão limpa imediatamente.
+    -- Invalida a sessao de atualizacao ao encerrar o painel de verdade.
+    -- O X apenas oculta a janela; Configuracoes > Encerrar painel chama esta funcao.
     if env.LKZ_AutoUpdaterSession==LKZ_UPDATE_SESSION then
         env.LKZ_AutoUpdaterSession=nil
     end
@@ -8730,6 +9655,7 @@ function controller.Destroy()
 end
 
 local aimInput
+local lkzManualUpdate = function() end
 
 local function startPanel()
     local Window = OrionLib:MakeWindow({
@@ -8737,8 +9663,14 @@ local function startPanel()
         HidePremium = true,
         SaveConfig = false,
         IntroEnabled = true,
+        -- O X apenas oculta o painel: tudo continua ativo (ESP, Aimbot, Fly, Ghost).
+        -- Use o orbe LKZ / Insert para reabrir e Configuracoes > Encerrar painel para sair.
         CloseCallback = function()
-            controller.Destroy()
+            if OrionLib._setPanelVisible then
+                OrionLib._setPanelVisible(false)
+            else
+                controller.Destroy()
+            end
         end
     })
 
@@ -8760,10 +9692,15 @@ local function startPanel()
     )
 
     Home:AddParagraph(
+        "Pacote V5.1 BRUTO",
+        "Atualização inteligente: ESP Caixa, visibilidade que esmaece alvos atrás de parede, aliados por Team/TeamColor/atributos, Aimbot com prioridade (centro, distância ou vida), mira no corpo, compensação de movimento e FOV que muda de cor. TP com presets de rajada e TP All que pode ignorar aliados. Fly e Ghost com Turbo ajustável. Munição com preenchimento imediato. No MOBILE: Aimbot automático ao atirar, orbe flutuante animado no tema do painel e X que apenas oculta o painel."
+    )
+
+    Home:AddParagraph(
         "Dispositivo " .. LKZ_DEVICE_LABEL,
         LKZ_IS_MOBILE
-            and "Toque detectado: o painel adaptou os controles para celular e tablet. Use o botao flutuante LKZ para abrir ou fechar o painel e arraste o cabecalho para mover a janela. Aimbot: segure MIRA. Fly e Ghost: joystick virtual, SUBIR/DESCER, TURBO e arraste a tela para olhar. Botoes de teclado continuam disponiveis se houver teclado fisico."
-            or "Mouse e teclado detectados: o painel usa o perfil PC. Arraste o cabecalho com o mouse, use o botao direito configurado para a mira e W/A/S/D + Espaco/Ctrl no Fly e no Ghost."
+            and "Toque detectado: use o orbe LKZ animado para abrir ou ocultar o painel; o X apenas fecha a janela e mantem tudo ativo. Aimbot: sem botao MIRA, atire normalmente e a mira gruda no alvo sozinha (Tool, toque ou remoto de tiro). Fly e Ghost: joystick virtual, SUBIR/DESCER, TURBO e arraste a tela para olhar. Para encerrar tudo use Configuracoes > Encerrar painel."
+            or "Mouse e teclado detectados: o painel usa o perfil PC. Arraste o cabecalho com o mouse, use o botao direito configurado para a mira e W/A/S/D + Espaco/Ctrl no Fly e no Ghost. O X apenas oculta a janela; use Insert para reabrir ou Configuracoes > Encerrar painel para encerrar."
     )
 
     local ESP = Window:MakeTab({
@@ -8848,6 +9785,14 @@ local function startPanel()
     })
 
     ESP:AddToggle({
+        Name = "ESP Caixa",
+        Default = false,
+        Callback = function(v)
+            setESPOption("box",v)
+        end
+    })
+
+    ESP:AddToggle({
         Name = "ESP Line",
         Default = false,
         Callback = function(v)
@@ -8879,7 +9824,12 @@ local function startPanel()
         end
     })
 
-    ESP:AddSection({Name = "ESP | PERSONALIZACAO"})
+    ESP:AddSection({Name = "ESP INTELIGENTE | PREMIUM"})
+
+    ESP:AddParagraph(
+        "Leitura inteligente",
+        "A caixa acompanha a altura real do personagem. O esqueleto reconhece articulacoes e nomes alternativos. A visibilidade verifica varios pontos do corpo e suaviza o ESP quando todos estao atras de obstaculos."
+    )
 
     ESP:AddToggle({
         Name = "Ignorar aliados no ESP",
@@ -8911,6 +9861,30 @@ local function startPanel()
         end
     })
 
+    ESP:AddToggle({
+        Name = "ESP Visibilidade inteligente",
+        Default = false,
+        Callback = function(v)
+            state.smartVis = v == true
+
+            if not state.smartVis then
+                for player, h in pairs(highlights) do
+                    if (highlightPenalty[player] or 0) ~= 0 then
+                        highlightPenalty[player] = 0
+                        highlightOpacity(h, 0)
+                    end
+                end
+
+                for _, vis in pairs(visuals) do
+                    if (vis.penalty or 0) ~= 0 then
+                        vis.penalty = 0
+                        visualOpacity(vis)
+                    end
+                end
+            end
+        end
+    })
+
     local Aim = Window:MakeTab({
         Name = "Aimbot",
         Icon = "rbxassetid://4483345998",
@@ -8920,7 +9894,7 @@ local function startPanel()
     Aim:AddParagraph(
         "Como usar",
         LKZ_IS_MOBILE
-            and "Ative o Aimbot e feche o painel pelo botao flutuante LKZ. Segure o botao MIRA na tela: a mira acompanha a cabeca visivel mais perto do centro do FOV. Solte e segure de novo para trocar de alvo. Comece com forca de 35%."
+            and "Ative o Aimbot e oculte o painel pelo orbe LKZ. Nao existe botao de mira: atire normalmente (toque na tela, botao de tiro, Tool ou remoto de disparo) e a mira gruda sozinha no alvo visivel mais perto do centro do FOV por cerca de 1 segundo, renovando a cada tiro. Pare de atirar e o travamento solta para trocar de alvo. Comece com forca de 35%."
             or "Segure a tecla configurada (padrao: botao direito). Solte e segure de novo para trocar de alvo. Comece com forca de 35%."
     )
 
@@ -9010,6 +9984,69 @@ local function startPanel()
         ValueName = "%",
         Callback = function(v)
             state.smooth = v / 100
+        end
+    })
+
+    Aim:AddSection({Name = "AIMBOT INTELIGENTE | PREMIUM"})
+
+    Aim:AddParagraph(
+        "Rastreio adaptativo",
+        "Priorize centro do FOV, menor distancia ou menor vida. O alvo permanece travado dentro de uma margem inteligente, o teste de visibilidade aceita pecas do mesmo personagem e a previsao pode ser ajustada em milissegundos. O circulo muda de cor conforme procura, bloqueio e travamento."
+    )
+
+    Aim:AddButton({
+        Name = "Alvo: Centro do FOV",
+        Callback = function()
+            state.targetMode = "crosshair"
+            resetAim()
+            notify("Prioridade de alvo: mais perto do centro do FOV.")
+        end
+    })
+
+    Aim:AddButton({
+        Name = "Alvo: Mais proximo",
+        Callback = function()
+            state.targetMode = "distance"
+            resetAim()
+            notify("Prioridade de alvo: mais proximo de voce.")
+        end
+    })
+
+    Aim:AddButton({
+        Name = "Alvo: Menor vida",
+        Callback = function()
+            state.targetMode = "health"
+            resetAim()
+            notify("Prioridade de alvo: menor vida (desempate pelo centro do FOV).")
+        end
+    })
+
+    Aim:AddToggle({
+        Name = "Mira no corpo (peito)",
+        Default = false,
+        Callback = function(v)
+            state.aimBody = v == true
+            resetAim()
+        end
+    })
+
+    Aim:AddToggle({
+        Name = "Compensar movimento do alvo",
+        Default = false,
+        Callback = function(v)
+            state.aimPredict = v == true
+        end
+    })
+
+    Aim:AddSlider({
+        Name = "Antecipacao do movimento",
+        Min = 0,
+        Max = 200,
+        Default = 90,
+        Increment = 5,
+        ValueName = "ms",
+        Callback = function(v)
+            state.aimLead = math.clamp((tonumber(v) or 90)/1000,0,0.20)
         end
     })
 
@@ -9480,7 +10517,9 @@ local function startPanel()
         "Dispara varios metodos de teleporte em sequencia, com intervalo em milissegundos, repetindo durante a duracao escolhida. Todos os metodos ativos podem agir ao mesmo tempo. Desligue a rajada para usar o teleporte direto original."
     )
 
-    ManualTP:AddToggle({
+    local tpMethodToggles = {}
+
+    tpMethodToggles.enabled = ManualTP:AddToggle({
         Name = "Rajada de metodos",
         Default = true,
         Callback = function(v)
@@ -9520,7 +10559,7 @@ local function startPanel()
         end
     })
 
-    ManualTP:AddToggle({
+    tpMethodToggles.cframe = ManualTP:AddToggle({
         Name = "Metodo CFrame direto",
         Default = true,
         Callback = function(v)
@@ -9528,7 +10567,7 @@ local function startPanel()
         end
     })
 
-    ManualTP:AddToggle({
+    tpMethodToggles.pivot = ManualTP:AddToggle({
         Name = "Metodo PivotTo",
         Default = true,
         Callback = function(v)
@@ -9536,7 +10575,7 @@ local function startPanel()
         end
     })
 
-    ManualTP:AddToggle({
+    tpMethodToggles.position = ManualTP:AddToggle({
         Name = "Metodo Posicao direta",
         Default = true,
         Callback = function(v)
@@ -9544,7 +10583,7 @@ local function startPanel()
         end
     })
 
-    ManualTP:AddToggle({
+    tpMethodToggles.primary = ManualTP:AddToggle({
         Name = "Metodo PrimaryPartCFrame",
         Default = true,
         Callback = function(v)
@@ -9552,7 +10591,7 @@ local function startPanel()
         end
     })
 
-    ManualTP:AddToggle({
+    tpMethodToggles.tween = ManualTP:AddToggle({
         Name = "Metodo Tween",
         Default = true,
         Callback = function(v)
@@ -9560,7 +10599,7 @@ local function startPanel()
         end
     })
 
-    ManualTP:AddToggle({
+    tpMethodToggles.velocity = ManualTP:AddToggle({
         Name = "Metodo Velocidade",
         Default = true,
         Callback = function(v)
@@ -9568,7 +10607,7 @@ local function startPanel()
         end
     })
 
-    ManualTP:AddToggle({
+    tpMethodToggles.body = ManualTP:AddToggle({
         Name = "Metodo BodyPosition",
         Default = true,
         Callback = function(v)
@@ -9576,7 +10615,7 @@ local function startPanel()
         end
     })
 
-    ManualTP:AddToggle({
+    tpMethodToggles.walk = ManualTP:AddToggle({
         Name = "Metodo MoveTo",
         Default = true,
         Callback = function(v)
@@ -9584,11 +10623,69 @@ local function startPanel()
         end
     })
 
-    ManualTP:AddToggle({
+    tpMethodToggles.anchored = ManualTP:AddToggle({
         Name = "Metodo CFrame ancorado",
         Default = true,
         Callback = function(v)
             tpBurst.anchored = v
+        end
+    })
+
+    local tpMethodIds = {"cframe","pivot","position","primary","tween","velocity","body","walk","anchored"}
+
+    local function tpApplyPreset(label, activeMethods)
+        suppressToggleNotify = true
+        local ok, err = pcall(function()
+            if tpMethodToggles.enabled then
+                tpMethodToggles.enabled:Set(true)
+            end
+
+            for _, id in ipairs(tpMethodIds) do
+                local handle = tpMethodToggles[id]
+                if handle then
+                    handle:Set(activeMethods[id] == true)
+                end
+            end
+        end)
+        suppressToggleNotify = false
+
+        if not ok then
+            issue("preset TP", err)
+        end
+
+        notify("Preset de rajada aplicado: " .. label .. ".")
+    end
+
+    ManualTP:AddParagraph(
+        "Presets rapidos",
+        "Atalhos que ligam ou desligam os metodos de rajada de uma vez, mantendo o intervalo e a duracao escolhidos. Rajada total usa todos; rapida foca em CFrame/Pivot/Posicao/Ancorado; suave usa Tween/Velocidade/BodyPosition/MoveTo."
+    )
+
+    ManualTP:AddButton({
+        Name = "Preset: rajada total",
+        Callback = function()
+            tpApplyPreset("rajada total", {
+                cframe = true, pivot = true, position = true, primary = true,
+                tween = true, velocity = true, body = true, walk = true, anchored = true
+            })
+        end
+    })
+
+    ManualTP:AddButton({
+        Name = "Preset: rajada rapida",
+        Callback = function()
+            tpApplyPreset("rajada rapida", {
+                cframe = true, pivot = true, position = true, anchored = true
+            })
+        end
+    })
+
+    ManualTP:AddButton({
+        Name = "Preset: rajada suave",
+        Callback = function()
+            tpApplyPreset("rajada suave", {
+                tween = true, velocity = true, body = true, walk = true
+            })
         end
     })
 
@@ -9601,6 +10698,7 @@ local function startPanel()
         enabled = false,
         players = true,
         npcs = true,
+        ignoreTeam = false,
         offset = 4,
         interval = 120,
         switchDelay = 300
@@ -9618,6 +10716,7 @@ local function startPanel()
         if entry.kind == "player" then
             local player = entry.player
             if not player or player == me or player.Parent ~= Players then return nil end
+            if tpAllState.ignoreTeam and sameTeam(player) then return nil end
 
             local character = player.Character
             local root = character and (character:FindFirstChild("HumanoidRootPart") or character:FindFirstChildWhichIsA("BasePart"))
@@ -10006,6 +11105,14 @@ local function startPanel()
         end
     })
 
+    ManualTP:AddToggle({
+        Name = "TP All: ignorar aliados",
+        Default = false,
+        Callback = function(v)
+            tpAllState.ignoreTeam = v == true
+        end
+    })
+
     ManualTP:AddButton({
         Name = "Proximo alvo do TP All",
         Callback = function()
@@ -10021,7 +11128,8 @@ local function startPanel()
     local ghostState = {
         exitOnDamage = true,
         visibleModel = true,
-        speed = 60
+        speed = 60,
+        boost = 2.5
     }
     local ghostRun = nil
     local ghostRenderStepName = "LKZ_GhostRender_" .. accountId
@@ -10214,7 +11322,7 @@ local function startPanel()
 
                 if UIS:IsKeyDown(Enum.KeyCode.LeftShift)
                     or (LKZ_IS_MOBILE and lkzMobile and lkzMobile.isBoost()) then
-                    speed = speed * 2.5
+                    speed = speed * math.clamp(tonumber(ghostState.boost) or 2.5, 1.2, 5)
                 end
 
                 local moveScale = math.min(1, move.Magnitude)
@@ -10547,12 +11655,24 @@ local function startPanel()
     Outros:AddSlider({
         Name = "Velocidade do ghost",
         Min = 10,
-        Max = 300,
+        Max = 500,
         Default = 60,
         Increment = 5,
         ValueName = "studs/s",
         Callback = function(v)
             ghostState.speed = v
+        end
+    })
+
+    Outros:AddSlider({
+        Name = "Turbo do ghost",
+        Min = 120,
+        Max = 500,
+        Default = 250,
+        Increment = 10,
+        ValueName = "%",
+        Callback = function(v)
+            ghostState.boost = v / 100
         end
     })
 
@@ -10565,7 +11685,8 @@ local function startPanel()
         enabled = false,
         speed = 45,
         smooth = 70,
-        boost = true
+        boost = true,
+        boostMultiplier = 1.8
     }
     local flyRun = nil
     local flyToggle = nil
@@ -10732,7 +11853,7 @@ local function startPanel()
             UIS:IsKeyDown(Enum.KeyCode.LeftShift)
             or (LKZ_IS_MOBILE and lkzMobile and lkzMobile.isBoost())
         ) then
-            speed = speed * 1.8
+            speed = speed * math.clamp(tonumber(flyState.boostMultiplier) or 1.8, 1.2, 4)
         end
 
         local actual = root.Position
@@ -10951,7 +12072,7 @@ local function startPanel()
     Fly:AddSlider({
         Name = "Velocidade do fly",
         Min = 10,
-        Max = 200,
+        Max = 400,
         Default = 45,
         Increment = 5,
         ValueName = "studs/s",
@@ -10980,9 +12101,21 @@ local function startPanel()
         end
     })
 
+    Fly:AddSlider({
+        Name = "Multiplicador do impulso",
+        Min = 120,
+        Max = 400,
+        Default = 180,
+        Increment = 10,
+        ValueName = "%",
+        Callback = function(v)
+            flyState.boostMultiplier = v / 100
+        end
+    })
+
     Fly:AddParagraph(
         "Perfil indetectavel",
-        "O corpo se move apenas por CFrame suave, com passo limitado por quadro. Nao usa PlatformStand, ChangeState, BodyVelocity ou LinearVelocity, nao altera WalkSpeed/JumpPower, nao ancora o personagem e nao cria objetos nele. A aceleracao e a parada sao suavizadas. Mantenha a velocidade baixa para reduzir a chance de anti-cheats de velocidade: o padrao 45 studs/s e discreto."
+        "O corpo se move apenas por CFrame suave, com passo limitado por quadro. Nao usa PlatformStand, ChangeState, BodyVelocity ou LinearVelocity, nao altera WalkSpeed/JumpPower, nao ancora o personagem e nao cria objetos nele. A aceleracao e a parada sao suavizadas. O impulso pode ser ajustado de 1,2x a 4x. Mantenha a velocidade baixa para reduzir a chance de anti-cheats de velocidade: o padrao 45 studs/s e discreto."
     )
 
     -- ============================================================
@@ -12212,6 +13345,30 @@ local function startPanel()
         end
     end
 
+    local function ammoForceFill()
+        ammoScanRemotes(true)
+        ammoScanRegistry()
+
+        local now = os.clock()
+        local filled, checked = 0, 0
+
+        for _, entry in ipairs(ammoRegistry) do
+            if entry.role ~= "max" then
+                checked = checked + 1
+                ammoRefreshEntry(entry, now)
+
+                local target = ammoDesiredFor(entry)
+                if target and target > 0 and entry.cur and entry.cur < target - 0.0001 then
+                    if ammoWriteEntry(entry, target) then
+                        filled = filled + 1
+                    end
+                end
+            end
+        end
+
+        return filled, checked
+    end
+
     local function ammoSummaryLine()
         local s = ammoScanSummary or {}
         local parts = {
@@ -12282,7 +13439,7 @@ local function startPanel()
 
     Outros:AddParagraph(
         "Como funciona",
-        "Ao ativar, o painel explora a arma equipada, a mochila e os eventos do jogo em busca de contadores de municao (valores e atributos) e de eventos de recarga e disparo. Ele mantem o pente e a reserva cheios, aprende o evento de recarga quando voce recarrega ou quando a municao sobe, dispara esse evento automaticamente, simula a tecla de recarga e reescreve argumentos de municao nos disparos. Use o botao de scan para ver o que foi encontrado."
+        "Ao ativar, o painel explora a arma equipada, a mochila e os eventos do jogo em busca de contadores de municao (valores e atributos) e de eventos de recarga e disparo. Ele mantem o pente e a reserva cheios, aprende o evento de recarga quando voce recarrega ou quando a municao sobe, dispara esse evento automaticamente, simula a tecla de recarga e reescreve argumentos de municao nos disparos. O botao Preencher municao agora forca o pente e a reserva aos valores calculados na hora. Use o botao de scan para ver o que foi encontrado."
     )
 
     Outros:AddToggle({
@@ -12384,6 +13541,22 @@ local function startPanel()
     end
 
     Outros:AddButton({
+        Name = "Preencher municao agora",
+        Callback = function()
+            if destroyed or not ammoAlive then return end
+
+            if not ammoState.enabled then
+                notify("Ative a Municao infinita antes de preencher.")
+                return
+            end
+
+            local filled, checked = ammoForceFill()
+            ammoNextScanAt = os.clock() + 1.5
+            notify("Preenchimento forcado: " .. tostring(filled) .. " de " .. tostring(checked) .. " campo(s) ajustado(s). " .. ammoSummaryLine())
+        end
+    })
+
+    Outros:AddButton({
         Name = "Escanear arma equipada",
         Callback = function()
             if destroyed or not ammoAlive then return end
@@ -12404,8 +13577,8 @@ local function startPanel()
     Settings:AddParagraph(
         "Plataforma detectada: " .. LKZ_DEVICE_LABEL,
         LKZ_IS_MOBILE
-            and "Toque detectado: o painel adaptou a interface e os controles para celular/tablet. Use o botao flutuante LKZ para abrir ou fechar o painel e arraste o cabecalho para mover a janela. Aimbot: segure o botao MIRA. Fly e Ghost: joystick virtual, SUBIR/DESCER, TURBO e arraste a tela para girar a camera no Ghost."
-            or "Mouse e teclado detectados: o painel usa o perfil PC. O atalho da janela pode ser alterado em Aparencia (padrao: Insert). Clique no atalho e pressione uma tecla ou botao do mouse. Esc limpa. Para o botao esquerdo, clique outra vez no mesmo atalho."
+            and "Toque detectado: o painel adaptou a interface e os controles para celular/tablet. Use o orbe LKZ animado para abrir ou ocultar o painel; o X apenas oculta a janela e mantem tudo ativo. Aimbot: atire e a mira gruda no alvo sozinha, sem botao de mira. Fly e Ghost: joystick virtual, SUBIR/DESCER, TURBO e arraste a tela para girar a camera no Ghost. Para encerrar tudo, use Encerrar painel."
+            or "Mouse e teclado detectados: o painel usa o perfil PC. O atalho da janela pode ser alterado em Aparencia (padrao: Insert). Clique no atalho e pressione uma tecla ou botao do mouse. Esc limpa. Para o botao esquerdo, clique outra vez no mesmo atalho. O X apenas oculta a janela; use Insert para reabrir."
     )
 
     if LKZ_IS_MOBILE then
@@ -12419,6 +13592,24 @@ local function startPanel()
         "Busca e histórico",
         "Busque uma opção no topo e clique no resultado para ir até ela. Desfazer recupera os últimos 30 ajustes desta sessão. Arrastar uma barra conta como um ajuste."
     )
+
+    Settings:AddSection({Name = "ATUALIZACAO DO PAINEL"})
+
+    Settings:AddParagraph(
+        "Versao instalada: " .. LKZ_BUILD_VERSION,
+        "Use Atualizar painel agora para consultar a versao mais recente no GitHub. O painel valida o numero da versao e o codigo antes de reiniciar. Se ja estiver atualizado, nenhuma funcao sera reiniciada."
+    )
+
+    Settings:AddButton({
+        Name = "Atualizar painel agora",
+        Callback = function()
+            if type(lkzManualUpdate) == "function" then
+                lkzManualUpdate()
+            else
+                notify("O atualizador ainda esta inicializando. Tente novamente em instantes.")
+            end
+        end
+    })
 
     Settings:AddSection({Name = "PERFIL DE CONTROLE (SOMENTE PAINEL)"})
 
@@ -12593,6 +13784,7 @@ end)
 -- ============================================================
 
 local lkzUpdateBusy = false
+local lkzManualUpdateQueued = false
 local lkzLastMirrorCheck = 0
 
 local function lkzTrim(value)
@@ -12679,8 +13871,17 @@ local function lkzSetUpdateStatus(statusName, version)
     LKZ_UPDATE_UI(statusName,version)
 end
 
-local function lkzCheckForUpdate()
-    if lkzUpdateBusy or closed or env.LKZ_AutoUpdaterSession~=LKZ_UPDATE_SESSION then
+local function lkzCheckForUpdate(manual)
+    if closed or env.LKZ_AutoUpdaterSession~=LKZ_UPDATE_SESSION then
+        return
+    end
+
+    if lkzUpdateBusy then
+        if manual then
+            lkzManualUpdateQueued=true
+            lkzSetUpdateStatus("VERIFICANDO",LKZ_BUILD_VERSION)
+            notify("A verificacao atual termina primeiro; sua solicitacao manual ficou na fila.")
+        end
         return
     end
 
@@ -12692,7 +13893,7 @@ local function lkzCheckForUpdate()
         local scriptURL=LKZ_SCRIPT_URL
 
         -- Confere a segunda origem periodicamente para contornar cache antigo da primeira.
-        if not lkzValidVersion(latestVersion)
+        if manual or not lkzValidVersion(latestVersion)
             or not lkzVersionIsNewer(latestVersion,LKZ_BUILD_VERSION)
             and os.clock()-lkzLastMirrorCheck>=2 then
             lkzLastMirrorCheck=os.clock()
@@ -12715,6 +13916,9 @@ local function lkzCheckForUpdate()
 
         if not lkzVersionIsNewer(latestVersion,LKZ_BUILD_VERSION) then
             lkzSetUpdateStatus("ATUALIZADO",LKZ_BUILD_VERSION)
+            if manual then
+                notify("Seu LKZ ja esta na ultima versao disponivel: "..latestVersion..".")
+            end
             return
         end
 
@@ -12814,7 +14018,30 @@ local function lkzCheckForUpdate()
     if not ok then
         lkzSetUpdateStatus("SEM CONEXÃO",LKZ_BUILD_VERSION)
         issue("atualizador",err)
+        if manual then
+            notify("Nao foi possivel consultar o GitHub. Confira sua conexao e tente novamente.")
+        end
     end
+
+    local runQueuedManual=lkzManualUpdateQueued
+    lkzManualUpdateQueued=false
+    if runQueuedManual and not closed and env.LKZ_AutoUpdaterSession==LKZ_UPDATE_SESSION then
+        task.defer(function()
+            lkzCheckForUpdate(true)
+        end)
+    end
+end
+
+lkzManualUpdate=function()
+    if closed then return end
+    if lkzUpdateBusy then
+        lkzManualUpdateQueued=true
+        notify("Atualizacao solicitada. Vou iniciar assim que a verificacao atual terminar.")
+        return
+    end
+
+    notify("Consultando a ultima versao do LKZ...")
+    lkzCheckForUpdate(true)
 end
 
 -- A primeira checagem ocorre logo que o painel termina de montar; depois monitora a cada 0,5 s.
