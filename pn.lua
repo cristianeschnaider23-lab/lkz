@@ -8025,7 +8025,10 @@ local function applyUniversalHighlight(model)
     if model == me.Character or Players:GetPlayerFromCharacter(model) then return end
 
     local humanoid = model:FindFirstChildOfClass("Humanoid")
-    local root = model:FindFirstChild("HumanoidRootPart") or model:FindFirstChild("Head", true)
+    local root = model:FindFirstChild("HumanoidRootPart")
+    if not root or not root:IsA("BasePart") then
+        root = model:FindFirstChild("Head", true)
+    end
     if not humanoid or humanoid.Health <= 0 or not root or not root:IsA("BasePart") then return end
 
     local current = universalHighlights[model]
@@ -9281,8 +9284,15 @@ end)
 local function resolveTargetPart(model)
     if not model or not model:IsA("Model") then return nil end
 
-    local preferredName = state.aimBody and "UpperTorso" or AIM_PART
-    local targetPart = model:FindFirstChild(preferredName, true)
+    local targetPart
+    if state.aimBody then
+        targetPart = model:FindFirstChild("UpperTorso", true)
+            or model:FindFirstChild("Torso", true)
+            or model:FindFirstChild("Chest", true)
+            or model:FindFirstChild("LowerTorso", true)
+    else
+        targetPart = model:FindFirstChild(AIM_PART, true)
+    end
     if not targetPart or not targetPart:IsA("BasePart") then
         targetPart = model:FindFirstChild("Head", true)
     end
@@ -9317,7 +9327,10 @@ local function getTargetInfo(model, camera, cursor, ownRoot, radius)
     local player = Players:GetPlayerFromCharacter(model)
     if player and state.teamCheck and sameTeam(player) then return nil end
 
-    local rootPart = model:FindFirstChild("HumanoidRootPart", true) or targetPart
+    local rootPart = model:FindFirstChild("HumanoidRootPart", true)
+    if not rootPart or not rootPart:IsA("BasePart") then
+        rootPart = targetPart
+    end
     local realDistance = ownRoot and (rootPart.Position-ownRoot.Position).Magnitude or 0
     if state.maxDistance > 0 and realDistance > state.maxDistance then return nil end
 
