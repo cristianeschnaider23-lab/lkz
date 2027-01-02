@@ -8106,10 +8106,19 @@ local function updateUniversalESP()
 end
 
 connect(Workspace.DescendantAdded, function(object)
-    if not EspEnabled or not object:IsA("Humanoid") then return end
+    if not EspEnabled then return end
+
+    local model
+    if object:IsA("Humanoid") then
+        model = object.Parent
+    elseif object:IsA("BasePart") then
+        model = object:FindFirstAncestorOfClass("Model")
+    end
+    if not model then return end
+
     task.delay(0.12, function()
-        if EspEnabled and object.Parent and object.Parent:IsA("Model") then
-            applyUniversalHighlight(object.Parent)
+        if EspEnabled and model.Parent and model:IsDescendantOf(Workspace) then
+            applyUniversalHighlight(model)
         end
     end)
 end)
@@ -9223,6 +9232,16 @@ local smoothedVelocity = Vector3.new(0,0,0)
 local sight = RaycastParams.new()
 sight.FilterType = Enum.RaycastFilterType.Exclude
 sight.IgnoreWater = true
+
+local AIM_CIRCLE_IDLE = Color3.fromRGB(0, 255, 255)
+local AIM_CIRCLE_SEARCH = Color3.fromRGB(255, 190, 70)
+local AIM_CIRCLE_LOCKED = Color3.fromRGB(80, 255, 140)
+local AIM_CIRCLE_BLOCKED = Color3.fromRGB(255, 80, 90)
+
+local function setCircleColor(color)
+    if not circleStroke or circleStroke.Color == color then return end
+    circleStroke.Color = color
+end
 
 local function resetAim()
     LockedTarget, LockedPart = nil, nil
