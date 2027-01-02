@@ -6379,9 +6379,20 @@ local state = {
     smartVis = false,
     aimBody = false,
     aimPredict = false,
-    aimLead = 0.09,
-    targetMode = "crosshair"
+    aimLead = 0.08,
+    targetMode = "distance"
 }
+
+local AimbotEnabled = false
+local EspEnabled = false
+local FOV_RADIUS = state.radius
+local SMOOTHNESS = 6
+local DEADZONE = 4
+local PREDICTION = 0.08
+local AIM_PART = "Head"
+local WALL_CHECK = false
+SMOOTHNESS = math.clamp(12 - state.smooth*10, 2, 12)
+PREDICTION = state.aimLead
 
 -- Layout compartilhado entre a prévia R6 e os elementos do ESP existente.
 -- As posições são presets discretos: Top, Bottom, Left e Right.
@@ -7986,13 +7997,133 @@ local function applyHighlight(player, character)
 
     highlightOpacity(h, 0)
 
-    h.FillColor = Color3.fromHSV((os.clock() * state.speed) % 1, 1, 1)
-    h.OutlineColor = h.FillColor
+    local initialColor = state.espRGB
+        and Color3.fromHSV((tick() * math.max(state.speed, 0.01)) % 1, 1, 1)
+        or baseColor
+    h.FillColor = initialColor
+    h.OutlineColor = initialColor
     h.Enabled = not state.espTeam or relation(player) ~= allyTag
     h.Parent = character
 
     highlights[player] = h
 end
+
+-- NPCs usam um registro próprio para não interferir nos visuais indexados por Player.
+local universalHighlights = {}
+local universalScanGeneration = 0
+
+local function removeUniversalHighlight(model)
+    local record = universalHighlights[model]
+    if not record then return end
+    if record.deathConnection then record.deathConnection:Disconnect() end
+    if record.highlight then record.highlight:Destroy() end
+    universalHighlights[model] = nil
+end
+
+local function applyUniversalHighlight(model)
+    if not EspEnabled or destroyed or not model or not model:IsA("Model") then return end
+    if model == me.Character or Players:GetPlayerFromCharacter(model) then return end
+
+    local humanoid = model:FindFirstChildOfClass("Humanoid")
+    local root = model:FindFirstChild("HumanoidRootPart") or model:FindFirstChild("Head", true)
+    if not humanoid or humanoid.Health <= 0 or not root or not root:IsA("BasePart") then return end
+
+    local current = universalHighlights[model]
+    if current and current.highlight and current.highlight.Parent then
+        if current.humanoid == humanoid then return end
+        removeUniversalHighlight(model)
+    end
+
+    local highlight = Instance.new("Highlight")
+    highlight.Name = "LKZ_UniversalRGB"
+    highlight.Adornee = model
+    highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+    highlight.FillTransparency = 0.45
+    highlight.OutlineTransparency = 0
+
+    local color = state.espRGB
+        and Color3.fromHSV((tick() * math.max(state.speed, 0.01)) % 1, 1, 1)
+        or baseColor
+    highlight.FillColor = color
+    highlight.OutlineColor = color
+    highlight.Enabled = state.espOpacity > 0
+    highlight.Parent = model
+
+    local record = {highlight=highlight, humanoid=humanoid}
+    record.deathConnection = humanoid.Died:Connect(function()
+        removeUniversalHighlight(model)
+    end)
+    universalHighlights[model] = record
+end
+
+local function refreshUniversalESP()
+    universalScanGeneration = universalScanGeneration + 1
+    local generation = universalScanGeneration
+
+    if not EspEnabled or destroyed then
+        local toRemove = {}
+        for model in pairs(universalHighlights) do toRemove[#toRemove+1] = model end
+        for _, model in ipairs(toRemove) do removeUniversalHighlight(model) end
+        return
+    end
+
+    task.spawn(function()
+        for index, object in ipairs(Workspace:GetDescendants()) do
+            if generation ~= universalScanGeneration or not EspEnabled or destroyed then return end
+            if object:IsA("Humanoid") and object.Parent and object.Parent:IsA("Model") then
+                applyUniversalHighlight(object.Parent)
+            end
+            if index % 350 == 0 then task.wait() end
+        end
+    end)
+end
+
+local function updateUniversalESP()
+    if not EspEnabled then return end
+
+    local speed = math.clamp((state.speed or 0.2) * 1.25, 0.01, 2)
+    local rgbColor = Color3.fromHSV((tick() * speed) % 1, 1, 1)
+    local color = state.espRGB and rgbColor or baseColor
+    local outlineTransparency = math.clamp(1 - state.espOpacity, 0, 1)
+    local fillTransparency = math.clamp(
+        1 - (1 - state.transparency) * state.espOpacity, 0, 1
+    )
+
+    for model, record in pairs(universalHighlights) do
+        local humanoid, highlight = record.humanoid, record.highlight
+        if not model.Parent or not model:IsDescendantOf(Workspace)
+            or not humanoid or humanoid.Health <= 0
+            or not highlight or not highlight.Parent then
+            removeUniversalHighlight(model)
+        else
+            highlight.Enabled = state.espOpacity > 0
+            highlight.FillColor = color
+            highlight.OutlineColor = color
+            highlight.FillTransparency = fillTransparency
+            highlight.OutlineTransparency = outlineTransparency
+        end
+    end
+end
+
+connect(Workspace.DescendantAdded, function(object)
+    if not EspEnabled or not object:IsA("Humanoid") then return end
+    task.delay(0.12, function()
+        if EspEnabled and object.Parent and object.Parent:IsA("Model") then
+            applyUniversalHighlight(object.Parent)
+        end
+    end)
+end)
+
+connect(Workspace.DescendantRemoving, function(object)
+    if object:IsA("Model") and universalHighlights[object] then
+        removeUniversalHighlight(object)
+    elseif object:IsA("Humanoid") and object.Parent then
+        local model = object.Parent
+        task.defer(function()
+            if not model:FindFirstChildOfClass("Humanoid") then removeUniversalHighlight(model) end
+        end)
+    end
+end)
 
 local function attach(player, character)
     removeVisual(player)
@@ -8042,6 +8173,8 @@ local function track(player)
 end
 
 local function refreshESP()
+    refreshUniversalESP()
+
     if anyESP() then
         for _, player in ipairs(Players:GetPlayers()) do
             track(player)
@@ -8078,6 +8211,7 @@ end
 
 local function setESP(value)
     state.esp = value and not destroyed
+    EspEnabled = state.esp
     refreshESP()
     pcall(refreshLayoutPreview)
 end
@@ -8907,8 +9041,9 @@ do
                 end
 
                 if enabled and refresh then
-                    h.FillColor = lastRGB
-                    h.OutlineColor = lastRGB
+                    local highlightColor = state.espRGB and lastRGB or baseColor
+                    h.FillColor = highlightColor
+                    h.OutlineColor = highlightColor
                 end
 
                 if enabled and (highlightPenalty[player] or 0) ~= penalty then
@@ -9075,261 +9210,169 @@ local function renderCircle(camera)
     end
 end
 
--- Mira V3.4. O circulo e os pontos projetados usam a mesma origem de tela.
-local aimStepName = "LKZ_PainelPC_Camera_34"
+-- AIMBOT CLIENT-SIDE: mouse relativo, alvo persistente e acumulador de sub-pixels.
+-- Não escreve em Camera.CFrame; a câmera continua sob controle do jogo.
+local aimStepName = "LKZ_PainelPC_Mouse_35"
 local aimBound, hasFocus = false, true
-local lock = {cooldown = 0, lost = 0}
+local lock = {camera=nil, character=nil}
+local LockedTarget, LockedPart = nil, nil
+local AlvosCache = {}
+local remainderX, remainderY = 0, 0
+local smoothedVelocity = Vector3.new(0,0,0)
 
 local sight = RaycastParams.new()
 sight.FilterType = Enum.RaycastFilterType.Exclude
 sight.IgnoreWater = true
 
 local function resetAim()
-    lock.player, lock.head, lock.aimPart, lock.offset = nil, nil, nil, nil
-    lock.lost, lock.cooldown = 0, 0
+    LockedTarget, LockedPart = nil, nil
+    remainderX, remainderY = 0, 0
+    smoothedVelocity = Vector3.new(0,0,0)
+    lock.lost = 0
 end
 
--- Cor do circulo FOV: ciano ocioso, ambar procurando, verde travado, vermelho bloqueado.
-local AIM_CIRCLE_IDLE = Color3.fromRGB(0, 255, 255)
-local AIM_CIRCLE_SEARCH = Color3.fromRGB(255, 190, 70)
-local AIM_CIRCLE_LOCKED = Color3.fromRGB(80, 255, 140)
-local AIM_CIRCLE_BLOCKED = Color3.fromRGB(255, 80, 90)
+local function atualizarAlvos()
+    table.clear(AlvosCache)
+    local seen = {}
 
-local function setCircleColor(color)
-    if not circleStroke or circleStroke.Color == color then return end
-    circleStroke.Color = color
+    for _, object in ipairs(Workspace:GetDescendants()) do
+        if object:IsA("Humanoid") and object.Parent and object.Parent:IsA("Model") then
+            local model = object.Parent
+            if model ~= me.Character and not seen[model] and object.Health > 0 then
+                local head = model:FindFirstChild("Head", true)
+                local root = model:FindFirstChild("HumanoidRootPart", true)
+                local targetPart = (AIM_PART == "Head" and head) or root or head
+                if targetPart and targetPart:IsA("BasePart") then
+                    seen[model] = true
+                    AlvosCache[#AlvosCache+1] = model
+                end
+            end
+        end
+    end
+end
+
+task.spawn(function()
+    while not destroyed do
+        local ok, err = pcall(atualizarAlvos)
+        if not ok then issue("Aimbot cache", err) end
+        task.wait(1.5)
+    end
+end)
+
+local function resolveTargetPart(model)
+    if not model or not model:IsA("Model") then return nil end
+
+    local preferredName = state.aimBody and "UpperTorso" or AIM_PART
+    local targetPart = model:FindFirstChild(preferredName, true)
+    if not targetPart or not targetPart:IsA("BasePart") then
+        targetPart = model:FindFirstChild("Head", true)
+    end
+    if not targetPart or not targetPart:IsA("BasePart") then
+        targetPart = model:FindFirstChild("HumanoidRootPart", true)
+    end
+    if not targetPart or not targetPart:IsA("BasePart") then return nil end
+    return targetPart
+end
+
+local function targetVisible(targetPart, targetModel)
+    if not WALL_CHECK then return true end
+
+    local camera = Workspace.CurrentCamera
+    if not camera then return false end
+    local origin = camera.CFrame.Position
+    local direction = targetPart.Position - origin
+    if direction.Magnitude < 0.01 then return false end
+
+    sight.FilterDescendantsInstances = {me.Character, camera}
+    local result = Workspace:Raycast(origin, direction, sight)
+    return not result or result.Instance:IsDescendantOf(targetModel)
+end
+
+local function getTargetInfo(model, camera, cursor, ownRoot, radius)
+    if not model or model == me.Character or not model:IsDescendantOf(Workspace) then return nil end
+
+    local humanoid = model:FindFirstChildOfClass("Humanoid")
+    local targetPart = resolveTargetPart(model)
+    if not humanoid or humanoid.Health <= 0 or not targetPart then return nil end
+
+    local player = Players:GetPlayerFromCharacter(model)
+    if player and state.teamCheck and sameTeam(player) then return nil end
+
+    local rootPart = model:FindFirstChild("HumanoidRootPart", true) or targetPart
+    local realDistance = ownRoot and (rootPart.Position-ownRoot.Position).Magnitude or 0
+    if state.maxDistance > 0 and realDistance > state.maxDistance then return nil end
+
+    local screenPosition, onScreen = camera:WorldToViewportPoint(targetPart.Position)
+    if not onScreen or screenPosition.Z <= 0 then return nil end
+
+    local deltaX, deltaY = screenPosition.X-cursor.X, screenPosition.Y-cursor.Y
+    local pixelDistance = math.sqrt(deltaX*deltaX + deltaY*deltaY)
+    if pixelDistance > radius or not targetVisible(targetPart, model) then return nil end
+
+    return {
+        model=model,
+        humanoid=humanoid,
+        part=targetPart,
+        root=rootPart,
+        pixels=pixelDistance,
+        distance=realDistance
+    }
+end
+
+local function isTargetValido(model, camera, cursor, ownRoot)
+    return getTargetInfo(model, camera, cursor, ownRoot, FOV_RADIUS + 40)
+end
+
+local function GetClosestTarget(camera, cursor, ownRoot)
+    local closestInfo, bestScore = nil, math.huge
+    for _, model in ipairs(AlvosCache) do
+        local info = getTargetInfo(model, camera, cursor, ownRoot, FOV_RADIUS)
+        if info then
+            local score
+            if state.targetMode == "crosshair" then
+                score = info.pixels
+            elseif state.targetMode == "health" then
+                score = info.humanoid.Health + info.pixels*0.01
+            else
+                score = info.distance
+            end
+            if score < bestScore then
+                bestScore, closestInfo = score, info
+            end
+        end
+    end
+    return closestInfo
 end
 
 if lkzMobile then
     lkzMobile.onAimRelease = resetAim
 end
 
-local function findAimBasePart(model,names)
-    for _,name in ipairs(names) do
-        local candidate = model:FindFirstChild(name,true)
-        if candidate and candidate:IsA("BasePart") then
-            return candidate
-        end
-    end
-    return nil
-end
-
-local function inspectTarget(player, camera, cursor, ownRoot, radius)
-    if player == me or player.Parent ~= Players then return end
-
-    if state.teamCheck and sameTeam(player) then
-        return
-    end
-
-    local model = player.Character
-    local hum = model and model:FindFirstChildOfClass("Humanoid")
-    if not model or not hum or hum.Health <= 0 then return end
-
-    -- Nomes alternativos cobrem R6, R15 e rigs customizados que usam outra raiz.
-    local torso = findAimBasePart(model,{
-        "HumanoidRootPart","RootPart","Root","LowerTorso","Torso","UpperTorso","Chest"
-    }) or smartRootPart(model,hum)
-
-    if not torso then return end
-
-    local head = findAimBasePart(model,{"Head","head","Skull"})
-        or findAimBasePart(model,{"UpperTorso","Torso","Chest"})
-        or torso
-
-    local bodyPart = findAimBasePart(model,{"UpperTorso","Torso","Chest","LowerTorso"})
-        or torso
-
-    local distance = ownRoot and (torso.Position-ownRoot.Position).Magnitude or 0
-    if state.maxDistance > 0 and distance > state.maxDistance then
-        return
-    end
-
-    local aimPart = state.aimBody and bodyPart or head
-    local point,inFrame = camera:WorldToViewportPoint(aimPart.Position)
-    local x,y = point.X-cursor.X,point.Y-cursor.Y
-    local pixel = math.sqrt(x*x+y*y)
-
-    if not inFrame or point.Z <= 0 or pixel > radius then
-        return head,torso,nil,aimPart,hum,distance
-    end
-
-    local score
-    if state.targetMode=="distance" then
-        score = distance
-    elseif state.targetMode=="health" then
-        score = hum.Health + pixel*0.01
-    else
-        score = pixel
-    end
-
-    return head,torso,score,aimPart,hum,distance
-end
-
-local function clearView(camera,targetPart)
-    local origin = camera.CFrame.Position
-    local delta = targetPart.Position-origin
-    if delta.Magnitude < 0.01 then return false end
-
-    local hit = Workspace:Raycast(origin,delta,sight)
-    if not hit then return true end
-
-    local targetModel = targetPart:FindFirstAncestorOfClass("Model")
-    return targetModel ~= nil and hit.Instance:IsDescendantOf(targetModel)
-end
-
-local function pickTarget(camera, cursor, ownRoot, dt)
-    if lock.player then
-        -- A pequena margem evita perder o alvo a cada oscilacao na borda do FOV.
-        local margin = math.clamp(state.radius * 0.12, 4, 24)
-
-        local head, torso, score, aimPart = inspectTarget(
-            lock.player,
-            camera,
-            cursor,
-            ownRoot,
-            state.radius + margin
-        )
-
-        if head and head == lock.head then
-            if score and clearView(camera, aimPart) then
-                lock.lost = 0
-                lock.aimPart = aimPart
-                return head, torso, aimPart
-            end
-
-            -- Pausa a correcao imediatamente se houver obstaculo. Nao pula para outro alvo por um quadro.
-            lock.lost = lock.lost + dt
-
-            if lock.lost < 0.12 then
-                return
-            end
-        end
-
-        resetAim()
-    end
-
-    lock.cooldown = lock.cooldown - dt
-    if lock.cooldown > 0 then return end
-
-    local bestScore, bestPlayer, bestHead, bestTorso, bestAimPart
-
-    for _, p in ipairs(Players:GetPlayers()) do
-        local head, torso, score, aimPart = inspectTarget(p, camera, cursor, ownRoot, state.radius)
-
-        if score
-            and (not bestScore or score < bestScore or (score == bestScore and p.UserId < bestPlayer.UserId))
-            and clearView(camera, aimPart) then
-
-            bestScore, bestPlayer, bestHead, bestTorso, bestAimPart = score, p, head, torso, aimPart
-        end
-    end
-
-    if not bestHead then
-        lock.cooldown = 1/30
-        return
-    end
-
-    lock.player, lock.head, lock.aimPart = bestPlayer, bestHead, bestAimPart
-    return bestHead, bestTorso, bestAimPart
-end
-
-local function stablePoint(head, torso, dt)
-    -- Filtra apenas a animacao relativa. O deslocamento principal acompanha o corpo.
-    local base = torso.Position
-    local relative = head.Position - base
-    local change = lock.offset and (relative - lock.offset).Magnitude or math.huge
-
-    if change > 1.25 then
-        lock.offset = relative
-    else
-        local rate = 12 + 40 * math.clamp((change - 0.12) / 0.6, 0, 1)
-        lock.offset = lock.offset:Lerp(relative, 1 - math.exp(-rate*dt))
-    end
-
-    return base + lock.offset
-end
-
-local function rotateCamera(camera, cursor, target, dt)
-    local cf = camera.CFrame
-    local offset = target - cf.Position
-
-    if offset.Magnitude < 0.01 then return end
-
-    local projected, visible = camera:WorldToViewportPoint(target)
-    if not visible or projected.Z <= 0 then return end
-
-    local dx, dy = projected.X - cursor.X, projected.Y - cursor.Y
-    local errorPixels = math.sqrt(dx*dx + dy*dy)
-
-    if errorPixels <= 0.75 then return end
-
-    local pitch, yaw, roll = cf:ToOrientation()
-    local direction = offset.Unit
-
-    -- Calcula os angulos para o ponto sob o cursor, inclusive com mouse livre.
-    -- Mantem a posicao e a inclinacao lateral da camera do jogo.
-    local ray = camera:ViewportPointToRay(cursor.X, cursor.Y, 0).Direction
-    local localRay = CFrame.fromOrientation(pitch, yaw, 0):VectorToObjectSpace(ray)
-    local length = math.sqrt(localRay.Y*localRay.Y + localRay.Z*localRay.Z)
-
-    if length < 1e-5 or math.abs(direction.Y) > length + 1e-5 then return end
-
-    local pitchGoal = math.asin(math.clamp(direction.Y/length, -1, 1))
-        - math.atan2(localRay.Y, -localRay.Z)
-
-    pitchGoal = math.clamp(pitchGoal, -math.rad(89), math.rad(89))
-
-    local depth = -localRay.Z * math.cos(pitchGoal) - localRay.Y * math.sin(pitchGoal)
-    local yawGoal = math.atan2(-direction.X, -direction.Z) + math.atan2(localRay.X, depth)
-
-    local deltaYaw = math.atan2(math.sin(yawGoal - yaw), math.cos(yawGoal - yaw))
-    local deltaPitch = pitchGoal - pitch
-
-    local strength = math.clamp(state.smooth, 0.01, 0.90)
-    local rate = -60 * math.log(1 - strength)
-    local ease = math.clamp((errorPixels - 0.75) / 3, 0.12, 1)
-    local alpha = 1 - math.exp(-rate * dt * ease)
-    local angle = math.sqrt(deltaYaw*deltaYaw + deltaPitch*deltaPitch)
-
-    if angle < 1e-7 then return end
-
-    alpha = math.min(alpha, math.rad(120 + 540*strength) * dt / angle)
-
-    camera.CFrame = CFrame.new(cf.Position) * CFrame.fromOrientation(
-        pitch + deltaPitch*alpha,
-        yaw + deltaYaw*alpha,
-        roll
-    )
-end
-
 local function aimFrame(dt, input)
     local camera = Workspace.CurrentCamera
-    local held = (input and input:IsDown()) or (LKZ_IS_MOBILE and lkzMobile and lkzMobile.isAimDown())
+    local held = (input and input:IsDown())
+        or (LKZ_IS_MOBILE and lkzMobile and lkzMobile.isAimDown())
 
-    if destroyed or not state.aim or (not hasFocus and not LKZ_IS_MOBILE) or not camera or not held then
-        if lock.player or lock.cooldown > 0 then
-            resetAim()
-        end
-
+    if destroyed or not AimbotEnabled or (not hasFocus and not LKZ_IS_MOBILE)
+        or not camera or not held then
+        if LockedTarget then resetAim() end
         setCircleColor(AIM_CIRCLE_IDLE)
         return
     end
 
     local character = me.Character
     local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-    local root = character and (
+    local ownRoot = character and (
         character:FindFirstChild("HumanoidRootPart")
-        or smartRootPart(character,humanoid)
+        or (humanoid and smartRootPart(character, humanoid))
     )
-
-    if not root or not humanoid or humanoid.Health <= 0 then
+    if not ownRoot or not humanoid or humanoid.Health <= 0 then
         resetAim()
         return
     end
 
     if camera ~= lock.camera or character ~= lock.character then
         resetAim()
-
         lock.camera, lock.character = camera, character
         sight.FilterDescendantsInstances = {character, camera}
     end
@@ -9342,41 +9385,61 @@ local function aimFrame(dt, input)
         cursor = UIS:GetMouseLocation()
     end
 
-    local head, torso, aimPart = pickTarget(camera, cursor, root, dt)
-
-    if not head or not torso then
-        setCircleColor(lock.player and AIM_CIRCLE_BLOCKED or AIM_CIRCLE_SEARCH)
-        return
+    local info
+    if LockedTarget then
+        info = isTargetValido(LockedTarget, camera, cursor, ownRoot)
+        if not info then resetAim() end
     end
 
-    dt = math.clamp(dt, 0, 1/15)
-
-    local targetPoint
-    if state.aimBody or aimPart == torso then
-        targetPoint = torso.Position
-    else
-        targetPoint = stablePoint(head, torso, dt)
-    end
-
-    if state.aimPredict then
-        local velocity = torso.AssemblyLinearVelocity
-        if velocity.Magnitude > 0.5 then
-            local distance = (torso.Position-camera.CFrame.Position).Magnitude
-            local distanceFactor = 0.65 + math.clamp(distance/220,0,0.65)
-            local leadTime = math.clamp(state.aimLead*distanceFactor,0,0.20)
-            local leadOffset = velocity*leadTime
-
-            -- Limite de deslocamento evita previsao exagerada em impulsos/teleportes.
-            if leadOffset.Magnitude > 8 then
-                leadOffset = leadOffset.Unit*8
-            end
-
-            targetPoint = targetPoint+leadOffset
+    if not info then
+        info = GetClosestTarget(camera, cursor, ownRoot)
+        if info then
+            LockedTarget, LockedPart = info.model, info.part
+            smoothedVelocity = Vector3.new(0,0,0)
+            lock.lost = 0
         end
     end
 
-    rotateCamera(camera, cursor, targetPoint, dt)
-    setCircleColor(lock.lost > 0 and AIM_CIRCLE_BLOCKED or AIM_CIRCLE_LOCKED)
+    if not info then
+        setCircleColor(AIM_CIRCLE_SEARCH)
+        return
+    end
+
+    LockedPart = info.part
+    local predictedPosition = info.part.Position
+    if state.aimPredict then
+        local rawVelocity = info.root.AssemblyLinearVelocity
+        smoothedVelocity = smoothedVelocity:Lerp(rawVelocity, 0.25)
+        predictedPosition = predictedPosition + smoothedVelocity*PREDICTION
+    else
+        smoothedVelocity = Vector3.new(0,0,0)
+    end
+
+    -- Touch não tem ponteiro físico para mousemoverel; movimento relativo fica no PC.
+    if not LKZ_IS_MOBILE and type(mousemoverel) == "function" then
+        local screenPosition, onScreen = camera:WorldToViewportPoint(predictedPosition)
+        if onScreen and screenPosition.Z > 0 then
+            local diffX = screenPosition.X - cursor.X
+            local diffY = screenPosition.Y - cursor.Y
+            local distanceToCenter = math.sqrt(diffX*diffX + diffY*diffY)
+
+            if distanceToCenter <= DEADZONE then
+                remainderX, remainderY = 0, 0
+            else
+                local moveX = (diffX / SMOOTHNESS) + remainderX
+                local moveY = (diffY / SMOOTHNESS) + remainderY
+                local intX, fracX = math.modf(moveX)
+                local intY, fracY = math.modf(moveY)
+                remainderX, remainderY = fracX, fracY
+
+                if intX ~= 0 or intY ~= 0 then
+                    pcall(mousemoverel, intX, intY)
+                end
+            end
+        end
+    end
+
+    setCircleColor(AIM_CIRCLE_LOCKED)
 end
 
 -- Iluminacao local. Apenas os valores alterados por este painel sao restaurados.
@@ -9903,6 +9966,7 @@ local function startPanel()
         Default = false,
         Callback = function(v)
             state.aim = v and not destroyed
+            AimbotEnabled = state.aim
 
             if lkzMobile then
                 lkzMobile.setAim(state.aim)
@@ -9972,6 +10036,7 @@ local function startPanel()
         ValueName = "px",
         Callback = function(v)
             state.radius = v
+            FOV_RADIUS = v
         end
     })
 
@@ -9984,6 +10049,7 @@ local function startPanel()
         ValueName = "%",
         Callback = function(v)
             state.smooth = v / 100
+            SMOOTHNESS = math.clamp(12 - state.smooth*10, 2, 12)
         end
     })
 
@@ -10026,6 +10092,7 @@ local function startPanel()
         Default = false,
         Callback = function(v)
             state.aimBody = v == true
+            AIM_PART = state.aimBody and "UpperTorso" or "Head"
             resetAim()
         end
     })
@@ -10042,11 +10109,12 @@ local function startPanel()
         Name = "Antecipacao do movimento",
         Min = 0,
         Max = 200,
-        Default = 90,
+        Default = 80,
         Increment = 5,
         ValueName = "ms",
         Callback = function(v)
-            state.aimLead = math.clamp((tonumber(v) or 90)/1000,0,0.20)
+            state.aimLead = math.clamp((tonumber(v) or 80)/1000,0,0.20)
+            PREDICTION = state.aimLead
         end
     })
 
@@ -13671,6 +13739,11 @@ local function startPanel()
         local camera = Workspace.CurrentCamera
 
         sampleFrame(dt)
+
+        if EspEnabled then
+            local ok, err = pcall(updateUniversalESP)
+            if not ok then issue("ESP universal", err) end
+        end
 
         if state.espOpacity > 0 and anyESP() then
             local ok, err = pcall(updateESP,camera,dt)
